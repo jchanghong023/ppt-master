@@ -4,7 +4,7 @@
 > `svg_final/` preview and in-memory native PPTX conversion. Check both
 > consumers before changing or removing a step.
 
-These tools cover post-processing, SVG validation, speaker notes, recorded narration, and PPTX export.
+These tools cover post-processing, SVG validation, speaker notes, and PPTX export.
 
 The normal release contract has one PPTX path: `svg_output/` → the project
 SVG-to-DrawingML converter → native PPTX. An explicit dangerous compatibility
@@ -97,7 +97,7 @@ Visible top-level content groups receive 0.5 s `entrance_fade` entries in SVG
 order, using `with-previous` delays of 0, 0.25, 0.5 s and so on from the beat
 start. Chrome, structural layers, hidden groups and anonymous objects stay out.
 Pages without eligible IDs inherit just the transition. No SVG is rewritten.
-Tune emphasis, Morph pairs and narration cues separately. Use `-o candidate.json`
+Tune emphasis, Morph pairs, and native cue sounds separately. Use `-o candidate.json`
 and `validate <project_path> -c candidate.json` to preserve an existing sidecar.
 Overwriting requires `--force`.
 
@@ -673,9 +673,6 @@ python3 scripts/svg_to_pptx.py <project_path> --auto-advance 3
 python3 scripts/svg_to_pptx.py <project_path> --animation mixed --animation-duration 0.8
 python3 scripts/svg_to_pptx.py <project_path> --reflow-text  # opt-in PowerPoint reflow
 python3 scripts/svg_to_pptx.py <project_path> --no-merge    # one text frame per visual line
-python3 scripts/svg_to_pptx.py <project_path> --recorded-narration audio
-python3 scripts/svg_to_pptx.py <project_path> --recorded-narration audio --animation-config animations.json
-python3 scripts/svg_to_pptx.py <project_path> --recorded-narration audio --no-animations
 ```
 
 Native image export defaults to `--image-sizing cap`: it preserves source bytes
@@ -711,19 +708,15 @@ canvas, and does not read or require `spec_lock.md`. It infers one all-page PPTX
 structure mode from the authored SVGs: no structure metadata creates clean flat
 package scaffolding; any structure metadata requires every page to satisfy the
 complete Master/Layout/slot contract and creates structured output. A mixed or
-partial roster fails closed. Notes, motion, narration, native objects, conversion
-trace, and other ordinary exporter capabilities remain available; in ordinary
-Quick generation speaker notes and custom animations (`animations.json`) start
-on by default while narration starts off (Image to PPTX and Beautify keep their
-profile defaults). The exporter refuses a missing, blocking, non-final, or stale
-Quick final report before PPTX creation. Default-path output retains the normal
+partial roster fails closed. Notes, motion, native objects, conversion trace, and
+other ordinary exporter capabilities remain available. Ordinary Quick generation
+defaults speaker notes and custom animations (`animations.json`) to enabled
+(Image to PPTX and Beautify keep their profile defaults). The exporter refuses a
+missing, blocking, non-final, or stale Quick final report before PPTX creation.
+Default-path output retains the normal
 postflight report and `backup/` snapshot; explicit `-o` retains the ordinary
 no-backup behavior. Existing source, analysis, image/icon, and resource-manifest
 artifacts remain untouched; formula source stays inside its authored SVG marker.
-
-For generated-project narration, follow the
-[`generate-audio`](../../workflows/stages/generate-audio.md) stage. It owns voice
-selection, audio generation, and the narrated re-export workflow.
 
 Behavior:
 - Default output (either Generate profile, no `-o`):
@@ -757,7 +750,7 @@ Behavior:
 - On every SVG-authoring route, each file in `svg_output/` is the complete visible
   page-design source. Templates and locks may guide authoring, but finalize/export
   never use them to overlay visible content missing from the SVG. Notes, animation,
-  narration, and transitions keep their separate inputs and package-level processing.
+  and transitions keep their separate inputs and package-level processing.
 - To compare ordinary PPTX import visually, export from its `svg-flat/` directory using `-s svg-flat`. When both inheritance views are requested, the layered `svg/` tree does not inline inherited Master/Layout decoration into each slide.
 - Native mode is strict about unsupported visual SVG elements: if a visual element cannot be represented or safely preserved, export fails with the SVG file, element tag, and position instead of silently dropping content. Dangerous compatibility export first applies the registry in `svg_compatibility.py`; it currently lowers a filter on an otherwise attribute-free one-child group whose child is a supported native filter target. The complete strict preflight then runs normally; every remaining contract, resource, conversion, relationship, or package error still blocks export.
 - Default export omitting `--pptx-structure` reads `spec_lock.md`. Free-design, brand-only, and `template_reuse_scope: style` releases declare `mode: flat`, omit Master/Layout mappings and SVG structure metadata, and materialize one clean project-owned Master plus one Blank Layout from the current lock. Deck/layout templates use `mode: structured` only for `template_reuse_scope: mirror|layout`, with explicit registered `pptx_masters` / `pptx_layouts` sets and one `page_pptx_layouts` assignment per page. Only Layouts listed in `pptx_layouts` register; this may be a subset of installed prototypes. Every page assignment must reference that set. An unused prototype registers only when explicitly listed; Quick without a lock registers only Layouts used by its pages. The checker uses the same dependency set for typed chart/table export hints.
@@ -781,26 +774,11 @@ Behavior:
   overflow-hidden viewport; preview-safe shape clips target the inner image in
   viewBox coordinates, while legacy imported wrapper clips remain compatible.
   Both map to native picture crop/geometry when possible.
-- Both Default and Quick Generate embed speaker notes automatically whenever `notes/` files exist unless `--no-notes` is used (`--with-notes` remains accepted explicitly)
-- Recorded narration is opt-in:
-  - `notes_to_audio.py` uses `edge-tts` by default, or a configured cloud TTS provider (`elevenlabs`, `minimax`, `qwen`, `cosyvoice`, `openai`), and generates one audio file per slide into `audio/`; provider capabilities and configuration are in [`narration.md`](./narration.md)
-  - Narration text is read strictly from the matching `notes/*.md` file; the script only skips Markdown heading lines (`# ...`) and does not summarize, rewrite, or filter delivery notes
-  - `--recorded-narration audio` prepares PowerPoint's "recorded timings and narrations": every slide must have matching `m4a` / `mp3` / `wav` audio, `ffprobe` must read every duration, and `--animation-trigger on-click` is rejected
-  - `--recorded-narration audio` keeps speaker notes, embeds each matching audio file, and writes slide auto-advance timings from page-start lead-in + audio duration + page-tail padding. `--narration-start-floor` and `--narration-padding` are independent optional seconds; their defaults are `0.8` and `0.5`, and the post-transition lead-in is `max(0, start floor - transition duration)`
-  - While motion remains enabled, narrated export without an explicit `--animation-config` selects `<project>/narration_animations.json` when either animation sidecar exists; canonical-only cue synchronization therefore blocks until the derived file exists. Narration-independent custom motion explicitly passes `--animation-config animations.json`, even when a derived sidecar also exists
-  - Without animation sidecars, Generate narration may inherit base-report deck motion via `--inherit-motion-from`; direct low-level omission keeps legacy `fade` / no object builds. Use `--no-animations` to remove object/page motion while retaining narration timings and configured slide advances
-  - Non-narrated export keeps the existing optional `<project>/animations.json` default
-  - Narration timing merges into the existing slide timing DOM. While motion remains enabled, object-animation rows and the resolved page transition are preserved rather than regenerated; inherited `-a none` suppresses object rows, and `--no-animations` removes both motion layers
-  - `--narration-audio-dir audio` is the lower-level embedding path: it embeds whatever files match and allows partial audio coverage
-  - Either narration flag names the default-flow export `<project_name>_<timestamp>_narrated.pptx`, telling it apart from silent exports in the same directory
-  - This is intended for direct PowerPoint video export with "Use recorded timings and narrations"
-  - Long-audio import and automatic long-audio splitting are not supported; keep narration assets page-level
-  - Voice choices can be listed with `python3 scripts/notes_to_audio.py --list-common-voices`, `python3 scripts/notes_to_audio.py --list-voices --locale zh-CN`, or provider-specific `--provider <name> --list-voices`
+- Both Default and Quick Generate embed speaker notes automatically whenever `notes/` files exist unless `--no-notes` is used (`--with-notes` remains accepted explicitly). `notes/total.md` sections stage the source wording; PowerPoint notes are plain text, not a byte-for-byte Markdown copy. The splitter reserves separator lines and slide-matching headings; export interprets note headings, bold markers, and bullet syntax and normalizes whitespace.
 - Page transitions are controlled by `-t/--transition`; per-element object animations are controlled by `-a/--animation`
 - Per-element animation applies to ordinary top-level SVG `<g id="...">` groups; each group is a PowerPoint shape-target anchor, not necessarily one Animation Pane row. Use one group per logical Slide-local content unit rather than targeting a group count
 - For chrome defaults, static role/placeholder overrides, and structural exclusions, see [`animations.md`](../../references/animations.md) §5
 - Start mode is set globally by `--animation-trigger`, mirroring PowerPoint's Start dropdown: `after-previous` (default, cascade with `--animation-stagger` spacing on slide entry), `on-click` (presenter-paced), or `with-previous` (all together on slide entry). A sidecar row may override it with `trigger`; the slide value is only the inherited Start mode
-- `on-click` is for live presentations only. Recorded narration rejects click-dependent rows, including `trigger_shape` and `dim` / `hide-on-next-click` after-effects; it does not generate object-level click timings.
 - Flat SVG roots without top-level groups fall back to at most 8 visible primitives; beyond that, animation is skipped on the slide
 - Per-element animation defaults to `none`. `auto` is opt-in (`-a auto`) and maps
   generic entrance effects from the group's SVG id: information-dense elements
@@ -810,7 +788,7 @@ Behavior:
 - `mixed` (legacy) deterministically rotates through the canonical entrance pool; `random` selects from the same entrance pool with a stable seed from the effective deck input. `auto`, `mixed`, and `random` never choose emphasis, motion-path, or exit effects; select an explicit canonical `entrance_*`, `emphasis_*`, `path_*`, or `exit_*` key for those authored duties. `--conversion-trace` records each resolved effect when enabled
 - `--animation-duration` sets the requested per-play duration (default
   `0.4`). Finite non-scalable presets use their authored span (`entrance_appear`
-  takes 1 ms) for scheduling, narration sync and read-back before repeats
+  takes 1 ms) for scheduling and read-back before repeats
   and auto-reverse. Indefinite emphasis uses the requested span for scheduling.
   `--animation-stagger`
   supplies the default gap between successive non-trigger-shape rows in

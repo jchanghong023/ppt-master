@@ -47,7 +47,6 @@ from pptx_ooxml.ooxml import (  # noqa: E402
 )
 from pptx_animations import (  # noqa: E402
     ANIMATIONS,
-    after_effect_requires_click,
     animation_seconds_to_milliseconds,
     normalize_animation_effect,
     normalize_animation_trigger,
@@ -112,12 +111,6 @@ from ..drawingml.theme_fonts import (
     load_theme_font_spec_from_pages,
 )
 from ..drawingml.utils import unsafe_exported_font_faces
-from .narration import (
-    DEFAULT_NARRATION_START_FLOOR,
-    NARRATION_EXTENSIONS,
-    find_narration_files,
-    probe_audio_duration,
-)
 from .template_structure import (
     SOURCE_THEMES_FILENAME,
     TemplateStructureError,
@@ -131,10 +124,8 @@ from .template_structure import (
 )
 from ..animation_config import (
     load_animation_config,
-    ordered_animation_effects,
     resolve_morph_pairs,
     resolve_slide_animation_config,
-    scan_svg_targets,
     validate_animation_config,
     validate_animation_config_errors,
     validate_transition_config,
@@ -777,7 +768,6 @@ def _write_postflight_report(
     pptx_structure: str,
     backup_path: Path | None,
     conversion_trace_path: Path | None,
-    deck_motion: dict[str, object],
     dangerous_nonconforming_export: bool,
     native_objects_requested: bool = False,
     require_canonical: bool = False,
@@ -894,7 +884,6 @@ def _write_postflight_report(
             ),
             'dangerous_normalization_count': dangerous_normalization_count,
         },
-        'deck_motion': deck_motion,
         'backup_path': str(backup_path.resolve()) if backup_path else None,
         'conversion_trace_path': (
             str(conversion_trace_path.resolve())
@@ -929,59 +918,6 @@ def _write_postflight_report(
         native_workbooks=int(package['workbooks']),
         native_objects_requested=native_objects_requested,
     )
-
-
-def _load_deck_motion_handoff(
-    project_path: Path,
-    report_arg: str,
-    svg_files: list[Path],
-) -> dict[str, object]:
-    """Load source-bound deck motion from a successful base export report."""
-    report_path = Path(report_arg).expanduser()
-    if not report_path.is_absolute() and not report_path.is_file():
-        report_path = project_path / report_path
-    try:
-        report = json.loads(report_path.read_text(encoding='utf-8'))
-    except FileNotFoundError as exc:
-        raise ValueError(
-            f'deck-motion handoff report does not exist: {report_path}'
-        ) from exc
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(
-            f'deck-motion handoff report is unreadable: {report_path}: {exc}'
-        ) from exc
-    if not isinstance(report, dict):
-        raise ValueError('deck-motion handoff report must be a JSON object')
-    if report.get('schema') != 'ppt-master.pptx-postflight-report.v1':
-        raise ValueError(
-            'deck-motion handoff requires a ppt-master postflight report'
-        )
-    if report.get('status') not in {'passed', 'passed-with-warnings'}:
-        raise ValueError('deck-motion handoff report is not a successful export')
-    source = _as_dict(report.get('source'))
-    current_fingerprint = _svg_source_fingerprint(svg_files)
-    if source.get('fingerprint') != current_fingerprint:
-        raise ValueError(
-            'deck-motion handoff does not match the current source inputs; '
-            'run the base export again'
-        )
-    motion = report.get('deck_motion')
-    if not isinstance(motion, dict):
-        raise ValueError(
-            'deck-motion handoff is missing from the base export report; '
-            'run the base export again'
-        )
-    if motion.get('narration_timings') is True:
-        raise ValueError(
-            'deck-motion handoff must reference a base non-narrated export report'
-        )
-    if not isinstance(motion.get('transition'), dict):
-        raise ValueError('deck-motion handoff transition must be an object')
-    if not isinstance(motion.get('animation'), dict):
-        raise ValueError('deck-motion handoff animation must be an object')
-    if not isinstance(motion.get('cli_overrides'), dict):
-        raise ValueError('deck-motion handoff cli_overrides must be an object')
-    return motion
 
 
 def _print_postflight_receipt(receipt: _PostflightReceipt) -> None:
@@ -1248,74 +1184,6 @@ def _advance_only_config(config: dict) -> dict:
     }
 
 
-def _recorded_narration_on_click_slides(
-    ref_files: list[Path],
-    animation_config: dict | None,
-    animation: str | None,
-    animation_trigger: str,
-    animation_cli_overrides: dict[str, bool],
-) -> list[str]:
-    """Return slides whose effective recorded-video animation trigger is on-click."""
-    if animation_cli_overrides.get('animation') and animation is None:
-        return []
-    slides_cfg = _as_dict(_as_dict(animation_config).get('slides'))
-    defaults = _as_dict(_as_dict(_as_dict(animation_config).get('defaults')).get('animation'))
-    blocked: list[str] = []
-    for svg_path in ref_files:
-        slide_cfg = _as_dict(slides_cfg.get(svg_path.stem))
-        anim_cfg = _as_dict(slide_cfg.get('animation'))
-
-        slide_animation = animation
-        if not animation_cli_overrides.get('animation') and 'effect' in anim_cfg:
-            slide_animation = normalize_animation_effect(anim_cfg.get('effect'))
-        slide_trigger = animation_trigger
-        if (
-            not animation_cli_overrides.get('animation_trigger')
-            and anim_cfg.get('trigger')
-        ):
-            slide_trigger = normalize_animation_trigger(anim_cfg.get('trigger'))
-
-        groups_cfg = _as_dict(slide_cfg.get('groups'))
-        after_effect = anim_cfg.get('after_effect', defaults.get('after_effect'))
-        group_ids = list(groups_cfg)
-        if slide_animation is not None and (
-            slide_trigger == 'on-click' or after_effect_requires_click(after_effect)
-        ):
-            targets, _ = scan_svg_targets(svg_path, for_playback=True)
-            # Only conversion knows which root primitives will become builds.
-            # The builder checks those rows after reading back the slide.
-            group_ids.extend(
-                target.group_id for target in targets
-                if not target.chrome and target.group_id not in groups_cfg
-            )
-        rows = ordered_animation_effects(group_ids, svg_path.stem, groups_cfg, slide_animation)
-        if any(
-            row.config.get('trigger_shape') is not None
-            or row.config.get('trigger', slide_trigger) == 'on-click'
-            or after_effect_requires_click(row.config.get('after_effect', after_effect))
-            for row in rows
-        ):
-            blocked.append(svg_path.stem)
-    return blocked
-
-
-def _resolve_animation_config_source(
-    project_path: Path,
-    requested_config: str | None,
-    *,
-    recorded_narration: bool,
-    no_animations: bool,
-) -> str | None:
-    """Resolve the animation sidecar selected for this export."""
-    if requested_config is not None or not recorded_narration or no_animations:
-        return requested_config
-    canonical_exists = (project_path / 'animations.json').is_file()
-    narration_exists = (project_path / 'narration_animations.json').is_file()
-    if canonical_exists or narration_exists:
-        return 'narration_animations.json'
-    return None
-
-
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for the SVG to PPTX conversion tool."""
     require_skill_integrity()
@@ -1383,25 +1251,6 @@ Speaker notes:
       2. Match by index: slide01.md corresponds to the 1st SVG (backward compatible)
     - Enabled by default whenever notes/ files exist (both Default and Quick Generate); use --no-notes to disable
     - --with-notes remains accepted as an explicit opt-in flag
-
-Recorded narration:
-    %(prog)s projects/ppt169_demo --recorded-narration audio \\
-      --inherit-motion-from validation/<base>.report.json
-    - Keeps speaker notes when enabled
-    - Prepares PowerPoint recorded timings and narrations
-    - Requires one m4a/mp3/wav file per slide
-    - Unless --no-animations is set, recorded narration without an explicit
-      config selects narration_animations.json when either sidecar exists
-    - With no sidecar, --inherit-motion-from may restore base-report deck motion
-    - Use --animation-config animations.json for narration-independent custom motion
-    - Use --no-animations for narration and timings without animation motion
-    - Embeds per-slide audio matched by SVG filename / slide number
-    - Sets slide auto-advance from audio duration so video export can use
-      "recorded timings and narrations"
-    - Rejects on-click object animations; use after-previous or with-previous
-    %(prog)s projects/ppt169_demo --narration-audio-dir audio
-    - Lower-level audio embedding: embeds matched files but allows partial matches
-    - Use only when you do not need a complete recorded-timings export
 ''',
     )
 
@@ -1608,12 +1457,8 @@ Recorded narration:
         type=str,
         default=None,
         help=(
-            'Per-slide/per-object animation config. While motion remains enabled, '
-            'recorded narration without an explicit config selects '
-            '<project>/narration_animations.json when either animation sidecar '
-            'exists, or may inherit base postflight motion with '
-            '--inherit-motion-from when neither exists. '
-            'Other exports default to <project>/animations.json when present.'
+            'Per-slide/per-object animation config. '
+            'Defaults to <project>/animations.json when present.'
         ),
     )
     animation_source.add_argument(
@@ -1621,7 +1466,7 @@ Recorded narration:
         action='store_true',
         help=(
             'Export without object animations or page-transition motion. '
-            'Narration audio and slide advance timings are preserved.'
+            'Slide advance timings are preserved.'
         ),
     )
 
@@ -1635,37 +1480,6 @@ Recorded narration:
         '--no-notes',
         action='store_true',
         help='Disable speaker notes embedding (enabled by default whenever notes/ files exist)',
-    )
-    parser.add_argument('--narration-audio-dir', type=str, default=None,
-                        help='Low-level audio embedding from this directory; allows partial matches. '
-                             'Default-flow exports get the _narrated name suffix.')
-    parser.add_argument('--use-narration-timings', action='store_true',
-                        help='Set slide auto-advance timings from narration audio durations')
-    parser.add_argument('--recorded-narration', type=str, default=None,
-                        help='Prepare PowerPoint recorded timings and narrations from a complete audio '
-                             'directory. Default-flow exports get the _narrated name suffix '
-                             '(<project>_<ts>_narrated.pptx) to tell them apart from silent exports.')
-    parser.add_argument('--narration-padding', type=non_negative_float, default=0.5,
-                        help='Seconds to add after each narration before auto-advance (default: 0.5)')
-    parser.add_argument(
-        '--narration-start-floor',
-        type=non_negative_float,
-        default=DEFAULT_NARRATION_START_FLOOR,
-        help=(
-            'Minimum seconds from slide-transition start to narration start; '
-            'set 0 to start immediately after the transition '
-            f'(default: {DEFAULT_NARRATION_START_FLOOR})'
-        ),
-    )
-    parser.add_argument(
-        '--inherit-motion-from',
-        type=str,
-        default=None,
-        metavar='BASE_POSTFLIGHT_REPORT',
-        help=(
-            'For recorded narration, inherit source-bound deck-wide transition, '
-            'animation, and advance settings from a successful base export report'
-        ),
     )
 
     raw_argv = list(argv) if argv is not None else sys.argv[1:]
@@ -1681,18 +1495,6 @@ Recorded narration:
     if args.animation_config is not None and not args.animation_config.strip():
         print(
             'Error: --animation-config must be a non-empty file path',
-            file=sys.stderr,
-        )
-        return 1
-    if args.inherit_motion_from and not args.recorded_narration:
-        print(
-            'Error: --inherit-motion-from requires --recorded-narration',
-            file=sys.stderr,
-        )
-        return 1
-    if args.inherit_motion_from and args.no_animations:
-        print(
-            'Error: --inherit-motion-from cannot be combined with --no-animations',
             file=sys.stderr,
         )
         return 1
@@ -1930,13 +1732,9 @@ Recorded narration:
         # --native-charts-and-tables yields a materially different file (PowerPoint
         # Chart/Table objects instead of SVG-derived DrawingML shapes), so mark it
         # in the default-flow name to distinguish the two editable object models.
-        # Narration flags likewise mark _narrated (audio embedded per slide +
-        # auto-advance timings). Flag-driven (not content-sniffed) so the name
-        # is predictable; an explicit -o keeps the caller's exact name untouched.
         native_tag = "_native_charts_tables" if args.native_objects else ""
-        narrated_tag = "_narrated" if (args.recorded_narration or args.narration_audio_dir) else ""
         kiosk_tag = "_kiosk" if args.kiosk else ""
-        native_path = exports_dir / f"{project_name}_{timestamp}{native_tag}{narrated_tag}{kiosk_tag}.pptx"
+        native_path = exports_dir / f"{project_name}_{timestamp}{native_tag}{kiosk_tag}.pptx"
         # Preserve svg_output/ only when it is the actual source. A custom -s
         # directory remains the caller-owned source and is not copied under a
         # misleading svg_output backup name.
@@ -2276,68 +2074,6 @@ Recorded narration:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
 
-    narration_audio: dict[str, Path] = {}
-    narration_audio_dir_arg = args.recorded_narration or args.narration_audio_dir
-    use_narration_timings = args.use_narration_timings or bool(args.recorded_narration)
-    if narration_audio_dir_arg:
-        narration_audio_dir = Path(narration_audio_dir_arg)
-        if not narration_audio_dir.is_absolute():
-            narration_audio_dir = project_path / narration_audio_dir
-        if args.recorded_narration and not narration_audio_dir.is_dir():
-            print(
-                f"Error: Recorded narration directory does not exist: {narration_audio_dir}",
-                file=sys.stderr,
-            )
-            return 1
-        try:
-            narration_audio = find_narration_files(
-                narration_audio_dir,
-                native_files,
-            )
-        except ValueError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
-        if verbose:
-            print(f"  Narration audio directory: {narration_audio_dir}")
-            print(f"  Narration audio matched: {len(narration_audio)}/{len(native_files)} slide(s)")
-        if args.recorded_narration:
-            missing = [path.stem for path in native_files if path.stem not in narration_audio]
-            if missing:
-                print(
-                    "Error: Recorded narration requires one supported audio file per slide. "
-                    f"Matched {len(narration_audio)}/{len(native_files)} slide(s). "
-                    f"Supported extensions: {', '.join(NARRATION_EXTENSIONS)}",
-                    file=sys.stderr,
-                )
-                for stem in missing[:20]:
-                    print(f"  Missing audio for: {stem}", file=sys.stderr)
-                if len(missing) > 20:
-                    print(f"  ... and {len(missing) - 20} more", file=sys.stderr)
-                return 1
-            unreadable = [
-                f"{stem}: {audio_path}"
-                for stem, audio_path in sorted(narration_audio.items())
-                if probe_audio_duration(audio_path) is None
-            ]
-            if unreadable:
-                print(
-                    "Error: Recorded narration requires readable audio durations. "
-                    "Install ffprobe/ffmpeg or replace the listed audio files.",
-                    file=sys.stderr,
-                )
-                for item in unreadable[:20]:
-                    print(f"  {item}", file=sys.stderr)
-                if len(unreadable) > 20:
-                    print(f"  ... and {len(unreadable) - 20} more", file=sys.stderr)
-                return 1
-        elif narration_audio_dir_arg and verbose:
-            missing = [path.stem for path in native_files if path.stem not in narration_audio]
-            if missing:
-                print(
-                    f"  [warn] Narration audio matched {len(narration_audio)}/{len(native_files)} slide(s); "
-                    "unmatched slides will export without audio."
-                )
-
     if args.no_animations and any(
         value is not None
         for value in (
@@ -2356,37 +2092,8 @@ Recorded narration:
         )
         return 1
 
-    effective_animation_config = _resolve_animation_config_source(
-        project_path,
-        args.animation_config,
-        recorded_narration=bool(args.recorded_narration),
-        no_animations=args.no_animations,
-    )
-
-    if effective_animation_config:
-        config_path = Path(effective_animation_config)
-        if not config_path.is_absolute():
-            config_path = project_path / config_path
-        if not config_path.exists():
-            print(
-                f"Error: Animation config does not exist: {config_path}",
-                file=sys.stderr,
-            )
-            if (
-                args.recorded_narration
-                and args.animation_config is None
-                and config_path.name == 'narration_animations.json'
-            ):
-                print(
-                    "Generate it with narration_sync.py animations, select the "
-                    "canonical config with --animation-config animations.json, "
-                    "or disable animations with --no-animations.",
-                    file=sys.stderr,
-                )
-            return 1
-
     try:
-        animation_config = load_animation_config(project_path, effective_animation_config)
+        animation_config = load_animation_config(project_path, args.animation_config)
         if args.no_animations and animation_config:
             animation_config = _advance_only_config(animation_config)
     except Exception as exc:
@@ -2423,36 +2130,16 @@ Recorded narration:
             return 1
 
     if animation_config and verbose:
-        config_label = (
-            effective_animation_config
-            or str(project_path / 'animations.json')
-        )
+        config_label = args.animation_config or str(project_path / 'animations.json')
         print(f"  Animation config: {config_label}")
         for warning in config_warnings:
             print(f"  [warn] {warning}")
     elif args.no_animations and verbose:
         print("  Animations: disabled")
 
-    inherited_motion: dict[str, object] = {}
-    if args.inherit_motion_from:
-        try:
-            inherited_motion = _load_deck_motion_handoff(
-                project_path,
-                args.inherit_motion_from,
-                native_files,
-            )
-        except ValueError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
-        if verbose:
-            print(f"  Deck motion handoff: {args.inherit_motion_from}")
-
-    defaults = animation_config.get('defaults', {}) if animation_config else {}
-    transition_defaults = _as_dict(defaults.get('transition')) if isinstance(defaults, dict) else {}
-    animation_defaults = _as_dict(defaults.get('animation')) if isinstance(defaults, dict) else {}
-    inherited_transition = _as_dict(inherited_motion.get('transition'))
-    inherited_animation = _as_dict(inherited_motion.get('animation'))
-    inherited_overrides = _as_dict(inherited_motion.get('cli_overrides'))
+    defaults = _as_dict(_as_dict(animation_config).get('defaults'))
+    transition_defaults = _as_dict(defaults.get('transition'))
+    animation_defaults = _as_dict(defaults.get('animation'))
 
     transition_arg = args.transition
     transition_effect = (
@@ -2461,49 +2148,27 @@ Recorded narration:
         else (
             transition_arg
             if transition_arg is not None
-            else (
-                inherited_transition['effect']
-                if 'effect' in inherited_transition
-                else transition_defaults.get('effect', 'fade')
-            )
+            else transition_defaults.get('effect', 'fade')
         )
     )
     try:
-        transition, transition_effect_options = (
-            normalize_transition_effect_request(
-                transition_effect,
-                (
-                    None
-                    if transition_arg is not None or args.no_animations
-                    else (
-                        inherited_transition.get('effect_options')
-                        if 'effect' in inherited_transition
-                        else transition_defaults.get('effect_options')
-                    )
-                ),
-            )
+        transition, transition_effect_options = normalize_transition_effect_request(
+            transition_effect,
+            None
+            if transition_arg is not None or args.no_animations
+            else transition_defaults.get('effect_options'),
         )
         transition_duration = validate_seconds(
-            (
-                args.transition_duration
-                if args.transition_duration is not None
-                else (
-                    inherited_transition['duration']
-                    if 'duration' in inherited_transition
-                    else transition_defaults.get('duration', 0.4)
-                )
-            ),
+            args.transition_duration
+            if args.transition_duration is not None
+            else transition_defaults.get('duration', 0.4),
             "transition duration",
             allow_zero=transition is None,
         )
         auto_advance = (
             args.auto_advance
             if args.auto_advance is not None
-            else (
-                inherited_transition['auto_advance']
-                if 'auto_advance' in inherited_transition
-                else transition_defaults.get('auto_advance')
-            )
+            else transition_defaults.get('auto_advance')
         )
         if auto_advance is not None:
             auto_advance = validate_seconds(
@@ -2511,19 +2176,8 @@ Recorded narration:
                 "transition auto_advance",
                 allow_zero=True,
             )
-        transition_sound = (
-            None
-            if args.no_animations
-            else (
-                inherited_transition['sound']
-                if 'sound' in inherited_transition
-                else transition_defaults.get('sound')
-            )
-        )
-        if transition_sound is not None and not isinstance(
-            transition_sound,
-            str,
-        ):
+        transition_sound = None if args.no_animations else transition_defaults.get('sound')
+        if transition_sound is not None and not isinstance(transition_sound, str):
             raise ValueError(
                 'transition sound must be a project-relative .wav path or null'
             )
@@ -2532,41 +2186,27 @@ Recorded narration:
         return 1
 
     try:
+        # Per-element object motion is opt-in; use -a or animations.json.
         animation_effect = (
             'none'
             if args.no_animations
             else (
                 args.animation
                 if args.animation is not None
-                # Per-element object motion is opt-in by default: unsolicited
-                # auto-firing builds read as the "AI deck" tell. Page transitions
-                # stay on; enable objects with -a or animations.json.
-                else (
-                    inherited_animation['effect_request']
-                    if 'effect_request' in inherited_animation
-                    else animation_defaults.get('effect', 'none')
-                )
+                else animation_defaults.get('effect', 'none')
             )
         )
-        normalized_animation = normalize_animation_effect(animation_effect)
         # Keep the raw request for the builder so legacy directional aliases
-        # can desugar into canonical effect_options instead of losing their
-        # direction during early CLI normalization.
+        # can desugar into canonical effect_options.
         animation = (
             None
-            if normalized_animation is None
+            if normalize_animation_effect(animation_effect) is None
             else str(animation_effect)
         )
         animation_duration = validate_seconds(
-            (
-                args.animation_duration
-                if args.animation_duration is not None
-                else (
-                    inherited_animation['duration']
-                    if 'duration' in inherited_animation
-                    else animation_defaults.get('duration', 0.4)
-                )
-            ),
+            args.animation_duration
+            if args.animation_duration is not None
+            else animation_defaults.get('duration', 0.4),
             "animation duration",
             allow_zero=False,
         )
@@ -2576,15 +2216,9 @@ Recorded narration:
             allow_zero=False,
         )
         animation_stagger = validate_seconds(
-            (
-                args.animation_stagger
-                if args.animation_stagger is not None
-                else (
-                    inherited_animation['stagger']
-                    if 'stagger' in inherited_animation
-                    else animation_defaults.get('stagger', 0.2)
-                )
-            ),
+            args.animation_stagger
+            if args.animation_stagger is not None
+            else animation_defaults.get('stagger', 0.2),
             "animation stagger",
             allow_zero=True,
         )
@@ -2596,89 +2230,21 @@ Recorded narration:
         animation_trigger = normalize_animation_trigger(
             args.animation_trigger
             if args.animation_trigger is not None
-            else (
-                inherited_animation['trigger']
-                if 'trigger' in inherited_animation
-                else animation_defaults.get('trigger', 'after-previous')
-            )
+            else animation_defaults.get('trigger', 'after-previous')
         )
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
     animation_cli_overrides = {
-        'transition': (
-            args.transition is not None
-            or inherited_overrides.get('transition') is True
-        ),
-        'transition_duration': (
-            args.transition_duration is not None
-            or inherited_overrides.get('transition_duration') is True
-        ),
-        'auto_advance': (
-            args.auto_advance is not None
-            or inherited_overrides.get('auto_advance') is True
-        ),
-        'transition_sound': 'sound' in inherited_transition,
-        'animation': (
-            args.animation is not None
-            or inherited_overrides.get('animation') is True
-        ),
-        'animation_duration': (
-            args.animation_duration is not None
-            or inherited_overrides.get('animation_duration') is True
-        ),
-        'animation_stagger': (
-            args.animation_stagger is not None
-            or inherited_overrides.get('animation_stagger') is True
-        ),
-        'animation_trigger': (
-            args.animation_trigger is not None
-            or inherited_overrides.get('animation_trigger') is True
-        ),
+        'transition': args.transition is not None,
+        'transition_duration': args.transition_duration is not None,
+        'auto_advance': args.auto_advance is not None,
+        'animation': args.animation is not None,
+        'animation_duration': args.animation_duration is not None,
+        'animation_stagger': args.animation_stagger is not None,
+        'animation_trigger': args.animation_trigger is not None,
     }
-
-    kiosk = args.kiosk or inherited_motion.get('kiosk') is True
-    deck_motion: dict[str, object] = {
-        'kiosk': kiosk,
-        'transition': {
-            'effect': transition,
-            'effect_options': transition_effect_options,
-            'duration': transition_duration,
-            'auto_advance': auto_advance,
-            'sound': transition_sound,
-        },
-        'animation': {
-            'effect': normalized_animation or 'none',
-            'effect_request': animation,
-            'duration': animation_duration,
-            'stagger': animation_stagger,
-            'trigger': animation_trigger,
-        },
-        'cli_overrides': animation_cli_overrides,
-        'narration_timings': use_narration_timings,
-    }
-
-    if args.recorded_narration:
-        on_click_slides = _recorded_narration_on_click_slides(
-            native_files,
-            animation_config,
-            animation,
-            animation_trigger,
-            animation_cli_overrides,
-        )
-        if on_click_slides:
-            print(
-                "Error: --recorded-narration cannot be used with on-click object animations "
-                "or next-click after-effects (dim, hide-on-next-click). "
-                "Use after-previous / with-previous for authored animation rows.",
-                file=sys.stderr,
-            )
-            for slide in on_click_slides[:20]:
-                print(f"  on-click trigger: {slide}", file=sys.stderr)
-            if len(on_click_slides) > 20:
-                print(f"  ... and {len(on_click_slides) - 20} more", file=sys.stderr)
-            return 1
 
     # Optional per-project document properties. Absent file → factual fields
     # are still stamped at export; only the authored fields stay blank.
@@ -2714,7 +2280,7 @@ Recorded narration:
         transition_sound=transition_sound,
         transition_duration=transition_duration,
         auto_advance=auto_advance,
-        kiosk=kiosk,
+        kiosk=args.kiosk,
         notes=notes,
         enable_notes=enable_notes,
         animation=animation,
@@ -2724,10 +2290,6 @@ Recorded narration:
         animation_config=animation_config,
         animation_resource_root=project_path,
         animation_cli_overrides=animation_cli_overrides,
-        narration_audio=narration_audio,
-        use_narration_timings=use_narration_timings,
-        narration_padding=args.narration_padding,
-        narration_start_floor=args.narration_start_floor,
         text_flow=args.text_flow,
         image_optimize=not args.no_image_optimize,
         image_max_dimension=args.image_max_dimension,
@@ -2830,7 +2392,6 @@ Recorded narration:
                 pptx_structure=pptx_structure,
                 backup_path=backup_path,
                 conversion_trace_path=conversion_trace_path,
-                deck_motion=deck_motion,
                 dangerous_nonconforming_export=(
                     compatibility_export
                 ),

@@ -55,13 +55,13 @@ Stop/continue rules for Default and Quick. Runtime and stage documents may add n
 | Derived artifact stale | Regenerate from its owning source |
 | Required manual artifact missing | Pause and name the exact artifacts; resume only after they exist |
 | Validation or export failure | Fix the owning source artifact, then rerun only the failed and affected downstream operations |
-| Confirmed execution choice cannot be honored | Keep the confirmed requirement visible; retry the confirmed provider, mode, voice, effect, or path only as its owning workflow allows; if still unavailable, stop, request a new decision, or use the owning workflow's declared recovery. Quick's AI-generation exception is an explicit no-AI replan that preserves the communication job and never substitutes another image source |
+| Confirmed execution choice cannot be honored | Keep the confirmed requirement visible; retry the confirmed provider, mode, effect, or path only as its owning workflow allows; if still unavailable, stop, request a new decision, or use the owning workflow's declared recovery. Quick's AI-generation exception is an explicit no-AI replan that preserves the communication job and never substitutes another image source |
 
 **Missing values**: for a field in an existing artifact, follow only the requiredness, inference procedure, or fixed default declared by its owning schema or workflow; an active omission with no such rule stops at the owning boundary. Do not extend a fallback by analogy to empty values, inactive conditional fields, whole or derived artifacts, or file-format attributes. Two fallback terms are used across the repository: a **declared-inference / declared-procedure fallback** states its missing condition and a bounded procedure needing no new user decision; a **fixed compatibility default** states the exact value, applied with one warning.
 
 **Forbidden — silent downgrade**: never skip a required gate because a downstream command might tolerate the missing file, and never change a confirmed execution value to keep the route moving. Fix, pause, request a new decision, or apply an explicit profile-owned recovery at the owning boundary.
 
-**Proactive production resolution**: keep final Stage-2 raw fields as evidence; resolve durable outcomes as explicit instruction → final Stage 2 → defaults `enabled` / `enabled` / `disabled`. Audio enables Notes unless explicitly disabled (an explicit notes-off/audio-on conflict stops at Generate's dependency gate). Record outcomes/provenance only in Design Spec §I, never the lock.
+**Proactive production resolution**: use [`generate-pptx.md`](../generate-pptx.md) Step 4 to resolve notes and custom animation independently.
 
 ---
 

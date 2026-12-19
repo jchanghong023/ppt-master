@@ -14,10 +14,10 @@ Inside an English file, a non-English string is allowed only when it *is* the su
 
 | Allowed — the string is content | Forbidden — the string is the rule |
 |---|---|
-| A trigger phrase the user literally types (`继续生成 projects/<name>`) | A decision rule written in Chinese (`语速：edge 默认 +0%…`) |
-| A sample field value in an example JSON / notes block | A selection criterion phrased in Chinese (`财报 → 稳重男声`) |
+| A trigger phrase the user literally types (`继续生成 projects/<name>`) | A decision rule written in Chinese (`交付默认使用宽屏`) |
+| A sample field value in an example JSON / notes block | A selection criterion phrased in Chinese (`财报 → 简洁版式`) |
 | A label the deck renders on the page (`情景数据`) | An English sentence with a Chinese word standing in for its own term |
-| A pronunciation or typography example (`百分之六十八` for TTS) | A section heading or table header in Chinese |
+| A typography example (`百分之六十八` as displayed text) | A section heading or table header in Chinese |
 | A proper noun with English context (`印章`, `新中式`) | A prose paragraph of instructions in Chinese |
 | A directory or brand name that is genuinely Chinese | |
 

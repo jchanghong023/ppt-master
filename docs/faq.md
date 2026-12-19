@@ -297,7 +297,7 @@ python3 skills/ppt-master/scripts/pptx_animations.py --list             # comple
 python3 skills/ppt-master/scripts/svg_to_pptx.py <project> -a auto --animation-trigger on-click   # presenter-paced reveals
 ```
 
-`on-click` is for live presentations. Narrated/video export via `--recorded-narration` rejects it because PPT Master writes page timings, not object-level click timings; use `after-previous` or `with-previous` for narrated decks.
+Use `on-click` for presenter-paced reveals. For effects that must play unattended, choose `after-previous` or `with-previous`.
 
 For common commands, Start-mode guidance, and object-level customization, see [Animations & Transitions](./animations.md). Exact effect and validation behavior remains in the linked execution reference.
 
@@ -366,12 +366,11 @@ with unrelated material. After preparation, the current agent hand-authors
 checker, fixes every blocking error, and only then exports the final PPTX.
 
 Ordinary exporter capabilities remain available as needed, including native
-chart/table replacement, notes, motion, narration, and diagnostics. For ordinary
-Quick generation, speaker notes and custom object animations (`animations.json`)
-start on by default (matching Default), while narration starts off; Image to
-PPTX and Beautify keep their profile-specific preservation defaults, and explicit
-user instructions always win. A
-default-path export writes the normal postflight report and snapshots
+chart/table replacement, notes, motion, and diagnostics. For ordinary Quick
+generation, speaker notes and custom object animations (`animations.json`)
+start on by default (matching Default). Image to PPTX and Beautify keep their
+profile-specific preservation defaults, and explicit user instructions always
+win. A default-path export writes the normal postflight report and snapshots
 `svg_output/` under `backup/`; an explicit output path keeps the ordinary
 no-backup behavior. Page count alone neither activates nor blocks quick
 generation.
@@ -417,7 +416,7 @@ Use the **beautify profile** when the source deck's page split is part of the re
 
 Use the **main pipeline** when the source PPT is just material: extract it to Markdown with `ppt_to_md`, read PPTX intake facts from `analysis/`, then let Strategist re-architect the outline freely (merge / split / reorder pages). Say "build a better deck from this one's content" or "turn this into a 10-page executive briefing".
 
-Both profiles regenerate the visible slides. To reuse a design contract for new content, select an [existing compatible template workspace](./templates-guide.md), not a raw `.pptx`. To keep the existing slides and only replace content or add narration, edit the file in PowerPoint.
+Both profiles regenerate the visible slides. To reuse a design contract for new content, select an [existing compatible template workspace](./templates-guide.md), not a raw `.pptx`. To keep the existing slides and only replace content or add speaker notes, edit the file in PowerPoint.
 
 ---
 

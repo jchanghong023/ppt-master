@@ -5,8 +5,7 @@ description: >
   AI-driven presentation workflow for generating new editable PPTX decks and
   slides from topics, source materials, or existing template workspaces.
   Use when the user asks to create, generate, reconstruct, regenerate, beautify,
-  or redesign a presentation, PPT, PPTX, slide deck, or courseware, or to
-  generate a narrated or self-running presentation or video.
+  or redesign a presentation, PPT, PPTX, slide deck, or courseware.
 metadata:
   version: "7.3.0"
   copyright: "Copyright (c) 2025-2026 Hugo He"
@@ -51,7 +50,7 @@ Generate new, editable PowerPoint decks. Existing PowerPoint files are source ma
 - **Icons** — **12,027 bundled vector icons** across 5 libraries (`chunk-filled`, `tabler-filled`, `tabler-outline` stroke-width `1.5|2|3`, `phosphor-duotone`, `simple-icons` real brand marks) searched by meaning via `icon_sync.py search` and synced before drawing, plus custom multi-color `preserve-color` SVGs.
 - **Native Tables & Charts** — Visual SVG fallbacks plus opt-in PowerPoint-native editable objects (`--native-charts-and-tables`): `ppt-master.semantic-table.v2` (merges, per-side borders, rich paragraphs/runs, opacity, banding) and **22 Classic + ChartEx chart types** with embedded Excel workbooks (combo secondary axes, per-point labels/colors, hierarchy levels, waterfall subtotals, companion text).
 - **Formulas & Hyperlinks** — Always-native editable Office Math (OMML) from Microsoft 365 LaTeX and `mhchem` chemistry (inline `<tspan data-pptx-inline-formula>` or block `<g data-pptx-replace-with="formula">`); whole-object and inline click hyperlinks (`<a href>` external URIs and `#slide-N` jumps).
-- **Playback, Motion & Structure** — Speaker notes (`notes/`), **48 native slide transitions** (including deterministic `morph` pairing), **203 object animation presets** (entrance, emphasis, motion path, exit; multi-beat `effects[]`; `trigger_shape` click-to-reveal), auto-advance/kiosk looping, synced sound cues (`sound_sync.py`), recorded narration audio/MP4, and explicit `flat` vs `structured` (`p:sldMaster`/`p:sldLayout`/`p:ph`) packaging.
+- **Playback, Motion & Structure** — Written speaker notes (`notes/`), **48 native slide transitions** (including deterministic `morph` pairing), **203 object animation presets** (entrance, emphasis, motion path, exit; multi-beat `effects[]`; `trigger_shape` click-to-reveal), auto-advance/kiosk looping, native sound cues (`sound_sync.py`), and explicit `flat` vs `structured` (`p:sldMaster`/`p:sldLayout`/`p:ph`) packaging.
 
 ## Vocabulary (Disambiguated Terms)
 

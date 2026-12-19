@@ -22,7 +22,6 @@
 | Spec Refinement | [fill] |
 | Speaker Notes | [fill enabled/disabled plus provenance] |
 | Custom Animations | [fill enabled/disabled plus provenance] |
-| Narration Audio | [fill enabled/disabled plus provenance] |
 | Created Date | {{CREATED_DATE}} |
 
 ## II. Canvas Specification

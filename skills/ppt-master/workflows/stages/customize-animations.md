@@ -41,7 +41,7 @@ Before editing `animations.json`, read every semantic file that exists — `desi
 
 Unless an all-motion disable bypasses it, validate an existing sidecar first: `python3 ${SKILL_DIR}/scripts/animation_config.py validate <project_path>`.
 
-**Hard rule** — Derive intent and unit boundaries from semantic context. Use final SVG groups as targets and check proposed motion against meaning and narration.
+**Hard rule** — Derive intent and unit boundaries from semantic context. Use final SVG groups as targets and check proposed motion against meaning and speaker flow.
 
 **Decision ownership** — Executor binds recorded Morph candidates, in-slide effects, order and timing to the final composition and speaker flow. A §IX suggestion describes the communication job. Explicit requirements bind. Never alter content to justify motion.
 
@@ -53,7 +53,7 @@ Unless an all-motion disable bypasses it, validate an existing sidecar first: `p
 
 ## 2. Start from the Final SVG Anchors
 
-**New object motion** — Prefer `python3 "${SKILL_DIR}/scripts/animation_config.py" scaffold <project_path> --auto-plan` for a candidate. Tune only where narration, emphasis or continuity requires it. Follow §1 for existing sidecars. Use `--force` only for explicit replacement. Transition-only plans without Morph need no groups.
+**New object motion** — Prefer `python3 "${SKILL_DIR}/scripts/animation_config.py" scaffold <project_path> --auto-plan` for a candidate. Tune only where speaker flow, emphasis or continuity requires it. Follow §1 for existing sidecars. Use `--force` only for explicit replacement. Transition-only plans without Morph need no groups.
 
 **Review** — Use `animation_config.py list-groups <project_path>` for actual keys and advisory hints ([eligibility](../../references/animations.md) §5). Check affected units and both Morph endpoints against speaker flow and visible content. Inspect individual SVGs only where targets need clarification. Counts never dictate structure.
 
@@ -69,9 +69,9 @@ After a repair rerun the owning final gate (`svg_quality_checker.py <project_pat
 
 **Mandatory**: plan the requested layers for each affected slide before editing — page transition (`defaults.transition` / `slides.<slide>.transition`), deterministic Morph pair (`slides.<destination>.morph`), page animation defaults (`defaults.animation` / `slides.<slide>.animation`), and object lifecycle (`slides.<slide>.groups.<group_id>` as one legacy row or an ordered `effects[]`). A local object request needs no deck-wide transition review.
 
-**Per-affected-page motion brief**: use the page-relationship and object-lifecycle playbooks in [`animations.md`](../../references/animations.md) §§3–4 to decide what the audience sees, what changes, and in what order. Coordinate the lead carrier with its framing: a headline framing several units precedes them, a caption or reading line interpreting a moving unit enters with or after it, framing stays consistent across the deck, and supporting ornaments stay still. Title timing may be immediate, delayed, synchronized, post-hero, or narration-cued (§5 of the reference). Inherit unaffected layers; choose Start rhythm, timing, and simultaneous or click-driven beats from speaker flow, content density, and the weight of each change — never from a quota.
+**Per-affected-page motion brief**: use the page-relationship and object-lifecycle playbooks in [`animations.md`](../../references/animations.md) §§3–4 to decide what the audience sees, what changes, and in what order. Coordinate the lead carrier with its framing: a headline framing several units precedes them, a caption or reading line interpreting a moving unit enters with or after it, framing stays consistent across the deck, and supporting ornaments stay still. Title timing may be immediate, delayed, synchronized, or post-hero (§5 of the reference). Inherit unaffected layers; choose Start rhythm, timing, and simultaneous or click-driven beats from speaker flow, content density, and the weight of each change — never from a quota.
 
-**Playback pacing** — Use automatic entry unless clicks (`on-click`) or narration sync are explicitly requested. Start promptly (`delay: 0` or `0.1 s`) with deliberate `0.45–0.6 s` durations. Space sibling `with-previous` entries `0.25–0.35 s` apart. Separate narrative beats with `after-previous` and `0.15–0.25 s` of breathing room. Keep titles and hero visuals prominent from the start so secondary captions or ornaments never frame a blank space. After Morph (`0.7–0.85 s`), add only a few calm follow-up reveals.
+**Playback pacing** — Use automatic entry unless clicks (`on-click`) are explicitly requested. Start promptly (`delay: 0` or `0.1 s`) with deliberate `0.45–0.6 s` durations. Space sibling `with-previous` entries `0.25–0.35 s` apart. Separate narrative beats with `after-previous` and `0.15–0.25 s` of breathing room. Keep titles and hero visuals prominent from the start so secondary captions or ornaments never frame a blank space. After Morph (`0.7–0.85 s`), add only a few calm follow-up reveals.
 
 ### 3.1 Supported Page Transitions
 
@@ -83,7 +83,7 @@ The 203 canonical keys of [`animations.md`](../../references/animations.md) §4 
 
 ### 3.3 Optional Sound Pass
 
-Only after visual transition, lifecycle, effect, order, and timing are complete, run the optional sound pass in [`animations.md`](../../references/animations.md) §2.2; the selected project-relative `.wav` goes in `transition.sound`, `animation.sound`, or the group/effect row, and user-provided audio in the project uses its own path when the format is valid. Gain, limiting, and video mixing belong to [`generate-audio`](./generate-audio.md), never this sidecar.
+Only after visual transition, lifecycle, effect, order, and timing are complete, run the optional native sound pass in [`animations.md`](../../references/animations.md) §2.2; the selected project-relative `.wav` goes in `transition.sound`, `animation.sound`, or the group/effect row, and a valid user-provided cue uses its project-relative path.
 
 ---
 
@@ -99,11 +99,7 @@ Only after visual transition, lifecycle, effect, order, and timing are complete,
 
 When `animations.json` was created or changed after §1, run `python3 ${SKILL_DIR}/scripts/animation_config.py validate <project_path>`, then return to the owning export path — Default [`generate-pptx.md`](../generate-pptx.md) Step 7.1; Quick [`quick-generate.md`](../profiles/quick-generate.md) §4 — both of which read the sidecar automatically. If §2 changed `svg_output/`, complete the owning route's final SVG rerun before returning; never finalize or export from this stage.
 
-**Validation**: every invalid field, target, or Morph pair fails rather than falling back ([`pptx-animations.md`](../../scripts/docs/pptx-animations.md) §6). A passing sidecar and read-back prove the PPTX configuration, not an exported MP4 audio track.
-
-### 5.1 Optional Video Motion Handoff
-
-When a downstream renderer will enhance the deck, have Step 7.3 append `--conversion-trace`, then derive the plan from the final resolved trace (the `--recorded-narration` trace for narrated output): `python3 ${SKILL_DIR}/scripts/video_motion_plan.py <project_path>/validation/<output_stem>.trace.json -o <project_path>/validation/video_motion_plan.json --style adaptive --force`. The plan locks identity, effect, direction, order, bounds, and timing and may refine renderer parameters only ([`video-motion-plan.md`](../../scripts/docs/video-motion-plan.md)). With resolved sound cues on the native-export branch, the same final trace and narrated PPTX feed `video_sound_mix.py`; an explicit slideshow capture records native cue playback and uses no trace for mixing.
+**Validation**: every invalid field, target, or Morph pair fails rather than falling back ([`pptx-animations.md`](../../scripts/docs/pptx-animations.md) §6).
 
 ---
 
@@ -113,4 +109,4 @@ When a downstream renderer will enhance the deck, have Step 7.3 append `--conver
 - [x] Object motion targets use final SVG IDs
 - [x] Sparse `animations.json` overrides valid when present; a no-op path creates none
 - [x] Any regrouped SVG passed the final quality gate
-- [x] Control returned to Generate Step 7; any video plan waits for the final resolved trace
+- [x] Control returned to Generate export

@@ -5,7 +5,7 @@
 ---
 
 PPT Master 会把**页间转场**和可选的**元素对象动画**写成真正的 PowerPoint
-OOXML，而不是嵌入视频。对象动画包括进入、强调、动作路径和退出。本文只说明
+OOXML。对象动画包括进入、强调、动作路径和退出。本文只说明
 用户需要做的选择和常用命令；精确效果映射、完整 sidecar schema、锚点规则与
 封包校验统一由[动画执行规范](../../skills/ppt-master/references/animations.md)维护。
 
@@ -85,9 +85,18 @@ OOXML，而不是嵌入视频。对象动画包括进入、强调、动作路径
 |---|---|---|
 | `on-click` | 每次单击显示一个内容组 | 由演讲者控制节奏的现场演示 |
 | `with-previous` | 页面出现时所有内容组同时入场 | 一次协调完成的整体入场 |
-| `after-previous`（默认） | 各内容组无需点击，按顺序自动出现 | 展台循环播放、逐步讲解和旁白 deck |
+| `after-previous`（默认） | 各内容组无需点击，按顺序自动出现 | 展台循环播放、自动逐步展示 |
 
-`--recorded-narration` 不支持 `on-click`；带旁白或用于视频导出的 deck 应使用 `after-previous` 或 `with-previous`。
+## 自动放映与展台模式
+
+使用 `--auto-advance <秒数>` 自动翻页。加上 `--kiosk` 后，放映会循环，
+直到按 Esc 退出；单击和键盘不再翻页，但计时和超链接仍可换页。需要自动播放
+的对象动画请使用 `after-previous` 或 `with-previous`，并给每页留出足够的
+动画和阅读时间。
+
+```bash
+python3 skills/ppt-master/scripts/svg_to_pptx.py <project> --auto-advance 8 --kiosk
+```
 
 ## 选择对象动画
 
@@ -96,7 +105,7 @@ OOXML，而不是嵌入视频。对象动画包括进入、强调、动作路径
 
 | 沟通任务 | 选择 | 使用边界 |
 |---|---|---|
-| 按阅读或旁白顺序揭示信息 | `auto` 或原生 `entrance_*` | 这是最常见的对象动画场景 |
+| 按阅读顺序揭示信息 | `auto` 或原生 `entrance_*` | 这是最常见的对象动画场景 |
 | 让已经可见的对象重新获得关注 | 显式 `emphasis_*` | 不用于对象第一次出现 |
 | 表达有意义的空间或因果移动 | 显式 `path_*`，或在相邻页间使用 Morph | 路径本身应承载意义；刻意设计的背景氛围运动属于高级例外 |
 | 在同一页移除、替换内容或腾出空间 | 显式 `exit_*` | 普通翻页已经会移走旧页面 |
@@ -111,7 +120,7 @@ OOXML，而不是嵌入视频。对象动画包括进入、强调、动作路径
 Wipe 方向名统一映射到 `entrance_wipe`；方向会保留为参数，而不会形成新的规范
 预设。旧 `wheel` 保留四辐语义。运行
 `python3 skills/ppt-master/scripts/pptx_animations.py --list` 可查看完整分类清单。
-4 个媒体播放命令需要媒体或书签目标，仍由音视频工作流负责。
+不把媒体播放命令作为对象动画编写。
 
 ## 在确定动效后添加声音
 
@@ -163,10 +172,7 @@ python3 skills/ppt-master/scripts/sound_sync.py list --query whoosh
 `transition.sound: null` 可清除继承的默认转场声音。导出前仍须校验。
 不要为了展示项目具备音效能力而强行添加声音。
 
-上述校验只能证明可编辑 PPTX 含有原生 cue，不能证明 PowerPoint 导出的 MP4
-音轨含有它。直接交付带旁白且含音效 cue 的视频时，应按
-[音频旁白与视频导出](./audio-narration.md)选择验收后的原生导出混音，或显式采用
-捕获系统音频的 PowerPoint 实时放映录制；两条路径不能叠加。
+如果音效对演示很重要，请在 PowerPoint 的幻灯片放映模式中试听。
 
 ## 自定义具体对象
 
@@ -233,8 +239,7 @@ shape target 锚点，不等同于 Animation Pane 中的一行。兼容的单效
 平滑开始/结束由 `accelerate`/`decelerate` 控制。Change Font 的 `font_name`
 必须是目标环境已安装的一个具体 PowerPoint 字体名，不能写 CSS 字体列表。
 
-`trigger_shape` 指向同一页另一个分组 id，并且只影响所在动画行。录制旁白不接受
-任何最终解析为 `on-click` 的动画行，其中包括 `trigger_shape` 行。
+`trigger_shape` 指向同一页另一个分组 id，并且只影响所在动画行。
 
 当用户要求 AI 调整具体对象时，使用 [`customize-animations`](../../skills/ppt-master/workflows/stages/customize-animations.md) 阶段。完整 sidecar schema 与目标校验规则仍由[动画执行规范](../../skills/ppt-master/references/animations.md)维护。
 

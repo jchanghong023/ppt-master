@@ -17,7 +17,7 @@ body:
         - Post-processing (finalize_svg.py / total_md_split.py)
         - Source conversion (PDF / DOCX / PPTX / URL to Markdown)
         - Existing template selection / application
-        - Animation / narration / video export
+        - Speaker notes / transitions / animations / slideshow playback
         - Image generation
         - Installation / dependencies
         - Other

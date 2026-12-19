@@ -17,7 +17,7 @@
 | PowerPoint | Microsoft 提供的创作、编辑、演示与协作软件 |
 | Presentation | 一次包含信息、受众、传递场景和预期结果的沟通活动 |
 | Deck | 在活动前、中、后使用的有序、可编辑演示文档 |
-| Slide show | 被现场演示或自动播放的页面序列，可包含转场、动画、旁白、视频和计时 |
+| Slide show | 现场演示或自动播放的页面序列，可设置转场、动画与计时 |
 | PPT/PPTX 文件 | 保存页面、可复用结构、媒体、备注、批注、关系和演示行为的数字包 |
 
 Microsoft 将 PowerPoint 描述为一种可以从空白或模板创建演示、组合文字、图片、艺术元素与视频、添加转场和动画并与他人共享成果的工具。仅从这份能力列表就能看出，演示文稿并不是一叠静态页面。参见 [Microsoft 的 PowerPoint 简介](https://support.microsoft.com/en-us/powerpoint/training/what-is-powerpoint)。
@@ -106,7 +106,7 @@ PowerPoint 不应该成为所有信息任务的默认选择：
 | 活动前 | 思考、综合、评审和排练工具 |
 | 活动中 | 协调注意力和节奏的共同视觉界面 |
 | 活动后 | 阅读副本、决策记录、讲义、审批材料或复用来源 |
-| 没有现场活动 | 异步阅读、录制、旁白或自动播放的演示内容 |
+| 没有现场活动 | 可供独立阅读或自动放映的演示文稿 |
 
 PowerPoint 本身提供不同的编辑、放映、演讲者、阅读、备注、讲义和母版视图。Microsoft 明确建议现场演示时使用带私有备注的演讲者视图，没有演讲者时使用阅读视图查看演示。参见 [为任务选择正确视图](https://support.microsoft.com/en-US/PowerPoint/training/choose-the-right-view-for-the-task-in-powerpoint)。
 
@@ -117,11 +117,11 @@ PowerPoint 本身提供不同的编辑、放映、演讲者、阅读、备注、
 | 演讲者主导 | 远距离可读性、节奏、视觉锚点以及对口头表达的补充 |
 | 读者主导 | 自解释逻辑、明确上下文、更完整证据和可导航性 |
 | 混合场景 | 明确主要模式，并用备注、附录或补充细节服务次要模式 |
-| 录制或自动播放 | 旁白、计时、转场、播放可靠性以及不依赖现场讲者 |
+| 自动放映 | 让页面内容在无人讲解时也清晰易懂，并设置合适的计时与转场 |
 
 不能假设同一页面可以同时最优地服务四种场景。稀疏的演讲者主导页面可能无法独立承担决策记录；密集的董事会材料可能无法在大屏幕上有效传递。必须先明确主要传递场景，再决定信息密度和字体。
 
-Microsoft 对[演讲者备注和讲义](https://support.microsoft.com/en-US/PowerPoint/print-your-handouts-notes-or-slides)、[旁白和计时录制](https://support.microsoft.com/en-us/PowerPoint/training/record-a-slide-show-with-narration-and-slide-timings)以及[共享与共同创作](https://support.microsoft.com/en-us/powerpoint/training/share-your-powerpoint-presentation-with-others)的支持，也说明 PowerPoint 产物横跨现场表达、独立阅读、传播和复用。
+Microsoft 对[演讲者备注和讲义](https://support.microsoft.com/en-US/PowerPoint/print-your-handouts-notes-or-slides)以及[共享与共同创作](https://support.microsoft.com/en-us/powerpoint/training/share-your-powerpoint-presentation-with-others)的支持，也说明 PowerPoint 产物横跨现场表达、独立阅读、传播和复用。
 
 ---
 
@@ -154,7 +154,7 @@ Presentation package
 | Slide | 绑定某个 Layout 的一次具体内容实例 |
 | Notes 与 Handouts | 可见页面之外的演讲者和受众通道 |
 | Package relationships | 连接页面、Layout、Master、媒体、备注、批注及其他部件 |
-| Presentation behavior | 顺序、转场、动画、旁白和计时 |
+| Presentation behavior | 顺序、转场、动画和计时 |
 
 Microsoft 把 Slide Layout 定义为承载格式、位置和占位符的结构，并明确显示其位于 Slide Master 之下。参见 [什么是 Slide Layout](https://support.microsoft.com/en-US/PowerPoint/what-is-a-slide-layout)。
 
@@ -229,7 +229,7 @@ PPT 并不天然等于：
 |---|---|
 | 受众是谁？ | 决定语言、默认知识、证据和语气 |
 | 看完后必须发生什么变化？ | 定义沟通任务和成功条件 |
-| 主要是现场讲、独立读、录制还是混合？ | 决定密度、字体、备注和演示行为 |
+| 主要用于现场讲解、独立阅读，还是自动放映？ | 决定密度、字体、备注和演示行为 |
 | 核心信息是什么？ | 防止在没有论证时直接生产页面 |
 | 哪些证据必须可见或可追溯？ | 保护事实完整性和决策价值 |
 | 什么可以改变，什么必须保留？ | 明确编辑边界和评审预期 |

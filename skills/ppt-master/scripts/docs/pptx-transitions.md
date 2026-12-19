@@ -26,8 +26,7 @@ They must not build, replace, or patch a transition with local XML or regex.
 | Sound | Optional cue played with the current slide's transition | `p:sndAc/p:stSnd/p:snd` with an embedded WAV relationship |
 | Advance | How the current slide leaves for the next slide | advClick and advTm |
 
-Enter policy (the low-level `preserve` option lets generated narration retain
-the slide's resolved transition while changing advance):
+Enter policy:
 
 | Policy | Behavior |
 |---|---|
@@ -43,7 +42,6 @@ Advance mode:
 | click | Click advance only |
 | after | Timed advance only |
 | both | Click or timed advance, whichever occurs first |
-| narration | Timed advance from narration lead-in, audio duration, and page-tail padding; click disabled |
 
 **Hard rule**: enter=none may coexist with a sound and/or timed advance. The
 valid result is a non-visual `p:transition` with `p:sndAc`, advance attributes,
@@ -241,7 +239,6 @@ Morph without an explicit pair block uses PowerPoint's automatic matching.
 | Route | Default enter | Default advance | Compatibility note |
 |---|---|---|---|
 | Generated PPTX CLI | fade, 0.4s; no sound | click | auto-advance maps to both; an optional sidecar sound is project-local |
-| Recorded narration | Preserve resolved enter | narration | none remains visually none |
 
 The public `create_pptx_with_native_svg` Python API retains its legacy 0.5s
 default; the generated-deck CLI explicitly passes 0.4s.
@@ -309,7 +306,7 @@ Reject:
 - duration less than or equal to zero;
 - a missing/non-file transition sound, a non-WAV transition sound, or an
   unresolved/dangling sound relationship;
-- negative advance or narration padding;
+- negative advance;
 - booleans passed as numeric API values;
 - multiple logical transition carriers;
 - unresolved MCE Requires or Ignorable prefixes.

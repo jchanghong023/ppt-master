@@ -46,7 +46,6 @@
     "skills/ppt-master/workflows/generate-pptx.md": 11000,
     "skills/ppt-master/workflows/stages/apply-template-workspace.md": 2750,
     "skills/ppt-master/references/confirm-surface.md": 3000,
-    "skills/ppt-master/references/video-design.md": 2500,
     "skills/ppt-master/references/native-formula.md": 1500,
     "skills/ppt-master/references/semantic-svg.md": 1500,
     "skills/ppt-master/references/native-hyperlinks.md": 1250,
@@ -62,7 +61,6 @@
     "skills/ppt-master/workflows/stages/web-image-review.md": 750,
     "skills/ppt-master/references/visual-review.md": 3500,
     "skills/ppt-master/workflows/stages/visual-review.md": 1750,
-    "skills/ppt-master/workflows/stages/generate-audio.md": 4000,
     "skills/ppt-master/workflows/profiles/beautify-pptx.md": 5000,
     "skills/ppt-master/workflows/profiles/image-to-pptx.md": 4250,
     "skills/ppt-master/workflows/stages/customize-animations.md": 4250,
@@ -255,19 +253,6 @@
         "skills/ppt-master/references/image-generator.md"
       ],
       "max_tokens": 160000
-    },
-    "route.generate.quick-generate.video-design": {
-      "description": "Quick Generate with conditional video-delivery design, frozen-script notes, custom animation, and narration/audio delivery. Ceiling raised after BUDGET_LOAD_SET reported 178699 tokens.",
-      "scope": "cumulative",
-      "include": [
-        "route.generate.quick-generate",
-        "stage.generate.video-design",
-        "stage.generate.executor.notes",
-        "stage.generate.customize-animations",
-        "stage.shared.generate-audio"
-      ],
-      "files": [],
-      "max_tokens": 180000
     },
     "route.generate.quick-generate.template-fusion": {
       "description": "Quick Generate with the maximum Brand, Style, Layout, and Deck exact-root fusion; installed Layout/Deck ownership loads executor-structured.md and pptx-structure-interface.md unless visual-only keeps pages flat. Ceiling raised after BUDGET_LOAD_SET reported 150785 tokens.",
@@ -612,18 +597,6 @@
       "files": [],
       "max_tokens": 205000
     },
-    "route.generate.flat-no-image.video-design": {
-      "description": "Default flat Generate-PPTX path with conditional video-delivery design, custom animation, and narration/audio delivery. Ceiling raised after BUDGET_LOAD_SET reported 222116 tokens.",
-      "scope": "cumulative",
-      "include": [
-        "route.generate.flat-no-image",
-        "stage.generate.video-design",
-        "stage.generate.customize-animations",
-        "stage.shared.generate-audio"
-      ],
-      "files": [],
-      "max_tokens": 245000
-    },
     "route.generate.flat-no-image-visualization": {
       "description": "Default flat Generate-PPTX path with visualization-reference consumption, all three information-model branches from the fixed Executor core, optional native-data replacement, and chart verification. Ceiling raised after BUDGET_LOAD_SET reported 194079 tokens.",
       "scope": "cumulative",
@@ -854,14 +827,6 @@
       ],
       "max_tokens": 4250
     },
-    "stage.generate.video-design": {
-      "description": "Conditional recorded/self-running delivery design and prepared final-script handling shared by Default and Quick.",
-      "scope": "incremental",
-      "files": [
-        "skills/ppt-master/references/video-design.md"
-      ],
-      "max_tokens": 3250
-    },
     "stage.generate.refine-spec": {
       "description": "Explicit post-confirmation spec refinement runbook.",
       "scope": "incremental",
@@ -925,14 +890,6 @@
       ],
       "max_tokens": 6250
     },
-    "stage.generate.video-motion-plan": {
-      "description": "Conditional resolved animation-to-video handoff contract.",
-      "scope": "incremental",
-      "files": [
-        "skills/ppt-master/scripts/docs/video-motion-plan.md"
-      ],
-      "max_tokens": 1250
-    },
     "stage.generate.animation-options": {
       "description": "Conditional deck-wide transition, auto-advance, and entrance-animation options.",
       "scope": "incremental",
@@ -940,14 +897,6 @@
         "skills/ppt-master/references/animations.md"
       ],
       "max_tokens": 11000
-    },
-    "stage.shared.generate-audio": {
-      "description": "Shared narration-audio stage.",
-      "scope": "incremental",
-      "files": [
-        "skills/ppt-master/workflows/stages/generate-audio.md"
-      ],
-      "max_tokens": 8000
     },
     "governance.failure-recovery": {
       "description": "Global stop, retry, and resume policy.",
@@ -1079,7 +1028,7 @@
       "max_tokens": 14000
     },
     "stage.generate.executor.notes": {
-      "description": "Post-SVG speaker-notes generation rules.",
+      "description": "Written speaker notes: final-script preparation and post-SVG writing or validation.",
       "scope": "incremental",
       "files": [
         "skills/ppt-master/references/executor-notes.md"
@@ -2274,10 +2223,6 @@
       {
         "glob": "skills/ppt-master/scripts/docs/spec_review.md",
         "reason": "Spec review tool reference for browser editing, annotation sidecars, HTTP APIs, and server lifecycle; not loaded as runtime prompt context."
-      },
-      {
-        "glob": "skills/ppt-master/scripts/docs/narration.md",
-        "reason": "Narration tool behavior and flag reference; the generate-audio stage carries the procedure and confirmation contract."
       },
       {
         "glob": "skills/ppt-master/scripts/docs/template-tools.md",

@@ -113,12 +113,12 @@ That depth is **a direction of travel, not a static checklist.** PPT Master's no
 
 In practice, it runs as a workflow ("skill") inside any agent-capable AI tool: ask in chat — "make a deck from this PDF" — and it handles analysis, design, and export locally into a natively editable `.pptx`. No coding required; you do three things — install Python, open an AI tool, drop in your material.
 
-Generate a new deck from source documents, including existing `.pptx` files, with free design or an [existing template workspace](./docs/templates-guide.md). Generated decks can include native transitions, animations, and narration. To change an existing file without regenerating its slides, use PowerPoint. See [Getting Started](./docs/getting-started.md).
+Generate a new deck from source documents, including existing `.pptx` files, with free design or an [existing template workspace](./docs/templates-guide.md). Generated decks can include written speaker notes, native transitions and animations, and self-running playback. To change an existing file without regenerating its slides, use PowerPoint. See [Getting Started](./docs/getting-started.md).
 
 On top of that native depth, this form comes with three promises:
 
 - **Transparent, predictable cost** — free and open source; the only cost is your AI model usage, with no PPT subscription on top
-- **Data stays local** — apart from AI model calls and the search, image, and speech services you choose to enable, the entire pipeline runs on your machine
+- **Data stays local** — apart from AI model calls and the search and image services you choose to enable, the entire pipeline runs on your machine
 - **No platform lock-in** — bring your own agent and model. DeepSeek, Kimi, Gemini, GPT, and Claude all work, from fast, affordable DeepSeek-Flash to long-context flagships
 
 Why you'd choose it, and where it isn't the right fit → [Why PPT Master](./docs/why-ppt-master.md); the long-term capability boundaries behind these promises → [Project Positioning](./docs/project-positioning.md).
@@ -329,7 +329,7 @@ You: Quickly generate a 5-page deck from projects/q3-report/sources/report.pdf �
 
 Whatever you state explicitly is followed; whatever you leave unspecified the agent decides on its own instead of asking. It still converts sources, fills factual gaps, applies the shared visual baseline, and uses images/icons/native shapes/charts/tables/PowerPoint-native inline or block formulas as needed — it drops interaction and durable planning, not presentation capability. It is one-pass and non-resumable, and there is no `svg_final/` preview. Full guide → [Quick mode](./docs/getting-started.md#quick-mode).
 
-> **Output:** the deck lands in `exports/<name>_<timestamp>.pptx` as natively editable DrawingML; the default flow also writes self-contained page previews to `svg_final/`. Charts and tables ship as editable shapes by default; pass `--native-charts-and-tables` for data-backed PowerPoint Chart / Table objects with **Edit Data**, saved as a separate `_native_charts_tables.pptx`. Formulas compile to editable OMML for PowerPoint 2010+. Backups, notes, animation and narration switches, and the non-PowerPoint boundaries → [FAQ](./docs/faq.md).
+> **Output:** the deck lands in `exports/<name>_<timestamp>.pptx` as natively editable DrawingML; the default flow also writes self-contained page previews to `svg_final/`. Charts and tables ship as editable shapes by default; pass `--native-charts-and-tables` for data-backed PowerPoint Chart / Table objects with **Edit Data**, saved as a separate `_native_charts_tables.pptx`. Formulas compile to editable OMML for PowerPoint 2010+. For speaker notes, playback settings, backups, and compatibility, see the [FAQ](./docs/faq.md).
 
 > **Already have a `.pptx`?** Use it as source material for a new deck, or ask to "beautify this deck without changing the wording" to keep the slide count, order, and wording while rebuilding the visuals. See the [FAQ](./docs/faq.md).
 
@@ -365,7 +365,7 @@ PPT Master reads the current process environment first, then the first `.env` fo
 
 | | Document | Description |
 |---|----------|-------------|
-| 📘 | [Getting Started](./docs/getting-started.md) | First deck in 3 steps, plus how to use templates, live preview, animations, narration, voice cloning (**new users start here**) |
+| 📘 | [Getting Started](./docs/getting-started.md) | Your first editable deck, plus templates, live preview, speaker notes, and slideshow settings (**new users start here**) |
 | 🆚 | [Why PPT Master](./docs/why-ppt-master.md) | Why choose it, and where it's not the right fit |
 | 🧭 | [Project Positioning](./docs/project-positioning.md) | Long-term positioning, product promises, and capability boundaries |
 | 🪟 | [Windows Installation](./docs/windows-installation.md) | Step-by-step setup guide for Windows users |

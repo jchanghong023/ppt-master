@@ -40,7 +40,6 @@ Compose the entire document in context and write `<project_path>/design_spec.md`
 | Spec Refinement | <enabled or disabled> |
 | Speaker Notes | <enabled or disabled> — <provenance> |
 | Custom Animations | <enabled or disabled> — <provenance> |
-| Narration Audio | <enabled or disabled> — <provenance> |
 | Created Date | <YYYY-MM-DD> |
 
 ## II. Canvas Specification
@@ -182,7 +181,7 @@ One ordered Slide block per page matching §I `Page Count`:
 - **Presentation purpose**: <confirmed communication intent from §I>
 ```
 
-- When Speaker Notes is disabled, §X keeps only `- **Generation**: disabled`. For a final/literal narration script, state `preserve verbatim` in §X `Content` (`notes/total.md`).
+- When Speaker Notes is disabled, §X keeps only `- **Generation**: disabled`. For a supplied final/literal speaker script, state `preserve verbatim` in §X `Content` (`notes/total.md`).
 - Optional Slide lines (add only when active, never blank/`none`): `Mathematical content` (delimiter-free LaTeX, [`native-formula.md`](../references/native-formula.md)), `Visualization` + `Native-ready`, `Images`, `Motion suggestion` (purpose/Morph partner only — never triggers execution), `Hyperlinks` (linked item + exact URI or `#slide-N`), `Fact IDs`, `Data class: scenario`, `Cover impact` / `Closing impact` (binding hook/takeaway + Reference composition).
 - Roster, order, content, and `Relationships` bind; layout/composition/pattern suggestions are References ([`strategist.md`](../references/strategist.md) §1) unless marked `(binding)` after the field label (e.g. `- **Composition (binding)**:`). Never put element coordinates in free-design `Composition`.
 

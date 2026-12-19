@@ -143,10 +143,8 @@ def _empty_report(path: Path) -> dict[str, object]:
             "object_animations": {
                 "timing_slide_count": 0,
                 "object_animation_slide_count": 0,
-                "audio_timing_slide_count": 0,
                 "timing_slides": [],
                 "object_animation_slides": [],
-                "audio_timing_slides": [],
             },
         },
         "errors": [],
@@ -401,7 +399,6 @@ def _motion_and_hidden_summary(
     transition_effects: Counter[str] = Counter()
     timing_slides: list[int] = []
     object_animation_slides: list[int] = []
-    audio_timing_slides: list[int] = []
     slide_count = 0
 
     try:
@@ -532,24 +529,15 @@ def _motion_and_hidden_summary(
                     node.tag == f"{{{PRESENTATION_NS}}}timing"
                     for node in root
                 )
-                has_audio_timing = any(
-                    node.tag == f"{{{PRESENTATION_NS}}}audio"
-                    for node in root.iter()
-                )
                 if animation is not None:
                     has_timing = has_timing or bool(animation.timing_count)
                     has_object_animation = (
                         has_object_animation or bool(animation.rows)
                     )
-                    has_audio_timing = (
-                        has_audio_timing or bool(animation.audio_target_ids)
-                    )
                 if has_timing:
                     timing_slides.append(slide.index)
                 if has_object_animation:
                     object_animation_slides.append(slide.index)
-                if has_audio_timing:
-                    audio_timing_slides.append(slide.index)
             if (
                 roster_count != loaded_count
                 or loaded_count != inspected_count
@@ -588,10 +576,8 @@ def _motion_and_hidden_summary(
         "object_animations": {
             "timing_slide_count": len(timing_slides),
             "object_animation_slide_count": len(object_animation_slides),
-            "audio_timing_slide_count": len(audio_timing_slides),
             "timing_slides": timing_slides,
             "object_animation_slides": object_animation_slides,
-            "audio_timing_slides": audio_timing_slides,
         },
     }
 

@@ -113,12 +113,12 @@
 
 使用方式上，它作为一套工作流运行在具备 Agent 能力的 AI 工具中：只需在对话框里说一句"用这份 PDF 做一份 PPT"，它就会在本机完成分析、设计与导出，生成原生可编辑的 `.pptx`。全程无需写代码，你只做三件事——装 Python、装一个 AI 工具、把材料放进来。
 
-可以用文档（包括已有的 `.pptx`）作为源材料，自由设计或选用[已有模板工作区](./docs/zh/templates-guide.md)生成新演示文稿。生成的文稿可以包含原生转场、动画和旁白。若要在不重做页面的情况下修改已有文件，请使用 PowerPoint。详见[快速入门](./docs/zh/getting-started.md)。
+可以用文档（包括已有的 `.pptx`）作为源材料，自由设计或选用[已有模板工作区](./docs/zh/templates-guide.md)生成新演示文稿。生成的文稿可以包含文字版演讲者备注、原生转场与动画，也可以自动放映。若要在不重做页面的情况下修改已有文件，请使用 PowerPoint。详见[快速入门](./docs/zh/getting-started.md)。
 
 在这份原生深度之上，这个形态还带来三个承诺：
 
 - **成本透明可控** — 工具免费开源，唯一成本是你自己的 AI 模型用量，不在此之外增加任何订阅费用
-- **数据不出本地** — 除与 AI 模型的对话及你主动启用的搜索、生图、语音服务外，全流程在你的电脑上完成
+- **数据不出本地** — 除与 AI 模型的对话及你主动启用的搜索和生图服务外，全流程在你的电脑上完成
 - **不锁定平台** — Agent 由你选，DeepSeek、Kimi、Gemini、GPT、Claude 等主流模型都能用，既支持轻量实惠的 DeepSeek-Flash，也支持长上下文旗舰模型
 
 为什么选它、以及它不适合的场景 → [为什么选 PPT Master](./docs/zh/why-ppt-master.md)；这些承诺背后的长期能力边界 → [项目定位与能力边界](./docs/zh/project-positioning.md)。
@@ -334,7 +334,7 @@ AI 全程处理——内容分析、视觉设计、SVG 生成、PPTX 导出。
 
 你明确提的照做，你没提的由 AI 直接定，不再回来问你。它仍会转换来源、补齐事实、应用共享视觉基线，并按需使用图片 / 图标 / 原生形状 / 图表 / 表格 / PowerPoint 原生行内或块级公式——省掉的是交互与持久规划，不是 PPT 能力。它是不可续接的一次性生成，也不会产生 `svg_final/` 预览。完整说明 → [快速模式](./docs/zh/getting-started.md#快速模式)。
 
-> **输出说明：** 成品保存为 `exports/<name>_<timestamp>.pptx`，是可直接编辑的原生 DrawingML；默认流程还会在 `svg_final/` 生成自包含的页面预览。图表和表格默认导出为可逐形状编辑的对象；加 `--native-charts-and-tables` 可得到带数据源、支持**编辑数据**的 PowerPoint 原生 Chart / Table 对象，另存为 `_native_charts_tables.pptx`。公式编译为 PowerPoint 2010+ 可编辑的 OMML。备份、备注 / 动画 / 旁白开关，以及非 PowerPoint 客户端的边界 → [常见问题](./docs/zh/faq.md)。
+> **输出说明：** 成品保存为 `exports/<name>_<timestamp>.pptx`，是可直接编辑的原生 DrawingML；默认流程还会在 `svg_final/` 生成自包含的页面预览。图表和表格默认导出为可逐形状编辑的对象；加 `--native-charts-and-tables` 可得到带数据源、支持**编辑数据**的 PowerPoint 原生 Chart / Table 对象，另存为 `_native_charts_tables.pptx`。公式编译为 PowerPoint 2010+ 可编辑的 OMML。关于演讲者备注、放映设置、备份和兼容性，见[常见问题](./docs/zh/faq.md)。
 
 > **已有一份 `.pptx`？** 可以把它当素材生成新文稿，也可以说「美化这份 PPT，文字别动」，保留页数、页序与逐页措辞，重新设计页面。详见[常见问题](./docs/zh/faq.md)。
 
@@ -370,7 +370,7 @@ PPT Master 会优先读取当前进程环境变量，然后按顺序读取第一
 
 | | 文档 | 说明 |
 |---|------|------|
-| 📘 | [快速入门](./docs/zh/getting-started.md) | 三步做出第一份 deck，外加模板、实时预览、动画、旁白、声音复刻的用法（**新用户从这里开始**） |
+| 📘 | [快速入门](./docs/zh/getting-started.md) | 制作第一份可编辑文稿，以及模板、实时预览、演讲者备注和放映设置（**新用户从这里开始**） |
 | 🆚 | [为什么选 PPT Master](./docs/zh/why-ppt-master.md) | 为什么选它、以及它不适合的场景 |
 | 🧭 | [项目定位与能力边界](./docs/zh/project-positioning.md) | 长期定位、产品承诺与能力边界 |
 | 🪟 | [Windows 安装指南](./docs/zh/windows-installation.md) | Windows 用户手把手安装教程 |

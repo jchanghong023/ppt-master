@@ -1765,7 +1765,7 @@ def _resolve_advance(
     preserved_click: bool | None,
     preserved_after: float | None,
 ) -> tuple[bool | None, float | None]:
-    valid_modes = {"preserve", "click", "after", "both", "narration"}
+    valid_modes = {"preserve", "click", "after", "both"}
     if update.mode not in valid_modes:
         raise ValueError(
             f"unknown slide advance mode {update.mode!r}; "

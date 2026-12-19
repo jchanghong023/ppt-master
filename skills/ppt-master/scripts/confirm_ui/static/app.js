@@ -132,8 +132,6 @@
             proactive_speaker_notes_desc: "On by default. The agent generates speaker notes without a separate request.",
             proactive_custom_animations: "Proactively create custom animations",
             proactive_custom_animations_desc: "On by default. The agent creates custom animations without a separate request; turn this off to stop proactive creation (existing sidecars and Strategist motion suggestions remain unaffected).",
-            proactive_narration_audio: "Proactively generate narration audio",
-            proactive_narration_audio_desc: "Off by default. This raw choice does not rewrite the speaker-notes toggle; the Strategist resolves narration's effective notes dependency in the Design Spec.",
             font_heading: "Heading",
             font_body: "Body",
             font_selection: "Font selection",
@@ -307,8 +305,6 @@
             proactive_speaker_notes_desc: "初期設定はオンです。別途依頼しなくても、エージェントが発表者ノートを生成します。",
             proactive_custom_animations: "カスタムアニメーションを自動で作成",
             proactive_custom_animations_desc: "初期設定はオンです。別途依頼しなくてもエージェントがカスタムアニメーションを作成します。オフにすると自動作成を抑止します（既存の sidecar と Strategist の提案は維持されます）。",
-            proactive_narration_audio: "ナレーション音声を自動で生成",
-            proactive_narration_audio_desc: "初期設定はオフです。ここでの選択は発表者ノートの設定を書き換えません。ナレーションに実際に必要なノートの扱いは、Strategist が設計仕様の中で決定します。",
             font_heading: "見出し",
             font_body: "本文",
             font_selection: "フォント選択",
@@ -482,8 +478,6 @@
             proactive_speaker_notes_desc: "默认开启。无需另行要求，Agent 也会生成演讲者备注。",
             proactive_custom_animations: "主动生成自定义动画",
             proactive_custom_animations_desc: "默认开启。无需另行要求，Agent 也会制作克制的自定义动画与 Morph；关闭后不主动新建自定义动画（已有 sidecar 与策略师动画建议仍会保留）。",
-            proactive_narration_audio: "主动生成旁白音频",
-            proactive_narration_audio_desc: "默认关闭。这里保留原始选择，不改写演讲者备注开关；策略师会在设计规范中解析旁白所需的最终备注状态。",
             font_heading: "标题",
             font_body: "正文",
             font_selection: "字体选择",
@@ -657,8 +651,6 @@
             proactive_speaker_notes_desc: "預設開啟。無需另行要求，Agent 也會生成講者備忘稿。",
             proactive_custom_animations: "主動生成自訂動畫",
             proactive_custom_animations_desc: "預設開啟。無需另行要求，Agent 也會製作克制的自訂動畫與 Morph；關閉後不主動新建自訂動畫（已有 sidecar 與策略師動畫建議仍會保留）。",
-            proactive_narration_audio: "主動生成旁白音訊",
-            proactive_narration_audio_desc: "預設關閉。這裡保留原始選擇，不改寫講者備忘稿開關；策略師會在設計規範中解析旁白所需的最終備忘稿狀態。",
             font_heading: "標題",
             font_body: "正文",
             font_selection: "字型選擇",
@@ -3871,12 +3863,6 @@
             "proactive_custom_animations",
             true
         );
-        addToggle(
-            "proactive_narration_audio",
-            "proactive_narration_audio_desc",
-            "proactive_narration_audio",
-            false
-        );
         host.appendChild(sec);
     }
 
@@ -4162,7 +4148,6 @@
         STATE.image_ai_path = pick("image_ai_path", CAT.image_ai_path);
         STATE.proactive_speaker_notes = booleanRecommendation("proactive_speaker_notes", true);
         STATE.proactive_custom_animations = booleanRecommendation("proactive_custom_animations", true);
-        STATE.proactive_narration_audio = booleanRecommendation("proactive_narration_audio", false);
 
         STATE.generation_mode = pick("generation_mode", CAT.generation_mode);
         STATE.refine_spec = !!((REC.refine_spec && REC.refine_spec.value) || (REC.recommend && REC.recommend.refine_spec));

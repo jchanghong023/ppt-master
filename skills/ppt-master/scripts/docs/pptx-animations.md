@@ -13,7 +13,6 @@ defaults to `none`, exactly as before this validation upgrade.
 | Sidecar parsing and SVG target discovery | `svg_to_pptx/animation_config.py` |
 | SVG group-to-shape mapping | `svg_to_pptx/drawingml/converter.py` |
 | Generated PPTX resolution and validation | `svg_to_pptx/pptx_package/builder.py` |
-| Narration timing merge | `svg_to_pptx/pptx_package/narration.py` |
 | Public authoring contract | `references/animations.md` |
 | Customization stage | `workflows/stages/customize-animations.md` |
 
@@ -190,8 +189,8 @@ the direct routes fingerprint and preserve it instead of blocking those decks.
 New generated output never writes it, and generated-package validation remains
 strict.
 
-For non-scalable presets with a finite `defaultDurationMs`, scheduling,
-narration sync and read-back use that span before repeats and auto-reverse.
+For non-scalable presets with a finite `defaultDurationMs`, scheduling and
+read-back use that span before repeats and auto-reverse.
 `entrance_appear` (also `appear` and `cut`) therefore takes 1 ms even when
 the requested duration is 0.4 s. An explicit `repeat_duration` sets the
 total playback span.
@@ -235,17 +234,8 @@ native rows, advanced timing modifiers, sounds, build/media commands, unknown
 trees, and unmapped targets remain explicit import diagnostics. This is not a
 general PowerPoint timing-tree normalizer.
 
-Narration injection parses and merges the slide DOM. It adds audio timing under
-the existing `tmRoot`, allocates fresh ids, and preserves object animation.
-For bounce timing it updates both p14 Choice and Fallback; unsupported nested
-timing containers still fail safely instead of being duplicated.
-
-The conversion trace is also the authoritative input for downstream video
-motion. `video_motion_plan.py` preserves the resolved effect/options, direction,
-row order, base and repeat-aware playback duration, absolute offset, object
-bounds, and narration-derived slide advance while adding only renderer-specific enhancement parameters. Video
-renderers must not bypass this read-back result and infer motion from sidecar
-delay values alone.
+Use [`--conversion-trace`](./svg-pipeline.md#svg_to_pptxpy) to diagnose the effects, order,
+trigger, duration, and offsets resolved for generated PPTX.
 
 ---
 
@@ -267,8 +257,6 @@ Official references:
 
 See [`pptx-transitions.md`](./pptx-transitions.md) for the symmetric page-motion
 core, MCE handling, and slide-advance contract.
-See [`video-motion-plan.md`](./video-motion-plan.md) for the downstream
-animation-to-video contract.
 
 ## 8. Sidecar Field Reference
 

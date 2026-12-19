@@ -17,7 +17,7 @@ In ordinary usage, “PPT” is overloaded. A useful discussion separates at lea
 | PowerPoint | Microsoft’s authoring, editing, presenting, and collaboration application |
 | Presentation | A communication event involving a message, an audience, a delivery context, and an intended outcome |
 | Deck | The ordered, editable presentation document used before, during, and after that event |
-| Slide show | The performed or played-back sequence, potentially including transitions, animation, narration, video, and timing |
+| Slide show | The presented or played-back sequence, with options such as transitions, animation, and timing |
 | PPT/PPTX file | The digital package that stores slides, reusable structure, media, notes, comments, relationships, and presentation behavior |
 
 Microsoft describes PowerPoint as a tool for creating presentations from scratch or templates, combining text, images, art, and video, adding transitions and animation, and sharing the result with others. That capability list already shows that a presentation is more than a stack of static pages. See [Microsoft’s PowerPoint overview](https://support.microsoft.com/en-us/powerpoint/training/what-is-powerpoint).
@@ -106,7 +106,7 @@ A deck commonly serves different purposes across its lifecycle:
 | Before the event | A thinking, synthesis, review, and rehearsal tool |
 | During the event | A shared visual surface that coordinates attention and pacing |
 | After the event | A reading copy, decision record, handout, approval artifact, or reusable source |
-| Without a live event | An asynchronously read, recorded, narrated, or self-running presentation |
+| Without a live event | A presentation read independently or played as a self-running slideshow |
 
 PowerPoint itself exposes separate editing, Slide Show, Presenter, Reading, Notes, Handout, and Master views. Microsoft explicitly recommends Presenter View for delivery with private notes and Reading View for reviewing a presentation without a presenter. See [Choose the right view for the task](https://support.microsoft.com/en-US/PowerPoint/training/choose-the-right-view-for-the-task-in-powerpoint).
 
@@ -117,11 +117,11 @@ PowerPoint itself exposes separate editing, Slide Show, Presenter, Reading, Note
 | Presenter-led | Distance legibility, pacing, visual anchors, and complementing speech |
 | Reader-led | Self-contained reasoning, explicit context, denser evidence, and navigability |
 | Hybrid | A clear primary mode plus notes, appendix, or supporting detail for the secondary mode |
-| Recorded or self-running | Narration, timing, transitions, playback reliability, and no dependence on a live presenter |
+| Self-running | Legible, self-contained slides, with timing and transitions that work without a presenter |
 
 The same slide cannot be assumed to optimize all four contexts. A sparse, speaker-led slide may fail as a standalone decision record; a dense board memo may fail on a large screen. The primary delivery context must be explicit before page density and typography are chosen.
 
-Microsoft’s support for [speaker notes and handouts](https://support.microsoft.com/en-US/PowerPoint/print-your-handouts-notes-or-slides), [recorded narration and timings](https://support.microsoft.com/en-us/PowerPoint/training/record-a-slide-show-with-narration-and-slide-timings), and [sharing and co-authoring](https://support.microsoft.com/en-us/powerpoint/training/share-your-powerpoint-presentation-with-others) is further evidence that a PowerPoint artifact spans performance, reading, distribution, and reuse.
+Microsoft’s support for [speaker notes and handouts](https://support.microsoft.com/en-US/PowerPoint/print-your-handouts-notes-or-slides) and [sharing and co-authoring](https://support.microsoft.com/en-us/powerpoint/training/share-your-powerpoint-presentation-with-others) is further evidence that a PowerPoint artifact spans performance, reading, distribution, and reuse.
 
 ---
 
@@ -154,7 +154,7 @@ Presentation package
 | Slide | One content instance associated with a layout |
 | Notes and handouts | Presenter and audience channels beyond the visible slide |
 | Package relationships | Connections among slides, layouts, masters, media, notes, comments, and other parts |
-| Presentation behavior | Ordering, transitions, animation, narration, and timing |
+| Presentation behavior | Ordering, transitions, animation, and timing |
 
 Microsoft defines slide layouts as containers for formatting, positioning, and placeholders, and shows them as children of a slide master. See [What is a slide layout?](https://support.microsoft.com/en-US/PowerPoint/what-is-a-slide-layout).
 
@@ -229,7 +229,7 @@ PowerPoint’s conventions can also distort communication when users start from 
 |---|---|
 | Who is the audience? | Determines language, assumed knowledge, evidence, and tone |
 | What must change after they see it? | Defines the communication job and success condition |
-| Is it presented, read, recorded, or mixed? | Determines density, typography, notes, and behavior |
+| Will people follow a presenter, read on their own, or watch a self-running slideshow? | Determines density, typography, notes, and behavior |
 | What is the central message? | Prevents slide construction before an argument exists |
 | What evidence must be visible or traceable? | Protects factual integrity and decision usefulness |
 | What may change and what must remain fixed? | Clarifies editing boundaries and review expectations |

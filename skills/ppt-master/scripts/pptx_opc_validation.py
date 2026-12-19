@@ -305,7 +305,7 @@ def _explicit_relationship_problems(
     rels_path = _relationships_path_for_part(part_path)
     ids = ids_by_rels.get(rels_path, set())
     # Both Choice and Fallback can carry real payloads. Empty action IDs
-    # (for example ppaction://media on narration pictures) have no target.
+    # (for example ppaction://media actions) have no target.
     missing = set()
     for element in root.iter():
         for name, value in element.items():

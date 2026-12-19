@@ -26,7 +26,6 @@ from pptx_animations import (  # noqa: E402
     validate_slide_animation_structure,
 )
 from pptx_opc_validation import PACKAGE_REL_NS, verify_internal_relationships  # noqa: E402
-from svg_to_pptx.pptx_package.narration import inject_narration  # noqa: E402
 
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -116,25 +115,6 @@ class RelationshipTests(unittest.TestCase):
         self.assertEqual(len(errors), 2, errors)
         self.assertIn("custom/default.data", str(errors))
         self.assertIn("custom/override.dat", str(errors))
-
-    def test_narration_empty_action_and_real_audio_links(self) -> None:
-        self._write(SLIDE, inject_narration(
-            _slide(_shape(2)), shape_id=3, shape_name="voice",
-            audio_rid="sound", media_rid="media", poster_rid="image",
-        ))
-        self._write("ppt/media/audio.wav", "sound")
-        self._write("ppt/media/poster.png", "image")
-        entries = (
-            f'<Relationship Id="media" Type="{REL_NS}/media" Target="../media/audio.wav"/>'
-            f'<Relationship Id="image" Type="{REL_NS}/image" Target="../media/poster.png"/>'
-        )
-        self._slide_rels(entries + f'<Relationship Id="sound" Type="{REL_NS}/audio" Target="../media/audio.wav"/>')
-        self.assertEqual(verify_internal_relationships(self.root), [])
-        self._slide_rels(entries)
-        errors = verify_internal_relationships(self.root)
-        self.assertEqual(len(errors), 1, errors)
-        self.assertIn("sound", errors[0])
-        self.assertIn("r:link", errors[0])
 
 
 class ShapeIdTests(unittest.TestCase):

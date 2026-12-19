@@ -22,6 +22,13 @@ import wave
 from pathlib import Path
 
 
+AUDIO_CONTENT_TYPES = {
+    ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+}
+
+
 def validate_sound_payload(payload: bytes, suffix: str) -> None:
     """Require complete PCM samples or at least one decodable compressed frame."""
     suffix = suffix.lower()

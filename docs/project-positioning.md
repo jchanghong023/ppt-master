@@ -74,7 +74,7 @@ The capability model is broader than one generation pipeline, but deliberately n
 | Native presentation authoring | Create new slide visuals and compile them into a real, natively editable PowerPoint deck |
 | Reusable presentation design | Validate, combine, and apply existing Brand, Style, Layout, and Deck workspaces |
 | Existing-deck adaptation | Use an existing PPTX as source material for an ordinary redesign or a Beautify run |
-| PowerPoint expression | Use images, diagrams, charts, tables, formulas, notes, narration, transitions, and animation when they serve the communication goal |
+| PowerPoint expression | Use images, diagrams, charts, tables, formulas, written speaker notes, and native slideshow effects when they serve the communication goal |
 | Review and delivery | Preview, inspect, validate, repair, export, read back, and retain enough local project state for later refinement or re-export |
 
 These are product responsibilities, not a mandate to expose every responsibility as a separate workflow.
@@ -87,7 +87,7 @@ PPT Master may integrate general-purpose capabilities without becoming a general
 |---|---|---|
 | Research | Decide what evidence the deck needs, preserve provenance, and turn findings into presentation content | A general web-research engine for tasks unrelated to presentations |
 | Images | Decide whether an image is needed and own its role, style, source, placement, provenance, and readiness | A universal image-generation or photo-management platform |
-| Audio | Own speaker notes, voice choice in presentation context, per-slide narration, timing, and PowerPoint embedding | A general audio studio, podcast platform, or speech-provider marketplace |
+| Slideshow playback | Configure native transitions, object animations, optional cues, and slide advance for live or unattended playback | A general media production platform |
 | Data visualization | Choose the visual form, preserve values, validate geometry, and expose the editability / fidelity trade-off | A general business-intelligence or spreadsheet product |
 | Templates and brands | Apply reusable presentation identity, Master / Layout structure, slots, assets, and composition contracts declared by existing workspaces | Recover historical design intent that is absent from the source file |
 | PowerPoint authoring | Generate new PowerPoint files and re-export revisions from their authored projects | Edit existing PowerPoint files or mutate arbitrary OOXML |
@@ -100,7 +100,7 @@ The technical architecture serves the positioning; it is not the positioning its
 
 - **Constrained SVG → DrawingML** is the primary authoring and compilation path for newly designed slides: the AI works in a model-friendly visual language, and deterministic tools build native PowerPoint objects.
 - **Template workspaces** declare reusable brand identity and, where applicable, Master / Layout, slot, and asset structure before new slides are authored; structure is not guessed after the fact.
-- **Sidecars and package-level stages** own notes, narration, transitions, animation, and other presentation behavior that does not belong in static page SVG.
+- **Sidecars and package-level stages** own speaker notes, transitions, animation, and other presentation behavior that does not belong in static page SVG.
 - **Project artifacts and validation gates** keep the process inspectable, resumable, testable, and safe to re-export.
 
 The implementation may evolve, but these invariants remain stable:
@@ -125,7 +125,7 @@ PPT Master is not intended to become:
 - An in-place upgrader that grafts inferred template structure onto existing files.
 - A product-wide speed-first default that sacrifices deck coherence, native editability, or delivery reliability.
 
-These non-goals do not forbid presentation-specific use of research, images, audio, native objects, or existing decks. They prevent supporting infrastructure from becoming an independent product with a different user promise.
+These non-goals do not forbid presentation-specific use of research, images, sound cues, native objects, or existing decks. They prevent supporting infrastructure from becoming an independent product with a different user promise.
 
 ## 9. Capability Admission and Reduction Test
 

@@ -194,7 +194,7 @@ The backend checks these settings in order.
 
 1. `QWEN_BASE_URL` overrides both region and workspace. Supply a base URL, a URL ending in `/api/v1`, or a full generation endpoint.
 2. Set **both** `QWEN_REGION` and `QWEN_WORKSPACE_ID` for `https://{WorkspaceId}.{RegionId}.maas.aliyuncs.com`. The workspace ID must be a single DNS label. Frankfurt and Tokyo require this pair or an explicit URL.
-3. A region alone selects its shared host. Without a region or URL, the backend uses `https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation` and warns if a workspace ID was supplied on its own. All hosts use the same synchronous generation path. These settings do not change the TTS endpoint.
+3. A region alone selects its shared host. Without a region or URL, the backend uses `https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation` and warns if a workspace ID was supplied on its own. All hosts use the same synchronous generation path.
 
 The manifest item's `model` overrides `--model`, then `QWEN_MODEL`, then the default `qwen-image-3.0`. Only the following IDs are accepted. Select one of them to migrate a retired model or an unsupported snapshot.
 

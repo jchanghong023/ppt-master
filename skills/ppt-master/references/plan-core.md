@@ -14,7 +14,7 @@ Six open-prose answers define what the deck must achieve (Default seeds them as 
 | `communication_intent` | What must it accomplish? May combine purposes with explicit priority or sequence. |
 | `audience_outcome` | What observable change proves success (know, understand, believe, decide, do)? |
 | `core_message` | Which claim(s), decision ask(s), or action(s) must land even if little else stays? |
-| `delivery_context` | Primary channel — presenter-led, reader-led, hybrid (which leads), or recorded/self-running — plus secondary use, occasion, and time constraint. Open prose, never an enum. |
+| `delivery_context` | Primary channel — presenter-led, reader-led, hybrid (which leads), or self-running — plus secondary use, occasion, and time constraint. Open prose, never an enum. |
 | `artifact_afterlife` | Post-session role: review, approval, audit, archive, hand-off, reuse, or none. |
 
 **Open-ended intent**: *inform / explain / persuade / decide / align / teach / report and account / mobilize / record and hand off* are reasoning prompts, never a checkbox list or `primary_job` field. Translate every named purpose into an outline obligation while preserving priority and sequence:

@@ -4,15 +4,15 @@
 
 ---
 
-The short path to your first deck, how to use everything around it — templates, live preview, animations, narration, voice cloning — and where to look when something goes wrong. Sections follow roughly the order you meet them in a real run. Each is the quick version; follow the **Full guide →** link for depth.
+Create your first editable PowerPoint deck, then see how to use templates, preview changes, add written speaker notes, and set up playback. Follow the **Full guide →** links for details.
 
 - [Set up the installation and working folders](#set-up-the-installation-and-working-folders)
 - [Start from a template](#start-from-a-template)
 - [Generate your first deck](#generate-your-first-deck)
 - [Live preview & visual edits](#live-preview--visual-edits)
 - [Animations & transitions](#animations--transitions)
-- [Narration & video](#narration--video)
-- [Use a cloned voice](#use-a-cloned-voice)
+- [Written speaker notes](#written-speaker-notes)
+- [Self-running slideshows](#self-running-slideshows)
 - [When something goes wrong](#when-something-goes-wrong)
 
 ---
@@ -152,9 +152,10 @@ Full guide → [Live Preview Stage](../skills/ppt-master/workflows/stages/live-p
 
 ## Animations & transitions
 
-Exported decks carry page transitions and optional per-element object animations
-as real OOXML—not embedded video. The default is a `fade` page transition with
-**no element animation**; opt in with `-a auto`, one of the 203 native
+Exported decks carry native PowerPoint transitions and optional object animations.
+A standalone export without `animations.json` defaults to a `fade` transition
+with no object animation; ordinary generation prepares custom motion by default
+unless you ask for a static deck. For a standalone export, use `-a auto`, one of the 203 native
 `entrance_*` / `emphasis_*` / `path_*` / `exit_*` presets, or an
 `animations.json` sidecar. The 29 former short names remain accepted only as
 compatibility inputs; new animation choices use canonical prefixed names.
@@ -165,26 +166,24 @@ Full guide → [Animations & Transitions](./animations.md)
 
 ---
 
-## Narration & video
+## Written speaker notes
 
-For a PPT Master generation project, turn its speaker notes into per-slide narration and re-export the deck with embedded audio. Windows PowerPoint can then export a synced-narration MP4.
-
-```
-You: Generate narration for this deck and re-export with audio embedded.
-You: Generate narration audio for this deck
-```
-
-Narration defaults to `edge-tts` (about 90 locales); optional cloud providers cover higher-quality voices. Default confirms narration settings once; Quick resolves unspecified settings directly.
-
-Full guide → [Audio Narration & Video Export](./audio-narration.md)
+Ordinary generation includes per-slide written notes by default. You can ask for
+short talking points, a fuller script, or no notes. The notes are editable text
+in the `.pptx`: open the **Notes** pane in PowerPoint to review them or use
+**Presenter View** when presenting. They do not appear on the slides.
 
 ---
 
-## Use a cloned voice
+## Self-running slideshows
 
-Bring your own cloned voice from ElevenLabs / MiniMax / Qwen / CosyVoice / OpenAI (recording-based voices, eligible accounts) and have the whole deck narrated in *your* voice (or a presenter's, with permission). Clone once in the provider's console, then pass the `voice_id` — PPT Master reads every slide's notes in that voice and embeds the result back into the PPTX.
+Ask for a self-running PPTX and describe the pace you want, for example:
+“Advance every eight seconds and loop for a kiosk.” For unattended playback,
+use automatic rather than click-triggered animations and leave enough time for
+each slide's effects and reading. Open the exported `.pptx` in PowerPoint
+and run the slideshow to review the pacing.
 
-Full guide → [Use a cloned voice](./audio-narration.md#use-a-cloned-voice)
+Full guide → [Animations & Transitions](./animations.md#self-running-and-kiosk-playback)
 
 ---
 

@@ -27,7 +27,7 @@ def _parse(total_md: str) -> dict[str, str]:
         return total_md_split.parse_total_md(md_path, STEMS, verbose=False)
 
 
-class HashPrefixedNarrationTests(unittest.TestCase):
+class HashPrefixedNotesTests(unittest.TestCase):
     def test_utf8_bom_keeps_first_slide_notes(self) -> None:
         notes = _parse("\ufeff# 01_cover\nIntro.\n\n# 02_revenue\nRevenue.\n")
         self.assertEqual(notes, {"01_cover": "Intro.", "02_revenue": "Revenue."})
@@ -59,7 +59,7 @@ class HashPrefixedNarrationTests(unittest.TestCase):
         notes = _parse("# 01_cover\n   \n    # literal\n# 01_cover\n\n# 01_cover\ncontinued")
         self.assertEqual(notes, {"01_cover": "    # literal\n\ncontinued"})
 
-    def test_export_preserves_hash_narration_and_heading_paragraphs(self) -> None:
+    def test_export_preserves_hash_prefixed_notes_and_heading_paragraphs(self) -> None:
         notes = _parse(
             "# 01_cover\n欢迎大家。\n   # 02_revenue\n\n    # 开场白\n"
             "   ###\t本季收入\n#1 产品收入增长 20%。\n其次是服务收入。\n"

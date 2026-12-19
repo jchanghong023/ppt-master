@@ -27,7 +27,7 @@ from pptx_animations import (
     normalize_animation_effect_request,
     normalize_animation_trigger,
 )
-from pptx_sounds import validate_sound_payload
+from pptx_sounds import AUDIO_CONTENT_TYPES, validate_sound_payload
 from pptx_transitions import (
     normalize_transition_effect,
     normalize_transition_effect_request,
@@ -36,7 +36,6 @@ from pptx_transitions import (
 from slide_roster import discover_slide_svgs
 
 from .drawingml.utils import SVG_NS, XLINK_NS
-from .pptx_package.narration import AUDIO_CONTENT_TYPES
 from .semantic_markers import is_static_page_frame
 
 

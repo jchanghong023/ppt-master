@@ -1,31 +1,25 @@
 #!/usr/bin/env python3
-"""Regress mixed PowerPoint beats through timing, import, and narration.
+"""Regress mixed PowerPoint beats through native timing and import.
 
 Usage:
     python3 -m unittest tests.test_animation_beat_timing
 
 Dependencies:
-    The animation and narration scripts' normal dependencies.
+    The animation scripts' normal dependencies.
 """
 
 from __future__ import annotations
 
-import io
-import json
 import random
 import sys
-import tempfile
 import unittest
-from contextlib import redirect_stderr
 from pathlib import Path
-from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from narration_sync import rebuild_animations  # noqa: E402
 from pptx_animations import (  # noqa: E402
     create_sequence_timing_xml,
     read_slide_animation_sequence,
@@ -146,53 +140,6 @@ class AnimationBeatTimingTests(unittest.TestCase):
         ]
         self._assert_offsets(rebuilt, [0, 850, 950, 800, 1130])
 
-    def _narration(self, targets: list[dict], audio_duration: float,
-                   *, following_cue: bool = False, cue_start: str = "00:00:00,000") -> dict:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            effects = [{key: value for key, value in target.items() if key not in {"shape_id", "delay_ms"}}
-                       | {"delay": target["delay_ms"] / 1000, "order": 1} for target in targets]
-            groups = {"content": {"effects": effects}}
-            if following_cue:
-                groups["next"] = {"effect": "entrance_fade", "duration": 0.1, "order": 2}
-            canonical = {"defaults": {"animation": {"effect": "none", "stagger": 0},
-                                      "transition": {"effect": "none"}},
-                         "slides": {"slide": {"groups": groups}}}
-            source = root / "animations.json"
-            source.write_text(json.dumps(canonical), encoding="utf-8")
-            subtitles = f"1\n{cue_start} --> 00:00:00,200\nFirst\n\n"
-            if following_cue:
-                subtitles += "2\n00:00:01,500 --> 00:00:01,700\nNext\n"
-            (root / "slide.srt").write_text(subtitles, encoding="utf-8")
-            (root / "slide.wav").write_bytes(b"")
-            output = root / "derived.json"
-            with patch("narration_sync.probe_audio_duration", return_value=audio_duration), \
-                    redirect_stderr(io.StringIO()):
-                rebuild_animations(root, canonical_path=source, plan_path=root / "missing-plan.json",
-                                   subtitle_dir=root, audio_dir=root, output_path=output,
-                                   narration_padding=0, narration_start_floor=0, force=False)
-            self.assertEqual(json.loads(source.read_text(encoding="utf-8")), canonical)
-            return json.loads(output.read_text(encoding="utf-8"))["slides"]["slide"]["groups"]
-
-    def test_narration_cue_delay_uses_complete_preceding_beat(self) -> None:
-        groups = self._narration(_issue_targets(), 2, following_cue=True)
-        self.assertEqual(groups["next"]["delay"], 0.29)
-
-    def test_narration_appear_uses_native_span(self) -> None:
-        groups = self._narration([_target(0.4, effect="entrance_appear")], 2, following_cue=True)
-        self.assertEqual(groups["next"]["delay"], 1.499)
-
-    def test_narration_rejects_advance_before_complete_beat(self) -> None:
-        with self.assertRaisesRegex(ValueError, "end at 1.210s.*advance at 1.100s"):
-            self._narration(_issue_targets(), 1.1)
-
-    def test_narration_nonzero_with_delays_do_not_accumulate(self) -> None:
-        groups = self._narration([
-            _target(0.3), _target(0.1, "with-previous", 200),
-            _target(0.1, "with-previous", 50), _target(0.1),
-        ], 0.52, cue_start="00:00:00,100")
-        self.assertEqual([row["delay"] for row in groups["content"]["effects"]], [0.1, 0.2, 0.05, 0])
-
     def _sidecar_targets(self, groups: dict) -> list[dict]:
         anim_targets = [(index + 2, group_id) for index, group_id in enumerate(groups)]
         targets, _ = _build_sequence_targets(
@@ -258,38 +205,3 @@ class AnimationBeatTimingTests(unittest.TestCase):
                 )
                 self.assertEqual(imported.groups["legend"]["delay"], companion_delay or 0)
                 self._assert_offsets(self._sidecar_targets(imported.groups), expected)
-
-    def test_narration_beat_delays_agree_with_exporter(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            canonical = {"defaults": {"animation": {"effect": "none", "stagger": 0.5},
-                                      "transition": {"effect": "none"}},
-                         "slides": {"slide": {"groups": {"content": {"effects": [
-                             {"effect": "entrance_fade", "duration": 0.5},
-                             {"effect": "entrance_wipe", "duration": 0.5},
-                             {"effect": "entrance_fade", "duration": 0.5, "trigger": "with-previous"},
-                             {"effect": "entrance_fade", "duration": 0.5,
-                              "trigger": "with-previous", "delay": 0},
-                             {"effect": "entrance_fade", "duration": 0.5,
-                              "trigger": "with-previous", "delay": 0.5},
-                             {"effect": "entrance_fade", "duration": 0.5,
-                              "trigger": "with-previous", "delay": 0.2},
-                         ]}}}}}
-            source = root / "animations.json"
-            source.write_text(json.dumps(canonical), encoding="utf-8")
-            (root / "slide.srt").write_text("1\n00:00:00,000 --> 00:00:00,200\nFirst\n",
-                                            encoding="utf-8")
-            (root / "slide.wav").write_bytes(b"")
-            output = root / "derived.json"
-            with patch("narration_sync.probe_audio_duration", return_value=3), \
-                    redirect_stderr(io.StringIO()):
-                rebuild_animations(root, canonical_path=source, plan_path=root / "missing-plan.json",
-                                   subtitle_dir=root, audio_dir=root, output_path=output,
-                                   narration_padding=0, narration_start_floor=0, force=False)
-            derived_groups = json.loads(output.read_text(encoding="utf-8"))["slides"]["slide"]["groups"]
-            self.assertEqual(json.loads(source.read_text(encoding="utf-8")), canonical)
-        effects = derived_groups["content"]["effects"]
-        self.assertEqual([row["delay"] for row in effects], [0, 0.5, 0, 0, 0.5, 0.2])
-        expected = [0, 1000, 500, 500, 1000, 700]
-        self._assert_offsets(self._sidecar_targets(canonical["slides"]["slide"]["groups"]), expected)
-        self._assert_offsets(self._sidecar_targets(derived_groups), expected)

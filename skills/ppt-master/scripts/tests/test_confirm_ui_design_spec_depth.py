@@ -108,7 +108,6 @@ class ConfirmUiDesignSpecDepthTests(unittest.TestCase):
             {
                 'proactive_speaker_notes': True,
                 'proactive_custom_animations': True,
-                'proactive_narration_audio': False,
             },
         )
 
@@ -120,7 +119,6 @@ class ConfirmUiDesignSpecDepthTests(unittest.TestCase):
         )
         self.assertIs(normalized['proactive_speaker_notes'], True)
         self.assertIs(normalized['proactive_custom_animations'], True)
-        self.assertIs(normalized['proactive_narration_audio'], False)
 
         explicit_off, error = server._resolve_proactive_execution_values(
             {'proactive_custom_animations': {'value': False}}

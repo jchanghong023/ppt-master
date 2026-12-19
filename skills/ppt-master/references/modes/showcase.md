@@ -30,7 +30,7 @@ Titles are short and evocative — a phrase, not a sentence.
 
 ## 3. Speaker-notes register
 
-Energetic, evocative — sets mood and builds anticipation. Short, punchy sentences. Lets the visual do the work and narrates the feeling around it. (Common framework: [`executor-notes.md`](../executor-notes.md) §1.)
+Energetic, evocative — sets mood and builds anticipation in short, punchy sentences. Let the visual do the work and use the notes to convey why it matters. (Common framework: [`executor-notes.md`](../executor-notes.md) §1.)
 
 ---
 

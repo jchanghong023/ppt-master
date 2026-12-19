@@ -233,8 +233,8 @@ SVG 预览内容让导出前的作者页面保持可见，导出后成为原生�
 | 演讲者备注 | `notes/<slide>.md` sidecar | Notes Slide part 与 relationship | `Sidecar/package` | 备注不是 SVG 文本，不影响页面几何 |
 | 幻灯片切换 | CLI 选项或 `animations.json` | `p:transition` | `Sidecar/package`；PPTX 回导把当前注册表内的精确切换重建到 `animations.json` | 未知效果或不精确 carrier 会失败或保留诊断；不默默 fallback 到 `fade` |
 | 对象动画（进入 / 强调 / 动作路径 / 退出） | `animations.json`，目标为稳定的顶层 SVG group ID；`effects[]` 可让一个锚点拥有多条记录 | 根 `p:timing` 动画树 | `Sidecar/package`；PPTX 回导把当前注册表内具有精确时长的记录重建到 sidecar | target 与可选 trigger shape 必须唯一映射；高级、分步或媒体计时仅报告诊断，不重建 |
-| 旁白音频 | `audio/` 资产加 recorded-narration 导出选项 | media relationship、audio carrier 与 timing | `Sidecar/package` | 必须校验资产、Slide 关联与时序 |
-| 幻灯片自动换页 | 显式 transition timing 或旁白派生时长 | `advTm`/换页行为 | `Sidecar/package` | 单击驱动动画与录制旁白不兼容 |
+| 转场与动画音效 | `animations.json` 中的 `sound` 音效配置 | PowerPoint 原生音效 | `Sidecar/package` | 为指定动效引用受支持的声音文件 |
+| 自动翻页与展台放映 | 显式翻页计时，可选 `--kiosk` | 原生自动换页与放映属性 | `Sidecar/package` | 无人值守时请选择自动触发的动画，并预留足够的页面播放时间 |
 | 整体对象超链接 | 标准 SVG `<a href="...">` 包裹一个可见元素或组 | 每个可点击叶子上的 `p:cNvPr/a:hlinkClick`，共用一个 relationship | 受支持外链与 deck 内目标为 `Native-stable`；PPTX 回导重建 anchor | 多对象卡片 / 按钮的间隙也要可点时，需显式加入背景形状 |
 | 行内文字超链接 | 普通 SVG 文字中的 `<a href="..."><tspan>可见文字或行内公式 marker</tspan></a>` | 同一 DrawingML 段落或 Office Math 叶子 run 中的 `a:rPr/a:hlinkClick` | 受支持外链与 deck 内目标为 `Native-stable` | anchor 不承载位置属性；嵌套链接会失败 |
 | deck 内跳转 | 任一受支持 carrier 使用精确的 1-based `href="#slide-N"` | 内部 Slide relationship 加 `ppaction://hlinksldjump` | 按最终 presentation roster 重建 | 缺失、越界、孤儿或歧义目标直接失败 |
@@ -250,7 +250,7 @@ SVG 预览内容让导出前的作者页面保持可见，导出后成为原生�
 强调、PowerPoint 原生动作路径预设和退出。该映射不会推导段落/文字范围 build、
 自定义自由动作路径、原生 Chart/SmartArt build 序列或媒体播放命令。
 
-sidecar 工作流见[转场与动画](./animations.md)（技术规范源为 [`references/animations.md`](../../skills/ppt-master/references/animations.md)）与 [`audio-narration.md`](./audio-narration.md)。
+动效与放映配置见[转场与动画](./animations.md)和[动画执行规范](../../skills/ppt-master/references/animations.md)。
 
 ## 11. 其他 PowerPoint 原生功能
 

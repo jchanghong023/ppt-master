@@ -5,7 +5,7 @@
 ---
 
 PPT Master writes **page transitions** and optional **element object
-animations** as real PowerPoint OOXML, not embedded video. Object animation
+animations** as native PowerPoint effects. Object animation
 includes entrance, emphasis, motion-path, and exit effects. This guide covers
 the choices and commands users need; exact effect mappings, the complete
 sidecar schema, anchor rules, and package validation live in the
@@ -91,9 +91,19 @@ an explicitly configured auto-advance timer.
 |---|---|---|
 | `on-click` | One content group appears per click | Live presentations where the speaker controls pacing |
 | `with-previous` | All content groups animate together when the slide appears | A single coordinated entrance |
-| `after-previous` (default) | Groups appear sequentially without clicks | Kiosk playback, walkthroughs, and narrated decks |
+| `after-previous` (default) | Groups appear sequentially without clicks | Kiosk playback and automatic walkthroughs |
 
-`--recorded-narration` does not support `on-click`; use `after-previous` or `with-previous` for narrated or video-ready output.
+## Self-Running and Kiosk Playback
+
+Use `--auto-advance <seconds>` for automatic slide changes. Add `--kiosk` to
+loop until Escape and disable click and keyboard advancement; slide timings
+and hyperlinks still work. Use `after-previous` or `with-previous` for effects
+that must play without input, and allow enough time for the full animation
+sequence and reading before advancing.
+
+```bash
+python3 skills/ppt-master/scripts/svg_to_pptx.py <project> --auto-advance 8 --kiosk
+```
 
 ## Choose an Object Animation
 
@@ -102,7 +112,7 @@ lifecycle before its visual effect:
 
 | Communication job | Choice | Boundary |
 |---|---|---|
-| Reveal information in reading or narration order | `auto` or a native `entrance_*` key | This is the usual object-animation case |
+| Reveal information in reading order | `auto` or a native `entrance_*` key | This is the usual object-animation case |
 | Redirect attention to an already visible object | An explicit `emphasis_*` key | Do not use it as the object's first reveal |
 | Show meaningful spatial or causal movement | An explicit `path_*` key, or Morph across adjacent slides | The path itself should carry meaning; deliberate background ambience is an advanced exception |
 | Remove, replace, or make room for content on the same slide | An explicit `exit_*` key | A normal slide change already removes the old page |
@@ -121,8 +131,7 @@ direction names all normalize to `entrance_wipe`; their direction is preserved
 as an option rather than another canonical preset. Legacy `wheel` keeps four
 spokes. Run
 `python3 skills/ppt-master/scripts/pptx_animations.py --list` for the complete
-categorized list. The four media playback commands are handled by the
-audio/video workflows because they require media or bookmark targets.
+categorized list. Media playback commands are not authored as object effects.
 
 ## Add Sound After Choosing Motion
 
@@ -178,11 +187,7 @@ may use a sparse `animations.json`; a slide-level `transition.sound: null`
 clears an inherited default sound. Validate before export. Do not add sound
 merely to demonstrate that the feature exists.
 
-This validation proves the editable PPTX contains the native cue; it does not
-prove PowerPoint's MP4 audio track contains it. For direct narrated video with
-resolved cues, follow [Audio Narration & Video Export](./audio-narration.md)
-and choose either the verified native-export sound mix or an explicit
-PowerPoint slideshow capture with system audio. Do not combine the two paths.
+If a cue is important to the presentation, verify it in PowerPoint Slide Show.
 
 ## Customize Specific Objects
 
@@ -257,8 +262,7 @@ controlled by `duration`; smooth start/end are controlled by
 target-installed PowerPoint face, never a CSS font stack.
 
 `trigger_shape` points to a different group id on the same slide and affects
-only its row. Recorded narration rejects any row that resolves to `on-click`,
-including trigger-shape rows.
+only its row.
 
 When a user asks the AI to tune individual objects, use the [`customize-animations`](../skills/ppt-master/workflows/stages/customize-animations.md) stage. The full sidecar schema and target-validation rules remain in the [animation execution reference](../skills/ppt-master/references/animations.md).
 

@@ -85,11 +85,6 @@ def read_animation_config(
         raise AnimationImportError(
             "p:timing contains no supported object-animation rows"
         )
-    if summary.audio_target_ids:
-        raise AnimationImportError(
-            "media playback and animation sounds are outside the finite "
-            "object-animation read-back contract"
-        )
     unsupported_tags = _unsupported_timing_tags(data)
     if unsupported_tags:
         raise AnimationImportError(

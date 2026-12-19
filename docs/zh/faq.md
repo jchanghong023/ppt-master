@@ -288,7 +288,7 @@ python3 skills/ppt-master/scripts/pptx_animations.py --list             # 完整
 python3 skills/ppt-master/scripts/svg_to_pptx.py <project> -a auto --animation-trigger on-click   # 单击触发，演讲者控制节奏
 ```
 
-`on-click` 适合现场演示。通过 `--recorded-narration` 做旁白/视频导出时会拒绝它，因为 PPT Master 只写页面级计时，不生成对象级点击计时；带旁白的 deck 请使用 `after-previous` 或 `with-previous`。
+`on-click` 适合由演讲者控制节奏的现场演示。需要无人值守播放的动画，请使用 `after-previous` 或 `with-previous`。
 
 常用命令、Start 模式选择与对象级自定义见[转场与动画](./animations.md)；精确效果与校验行为由其中链接的执行规范维护。
 
@@ -332,7 +332,7 @@ python3 skills/ppt-master/scripts/svg_to_pptx.py <project> -a auto --animation-t
 
 它不跳过备料或设计能力：来源转换、已识别事实缺口的研究、共享美学参考，以及生成 deck 所需的资源仍按需准备——用户提供或源文件抽取的图片、AI / 网络 / 切片图片、项目图标、原生形状、图表 / 表格，以及对应的必要运行 manifest 或来源记录。公式由当前 Agent 直接写成受影响 SVG 中的 PowerPoint 原生 marker，不再作为图片资源准备。显式选择的 manual 路径或其他不可替代的文件依赖未就绪时，Quick 会阻塞并索取文件。自动 AI 生成或其必需切片路径耗尽时，Quick 则会移除失败任务与过期 manifest 条目，改用原生可编辑文字 / SVG 或已经备好的非 AI 素材承载原沟通任务，继续本次运行，并在最终交接中披露替代结果；它不会拿无关材料顶替。备料完成后，当前 Agent 按共享规范手写 `svg_output/`，运行无锁的 Quick 最终质量检查并修复所有阻塞错误，之后才导出最终 PPTX。
 
-原生图表 / 表格替换、讲稿、动效、旁白和诊断等普通导出能力仍可按需使用；普通快速生成默认开启讲稿与自定义动画（`animations.json`，与普通模式一致），旁白默认关闭；Image to PPTX 与 Beautify 保持各自保真默认值，用户最新明确指令始终优先。使用默认输出路径时会生成普通 postflight 报告，并把 `svg_output/` 备份到 `backup/`；显式指定输出路径时沿用普通流程不创建备份的行为。页数本身既不会自动触发，也不会阻止快速生成。
+原生图表 / 表格替换、讲稿、动效和诊断等普通导出能力仍可按需使用。普通快速生成默认开启讲稿与自定义动画（`animations.json`，与普通模式一致）；Image to PPTX 与 Beautify 保持各自保真默认值，用户最新明确指令始终优先。使用默认输出路径时会生成普通 postflight 报告，并把 `svg_output/` 备份到 `backup/`；显式指定输出路径时沿用普通流程不创建备份的行为。页数本身既不会自动触发，也不会阻止快速生成。
 
 Quick 省略独立规划阶段，但仓库没有文档化的测量或保证表明它会降低多少 token；逐页 SVG 创作仍然存在。Quick 保留同一套页面级视觉与资源创作能力，以及共享的 SVG / 资源阻塞标准；它不运行 Spec Lock 对齐检查，也不从 lock 派生当前项目 Theme。Flat Quick 保留转换器默认 Theme 脚手架；structured Quick 在工作区提供时保留逐 Master 源 Theme，并从语义 slot carrier 推导 Master 标题／正文字号默认值。由于没有已确认的设计契约或可恢复的决策历史，它不承诺与 Default 作出相同设计，也不承诺具体耗时。
 
@@ -365,7 +365,7 @@ Quick 省略独立规划阶段，但仓库没有文档化的测量或保证表�
 
 用 **主管线** 的前提是：原 PPT 只是内容材料。流程会用 `ppt_to_md` 抽成 Markdown，并读取 `analysis/` 里的 PPTX intake 事实，再由 Strategist 自由重构大纲（合页 / 拆页 / 换序）。典型说法是「用这份 PPT 的内容重做一份更好的」或「提炼成 10 页高管汇报」。
 
-两种方式都会重新生成页面视觉。若要为新内容复用设计规范，请选择[已有的兼容模板工作区](./templates-guide.md)，不要直接使用原始 `.pptx` 当模板。如果不想重新生成页面，只想换内容或加旁白，请在 PowerPoint 中修改原文件。
+两种方式都会重新生成页面视觉。若要为新内容复用设计规范，请选择[已有的兼容模板工作区](./templates-guide.md)，不要直接使用原始 `.pptx` 当模板。如果不想重新生成页面，只想换内容或加演讲者备注，请在 PowerPoint 中修改原文件。
 
 ---
 

@@ -53,23 +53,6 @@ Keep all three steps even though they have different consumers: Step 7.2 creates
 
 PowerPoint's manual Convert-to-Shape behavior is unsupported. `svg_final/` is supported only as a visual preview / SVG picture. Use the native PPTX generated from `svg_output/` when editable DrawingML shapes are required.
 
-## Recorded Narration Missing
-
-1. Generate audio after `total_md_split.py`, so filenames in `audio/` can match split `notes/*.md` files.
-2. Export with the project-relative audio directory:
-
-```bash
-python3 scripts/notes_to_audio.py <project_path> --voice zh-CN-XiaoxiaoNeural
-python3 scripts/svg_to_pptx.py <project_path> --recorded-narration audio
-```
-
-`--recorded-narration` prepares PowerPoint recorded timings and narrations. If it fails, check:
-- every slide has a matching `m4a`, `mp3`, or `wav` file in `audio/`
-- `ffprobe` is installed and can read each audio duration
-- the deck is not using `--animation-trigger on-click`
-
-Use `--narration-audio-dir audio` only when you intentionally want lower-level, partial audio embedding instead of PowerPoint recorded timings.
-
 ## Dependency Checklist
 
 Most tools use the standard library. Install extra dependencies only when needed:
@@ -80,7 +63,6 @@ pip install -r requirements.txt
 
 Important optional packages:
 - `python-pptx` for PPTX export
-- `edge-tts` for the default `notes_to_audio.py` backend; its transitive `aiohttp` dependency also serves OpenAI Realtime narration (see [`narration.md`](./narration.md#openai-realtime-narration))
 - `Pillow` for image utilities
 - `numpy` for watermark removal
 - `PyMuPDF` for PDF conversion (AGPL-3.0; only needed for PDF sources, see conversion.md)

@@ -36,7 +36,9 @@ from pptx_embedded_fonts import (
     EmbeddedFontError,
     embedded_font_typefaces,
 )
+from pptx_sounds import AUDIO_CONTENT_TYPES
 from pptx_transitions import (
+    AUDIO_REL_TYPE,
     MorphPairExpectation,
     NATIVE_TRANSITIONS,
     create_transition_xml,
@@ -50,7 +52,6 @@ from pptx_transitions import (
 )
 from pptx_animations import (
     ANIMATION_TIMING_OPTION_FIELDS,
-    after_effect_requires_click,
     animation_seconds_to_milliseconds,
     create_sequence_timing_xml,
     normalize_animation_effect,
@@ -116,19 +117,6 @@ from .notes import (
     create_notes_slide_xml,
     create_notes_slide_rels_xml,
 )
-from .narration import (
-    AUDIO_CONTENT_TYPES,
-    AUDIO_REL_TYPE,
-    AUDIO_MARKER_PNG_BYTES,
-    DEFAULT_NARRATION_START_FLOOR,
-    IMAGE_REL_TYPE,
-    MEDIA_REL_TYPE,
-    apply_recorded_timing,
-    inject_narration,
-    narration_lead_in_seconds,
-    next_shape_id,
-    probe_audio_duration,
-)
 from .slide_xml import (
     create_slide_xml_with_svg, create_slide_rels_xml,
 )
@@ -153,6 +141,9 @@ SLIDE_REL_TYPE = (
 )
 SLIDE_MASTER_REL_TYPE = (
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster"
+)
+IMAGE_REL_TYPE = (
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
 )
 NOTES_SLIDE_REL_TYPE = (
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide"
@@ -4422,7 +4413,7 @@ def _slide_transition_settings(
             allow_zero=True,
         )
     raw_sound = transition_sound
-    if raw_sound is None and not cli_overrides.get('transition_sound'):
+    if raw_sound is None:
         raw_sound = default_transition_cfg.get('sound')
     if 'sound' in trans_cfg:
         raw_sound = trans_cfg['sound']
@@ -5235,9 +5226,6 @@ def create_pptx_with_native_svg(
     animation_trigger: str = 'after-previous',
     animation_config: dict[str, Any] | None = None,
     animation_cli_overrides: dict[str, bool] | None = None,
-    narration_audio: dict[str, Path] | None = None,
-    use_narration_timings: bool = False,
-    narration_padding: float = 0.5,
     cache_dir: Path | None = None,
     workers: int | None = None,
     merge_paragraphs: bool | None = None,
@@ -5268,7 +5256,6 @@ def create_pptx_with_native_svg(
     transition_sound: str | None = None,
     text_flow: str | None = None,
     primary_language: str | None = None,
-    narration_start_floor: float = DEFAULT_NARRATION_START_FLOOR,
 ) -> bool:
     """Create a PPTX file with native DrawingML shapes.
 
@@ -5310,11 +5297,6 @@ def create_pptx_with_native_svg(
             ``'on-click'``, or ``'with-previous'``.
         animation_config: Optional sidecar overrides loaded from animations.json.
         animation_cli_overrides: Flags indicating explicit CLI overrides.
-        narration_audio: Optional dict mapping SVG stem to narration audio file.
-        use_narration_timings: Whether to set slide auto-advance from audio duration.
-        narration_padding: Extra seconds added after each narration before advancing.
-        narration_start_floor: Minimum seconds from transition start to narration
-            start. Any remainder after the transition becomes silent lead-in.
         merge_paragraphs: Legacy compatibility option. True selects reflow;
             False selects split. Do not combine with ``text_flow``.
         text_flow: Positional-tspan policy: preserve authored line breaks in
@@ -5664,7 +5646,6 @@ def create_pptx_with_native_svg(
         notes_slides_created: set[int] = set()
         notes_master_parts_used: set[str] = set()
         notes_master_theme_parts_created: set[str] = set()
-        narration_slides_created: set[int] = set()
         audio_exts_used: set[str] = set()
         package_uses_timings = False
         mixed_animation_offset = 0
@@ -6155,9 +6136,6 @@ def create_pptx_with_native_svg(
                     with open(rels_path, 'w', encoding='utf-8') as f:
                         f.write(rels_xml)
 
-                resolved_advance_after = slide_auto_advance
-                resolved_advance_on_click = True
-
                 # --- Speaker notes ---
                 if not is_layout_definition:
                     notes_content = (
@@ -6179,84 +6157,6 @@ def create_pptx_with_native_svg(
                                 notes_master.created_theme_part
                             )
 
-                # --- Process narration audio (shared between native and legacy mode) ---
-                svg_stem = svg_path.stem
-                audio_path = (
-                    narration_audio.get(svg_stem)
-                    if narration_audio and not is_layout_definition
-                    else None
-                )
-                if audio_path:
-                    ext = audio_path.suffix.lower()
-                    slide_xml = slide_xml_path.read_text(encoding='utf-8')
-                    media_name = f'narration{slide_num}{ext}'
-                    shutil.copy2(audio_path, media_dir / media_name)
-                    audio_exts_used.add(ext)
-
-                    poster_name = 'narration_poster.png'
-                    poster_path = media_dir / poster_name
-                    if not poster_path.exists():
-                        poster_path.write_bytes(AUDIO_MARKER_PNG_BYTES)
-                    has_any_image = True
-                    image_exts_used.add('png')
-
-                    media_rid = _append_relationship(
-                        rels_path,
-                        MEDIA_REL_TYPE,
-                        f'../media/{media_name}',
-                    )
-                    audio_rid = _append_relationship(
-                        rels_path,
-                        AUDIO_REL_TYPE,
-                        f'../media/{media_name}',
-                    )
-                    poster_rid = _append_relationship(
-                        rels_path,
-                        IMAGE_REL_TYPE,
-                        f'../media/{poster_name}',
-                    )
-
-                    narration_shape_id = next_shape_id(slide_xml)
-                    narration_transition_duration = (
-                        slide_transition_duration
-                        if slide_transition is not None
-                        else 0.0
-                    )
-                    narration_lead_in = narration_lead_in_seconds(
-                        narration_transition_duration,
-                        start_floor=narration_start_floor,
-                    )
-                    slide_xml = inject_narration(
-                        slide_xml,
-                        shape_id=narration_shape_id,
-                        shape_name=media_name,
-                        audio_rid=audio_rid,
-                        media_rid=media_rid,
-                        poster_rid=poster_rid,
-                        start_delay=narration_lead_in,
-                    )
-
-                    if use_narration_timings:
-                        duration = probe_audio_duration(audio_path)
-                        if duration is None:
-                            raise RuntimeError(
-                                f"Unable to read narration duration with ffprobe: {audio_path}"
-                            )
-                        narration_advance_after = (
-                            narration_lead_in + duration + narration_padding
-                        )
-                        slide_xml = apply_recorded_timing(
-                            slide_xml,
-                            advance_after=narration_advance_after,
-                            transition_duration=slide_transition_duration,
-                            transition_effect=slide_transition,
-                        )
-                        resolved_advance_after = narration_advance_after
-                        resolved_advance_on_click = False
-                        package_uses_timings = True
-                    slide_xml_path.write_text(slide_xml, encoding='utf-8')
-                    narration_slides_created.add(slide_num)
-
                 final_slide_xml = slide_xml_path.read_text(encoding='utf-8')
                 try:
                     resolved_motion = validate_generated_transition_xml(
@@ -6264,8 +6164,8 @@ def create_pptx_with_native_svg(
                         effect=slide_transition,
                         effect_options=slide_transition_effect_options,
                         duration=slide_transition_duration,
-                        advance_on_click=resolved_advance_on_click,
-                        advance_after=resolved_advance_after,
+                        advance_on_click=True,
+                        advance_after=slide_auto_advance,
                         sound=expected_transition_sound,
                     )
                 except ValueError as exc:
@@ -6283,15 +6183,6 @@ def create_pptx_with_native_svg(
                     raise RuntimeError(
                         f'Slide {slide_num} animation validation failed: {exc}'
                     ) from exc
-                if audio_path and use_narration_timings and any(
-                    row.trigger == 'on-click' or row.trigger_shape_id is not None
-                    or after_effect_requires_click(row.after_effect)
-                    for row in resolved_animation.rows
-                ):
-                    raise ValueError(
-                        f'{svg_stem}: recorded narration cannot use on-click animations '
-                        'or next-click after-effects. Choose automatic playback.'
-                    )
 
                 if conversion_trace is not None:
                     for trace_entry in reversed(conversion_trace):
@@ -6309,11 +6200,7 @@ def create_pptx_with_native_svg(
                         mode_str = " (SVG)"
                     has_notes = slide_num in notes_slides_created
                     notes_str = " +notes" if has_notes else ""
-                    narration_str = " +narration" if slide_num in narration_slides_created else ""
-                    print(
-                        f"  {progress_label} {svg_path.name}{mode_str}"
-                        f"{notes_str}{narration_str}"
-                    )
+                    print(f"  {progress_label} {svg_path.name}{mode_str}{notes_str}")
 
                 success_count += 1
 
@@ -6507,24 +6394,16 @@ def create_pptx_with_native_svg(
                 'xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             )
+        for ext in sorted(audio_exts_used):
+            content_types = _add_default_content_type(
+                content_types,
+                ext.removeprefix('.'),
+                AUDIO_CONTENT_TYPES[ext],
+            )
         for part_name, content_type in sorted(package_content_overrides.items()):
             content_types = _add_content_type_override(content_types, part_name, content_type)
         with open(content_types_path, 'w', encoding='utf-8') as f:
             f.write(content_types)
-
-        if audio_exts_used:
-            for ext in sorted(audio_exts_used):
-                content_type = AUDIO_CONTENT_TYPES.get(ext)
-                if content_type:
-                    content_types = _add_default_content_type(
-                        content_types,
-                        ext.removeprefix('.'),
-                        content_type,
-                    )
-            if 'Extension="png"' not in content_types:
-                content_types = _add_default_content_type(content_types, 'png', 'image/png')
-            with open(content_types_path, 'w', encoding='utf-8') as f:
-                f.write(content_types)
 
         # Add notes master / slides content types
         if enable_notes and notes_slides_created:

@@ -11,6 +11,7 @@ Generate PPTX is the only workflow. Load one runtime and only the profile and st
 - **Default**: use [`generate-pptx`](./generate-pptx.md) unless §3 selects Quick.
 - **Quick**: use [`quick-generate`](./profiles/quick-generate.md) without loading Default.
 - **Preconditions**: missing required source facts or assets block the selected profile. Image to PPTX requires a vision host and ordered page frames.
+- **Output boundary**: deliver editable PPTX, optionally with written speaker notes. Voice synthesis, spoken audio tracks, subtitles, and video delivery are unsupported; do not substitute PPTX for a requested video without user agreement.
 
 ## 2. Existing PPTX Inputs
 
@@ -24,7 +25,6 @@ An existing `.pptx` may supply content and visual references for a new deck. Bea
 |---|---|
 | Raster page frames → layered editable PPTX | [`image-to-pptx`](./profiles/image-to-pptx.md) (Quick-only; mutually exclusive with Beautify) |
 | Existing PPTX keeping wording, count, and order 1:1 | [`beautify-pptx`](./profiles/beautify-pptx.md) (Quick only on explicit Quick intent, else Default) |
-| Recorded, self-running, or video-directed delivery | Load [`video-design`](../references/video-design.md) inside the selected runtime before planning |
 | Explicit quick/fast, skip-strategy, or direct SVG→PPTX (no preview/visual-review request) | Load [`quick-generate`](./profiles/quick-generate.md) directly without `generate-pptx.md` (mutually exclusive runtimes; page count never triggers/blocks Quick). Applies ≤1 supplied exact workspace root per kind (Layout precedes Deck; multi-kind root applies atomically; Layout/Deck produces explicit all-page structured SVG unless an explicit visual-only instruction keeps it flat, else flat) |
 | Topic-only, or sources leave planning-critical factual gaps | [`topic-research`](./stages/topic-research.md) inside source intake (gaps only) |
 | Existing PPTX used as content or reorganized into a new deck | Generate source intake (Default unless explicit Quick) |
@@ -39,7 +39,6 @@ An existing `.pptx` may supply content and visual references for a new deck. Bea
 | Preview/annotation request (outside Image to PPTX) | Default + [`live-preview`](./stages/live-preview.md) (explicit Quick + preview falls back to Default) |
 | Deck-wide transitions / auto-advance / entrance without per-object motion | Load [`animations`](../references/animations.md) for export flags |
 | `animations.json` exists, explicit per-slide/object motion, `design_spec.md §I` Custom Animations enabled, or Quick active-context Custom Animations enabled | [`customize-animations`](./stages/customize-animations.md) after final checker & notes, before export (§IX `Motion suggestion` never triggers it) |
-| Explicit narration or `§I` Narration Audio enabled | [`generate-audio`](./stages/generate-audio.md) after notes readiness (audio requires notes on every output slide) |
 
 ## 4. Template and Master/Layout Boundary
 

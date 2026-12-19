@@ -569,7 +569,6 @@ class PseudoMarkerAndNativeDeliveryGuardTests(unittest.TestCase):
                     pptx_structure="flat",
                     backup_path=None,
                     conversion_trace_path=None,
-                    deck_motion={},
                     dangerous_nonconforming_export=False,
                     native_objects_requested=True,
                 )

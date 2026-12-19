@@ -68,7 +68,7 @@ Every new SVG project declares one deterministic route:
 
 **Morph endpoints**: a slot becomes a Layout placeholder at export and cannot pair; template prototypes supply only fixed layers and slots, so a Morph pair is a Slide-local group authored beside them, decided before P01.
 
-**Text carriers**: a multiline placeholder stays one native text frame, so leave strict-line text Slide-local when separate frames are required. Leave a carrier empty or whitespace-only when the placeholder must be visually blank — export materializes an invisible run; never insert a dummy dash, sub-1pt text, or an opacity-hidden glyph. A uniquely tracked `slide-number` carrier matching the slide index in one run compiles to an automatic updating `slidenum` field without zero padding. Keep any source `data-pptx-frame` on an existing mirror carrier; do not author it to duplicate slot bounds. `object` is the generic content slot; `media` binds an authored image/crop and does not synthesize video or audio from a decorative group.
+**Text carriers**: a multiline placeholder stays one native text frame, so leave strict-line text Slide-local when separate frames are required. Leave a carrier empty or whitespace-only when the placeholder must be visually blank — export materializes an invisible run; never insert a dummy dash, sub-1pt text, or an opacity-hidden glyph. A uniquely tracked `slide-number` carrier matching the slide index in one run compiles to an automatic updating `slidenum` field without zero padding. Keep any source `data-pptx-frame` on an existing mirror carrier; do not author it to duplicate slot bounds. `object` is the generic content slot; `media` binds an authored image or crop.
 
 ## 3. Legacy Template Input Boundary
 

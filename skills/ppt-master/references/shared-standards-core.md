@@ -66,7 +66,7 @@ Use the locked `viewBox="0 0 W H"` from [`canvas-formats.md`](canvas-formats.md)
 
 ### 4.0 Complete Page-Design Contract
 
-Every `svg_output/<slide>.svg` contains every visible element intended for that slide (external image/icon references allowed). Templates and locks never inject unseen elements at export. Only `data-pptx-native-authority="json"` treats inline JSON as authoritative over its approximate SVG preview. Notes, animations, transitions, and audio keep separate artifacts.
+Every `svg_output/<slide>.svg` contains every visible element intended for that slide (external image/icon references allowed). Templates and locks never inject unseen elements at export. Only `data-pptx-native-authority="json"` treats inline JSON as authoritative over its approximate SVG preview. Notes, animations, and transitions keep separate artifacts.
 
 ### 4.1 Semantic Markers & Font Portability
 
@@ -82,7 +82,7 @@ Every `svg_output/<slide>.svg` contains every visible element intended for that 
 
 ### 4.3 Element Grouping (Mandatory)
 
-- **First pass** — Give each Slide-local playback unit a descriptive, page-unique top-level `<g id>`. Separate the title and independently narrated steps, even when they overlap. Keep each unit’s labels, marks and supporting connectors together. Nested edit groups need no bounds and create no playback step.
+- **First pass** — Give each Slide-local playback unit a descriptive, page-unique top-level `<g id>`. Separate the title and independently revealed steps, even when they overlap. Keep each unit’s labels, marks and supporting connectors together. Nested edit groups need no bounds and create no playback step.
 - **Bounds** — Every root group, including static framing, requires positive root-coordinate `data-pptx-bounds="x y width height"`. Standalone compact helper presets instead use `data-pptx-frame` without bounds. Static root primitives (background, scrim, decoration) with unique `id` and `data-pptx-role` need no wrapper.
 - **Graphic overlap and text safety** — Root group bounds may overlap freely. Avoid cross-module text collisions and severe same-module collisions. Structural roles, structured slots, unchanged mirror geometry, and staged Morph endpoints have collision exemptions only. Visible text must fit both its module and the root `viewBox`. Only wholly off-canvas Morph endpoints may set `data-pptx-morph-staging="true"`. Their own module bounds still apply. See [`svg-contract.md`](../scripts/docs/svg-contract.md) §4 for tolerances.
 - **Forbidden**: one giant `<g>` wrapping the whole slide, ungrouped raw Slide-local atoms, one root `<g>` per individual text line/icon, or anonymous root `<g>` elements.

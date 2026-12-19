@@ -75,6 +75,7 @@ from xml.etree import ElementTree as ET
 from console_encoding import configure_utf8_stdio
 from pptx_sounds import validate_sound_payload
 from pptx_transitions import (
+    AUDIO_REL_TYPE,
     LEGACY_TRANSITION_KEYS,
     MAX_OOXML_MILLISECONDS,
     MAX_OOXML_UNSIGNED_INT,
@@ -142,9 +143,6 @@ _PRESET_CLASS_BY_CATEGORY = {
 _DML_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main'
 _REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 _PACKAGE_REL_NS = 'http://schemas.openxmlformats.org/package/2006/relationships'
-_AUDIO_REL_TYPE = (
-    'http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio'
-)
 _P14_NS = 'http://schemas.microsoft.com/office/powerpoint/2010/main'
 _MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006'
 ET.register_namespace('p', PML_NS)
@@ -495,7 +493,6 @@ class AnimationSequenceSummary:
     timing_count: int
     trigger: str | None
     rows: tuple[AnimationRowSummary, ...]
-    audio_target_ids: tuple[int, ...]
 
 
 def _qn(namespace: str, tag: str) -> str:
@@ -3217,12 +3214,6 @@ def read_slide_animation_sequence(
         child for child in list(root)
         if child.tag == _qn(PML_NS, 'timing')
     ]
-    audio_targets: list[int] = []
-    for audio in root.iter(_qn(PML_NS, 'audio')):
-        for target in audio.iter(_qn(PML_NS, 'spTgt')):
-            value = target.get('spid')
-            if value and value.isdigit():
-                audio_targets.append(int(value))
     regular_triggers = {
         row.trigger for row in rows if row.trigger_shape_id is None
     }
@@ -3235,7 +3226,6 @@ def read_slide_animation_sequence(
         timing_count=len(direct_timings),
         trigger=trigger,
         rows=tuple(rows),
-        audio_target_ids=tuple(audio_targets),
     )
 
 
@@ -3572,7 +3562,7 @@ def validate_pptx_animation_package(
                             f'{relationship_id} is missing'
                         )
                         continue
-                    if relationship.get('Type') != _AUDIO_REL_TYPE:
+                    if relationship.get('Type') != AUDIO_REL_TYPE:
                         errors.append(
                             f'{name}: animation sound relationship '
                             f'{relationship_id} is not an audio relationship'
@@ -3607,9 +3597,7 @@ def validate_pptx_animation_package(
 def object_animation_fingerprint(slide_xml: str | bytes) -> str | None:
     """Return a prefix/whitespace-independent fingerprint of object animation.
 
-    Narration audio is intentionally excluded.  Direct-PPTX routes use this
-    fingerprint before and after their allowed edits to prove that they did not
-    take ownership of or rewrite existing object animations.
+    Media playback is excluded from the object-animation fingerprint.
     """
     data = slide_xml.encode('utf-8') if isinstance(slide_xml, str) else slide_xml
     try:

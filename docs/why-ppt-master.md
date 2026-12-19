@@ -25,7 +25,7 @@ Editable is already table stakes — exporting each slide as an editable `.pptx`
 - **Native charts & tables, on demand** — data-backed chart and table objects with an Edit-Data workbook when you want them (trade-off note below)
 - **Native equations, block or inline** — every explicitly documented Microsoft 365 LaTeX / mhchem input compiles forward to editable PowerPoint OMML instead of a formula picture; out-of-profile input fails closed
 - **The full text, picture, fill, and effect model** — run/paragraph formatting, picture crop and shape-clip, gradients, patterns, outer shadow, glow
-- **Transitions, entrance / emphasis / path / exit animation, and speaker notes → voice narration** — real OOXML timing and package parts, not baked-in video
+- **Transitions, entrance / emphasis / path / exit animation, and written speaker notes** — native PowerPoint features you can refine after export
 - **Template reuse** — apply a built-in or existing compatible Brand, Style, Layout, or Deck workspace for a new deck
 
 And this depth is a **direction of travel, not a fixed list.** The project's north star is to keep converging with PowerPoint itself — an ongoing effort to build and integrate more of its native capabilities, release after release, narrowing the gap between what an AI can generate for you and what you could build by hand in PowerPoint.
@@ -34,7 +34,7 @@ So the boundary is honest, and it moves. Some things are deliberately outside it
 
 And out of scope rarely means *can't* — more often it means *not yet* (the timing isn't right) or *not worth it* (for a niche effect, a quick manual tweak in PowerPoint beats the engineering cost). That call is easy to make precisely because PPT Master's output is a high-quality **draft you keep editing, not a sealed final deck** — the last mile is yours by design.
 
-Put plainly: **you can ask in chat to reuse layouts from a template workspace, place a native chart, or add per-slide narration instead of doing the work by hand in PowerPoint.**
+Put plainly: **you can ask in chat to reuse layouts from a template workspace, place a native chart, or add written notes to each slide instead of doing the work by hand in PowerPoint.**
 
 > **Why it's possible — SVG as the authoring language.** The AI generates a constrained SVG, then scripts compile SVG → DrawingML. SVG and DrawingML are the same kind of thing — absolute-coordinate 2D vector formats where rectangles, paths, gradients, and shadows map one-to-one — so conversion is a dialect translation, not a format bridge. That shared world-view is exactly why the output can be *deep* native PowerPoint instead of flattened boxes. Full rationale in [Technical Design](./technical-design.md).
 
@@ -60,7 +60,7 @@ Either way, PPT Master adds no layer of its own on top of your AI spend: no PPT-
 
 ## 4. Data Privacy — Local Pipeline
 
-Your files stay on your machine. Source documents are converted locally, SVGs are generated locally, PPTX is exported locally. Outside traffic is limited to your conversation with the AI model — no different from how you normally use your editor — plus the optional services you enable: AI image generation receives image prompts, web image search receives keywords, URL import fetches the pages you name, and online narration receives speaker-notes text. Skip those services for sensitive material.
+Your files stay on your machine. Source documents are converted locally, SVGs are generated locally, PPTX is exported locally. Outside traffic is limited to your conversation with the AI model — no different from how you normally use your editor — plus the optional services you enable: AI image generation receives image prompts, web image search receives keywords, and URL import fetches the pages you name. Skip those services for sensitive material.
 
 No third-party server stores your source documents or output. This matters for finance, government, and any organization with data residency requirements.
 
@@ -109,4 +109,4 @@ Being honest about limitations:
 
 **If you want zero-setup, instant slides in a browser** — a hosted SaaS tool is a better fit.
 
-**If you want deep native PowerPoint output — masters and layouts, native shapes and connectors, data-backed charts and tables, gradients / patterns / shadows / glow, vector icons, transitions and full object animation, and speaker notes turned into voice narration and video — with predictable cost, local data, and no lock-in** — that's what PPT Master is built for.
+**If you want deep native PowerPoint output — masters and layouts, native shapes and connectors, data-backed charts and tables, gradients / patterns / shadows / glow, vector icons, transitions and object animation, and written speaker notes — with predictable cost, local data, and no lock-in** — that's what PPT Master is built for.

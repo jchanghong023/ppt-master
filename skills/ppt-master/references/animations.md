@@ -8,14 +8,13 @@ Motion is several separate capabilities, not one dial; two of them are decided w
 
 | What the deck needs | Reach for | Decided at |
 |---|---|---|
-| A generic deck-wide entrance build | `-a auto` uses entrance presets; the default `after-previous` Start uses fixed `--animation-stagger` timing, not narration cues | Export; §2, §4 |
+| A generic deck-wide entrance build | `-a auto` uses entrance presets; the default `after-previous` Start uses fixed `--animation-stagger` timing | Export; §2, §4 |
 | An object changes role within a page | Keep independently changing units and any separate click source addressable while drawing; an `animations.json` sidecar binds enter, emphasize, move, exit, order, and timing | Page authoring, then §2, §4, [`customize-animations`](../workflows/stages/customize-animations.md) |
-| Object reveals synchronized to recorded narration | Narration-cue sync derives `narration_animations.json` from `animations.json`, page-local SRT, and `narration_timing.json`; `-a auto` alone does not | Audio stage; [`generate-audio`](../workflows/stages/generate-audio.md) |
 | A continuous action — slide-in, flip, camera push-in, progressive reveal, camera pan | **Morph: author the action as two static pages**, then select Morph and add explicit pairs when identity must be deterministic; the difference between two editable slides *is* the animation | **Page authoring (Step 6), then motion post-processing** — §2.1, §3.1 |
 | Ambient motion behind a fixed foreground | Group the moving image or atmosphere layer and frame both ends of the preset `path_*` travel | Page authoring, then §4.1 |
 | Carousel, counting numerals, parallax depth, click-to-reveal | §4.2 illustrates recurring combinations of page states, paths, and shape triggers | Page authoring and motion pass |
 | Unattended looping playback | `--auto-advance <seconds>`, optionally with `-t none`; add `--kiosk` when the show must loop and ignore clicks (signage, a touch guide navigated by its own buttons) | Export; §3 |
-| A transition or object animation needs an audible cue | Optional `transition.sound` or object `sound`, selected only after the visual solution is complete and synced from the global library; a narrated MP4 uses either the verified native-export mix or explicit slideshow capture, never both | Post-motion; §2.2 |
+| A transition or object animation needs an audible cue | Optional `transition.sound` or object `sound` played by PowerPoint during the slide show | Post-motion; §2.2 |
 | Nothing should move | `-t none` and per-element `none` | Export; §1 |
 
 **Hard rule — Morph geometry is an authoring decision; pairing is a later execution decision**: export cannot invent endpoint states. Author both consecutive pages during the selected route's page authoring. For deterministic identity expose each endpoint as a compatible direct-root group and declare the pair in `animations.json` (§2.1); ids and geometry may differ. `-t morph` without pairs leaves matching to PowerPoint's heuristic.
@@ -122,13 +121,11 @@ python3 skills/ppt-master/scripts/sound_sync.py <project_path> <namespace>/<soun
 
 **Default — silence**: never add sound to demonstrate capability or for coverage; a sound supports a named transition, reveal, confirmation, warning, or gesture after that visual behavior is selected.
 
-**Hard rule — PPTX and MP4 are separate deliveries**: sound fields and read-back prove the PPTX carries the cue, not that PowerPoint's encoder put it in the MP4. A narrated MP4 with cues follows `generate-audio` — mix from the final narrated trace plus final PPTX, or capture the live Slide Show with system audio, never both — and keeps gain/limiter settings out of `animations.json`.
-
 ---
 
 ## 3. Page Transitions
 
-**Reference — page relationships**: choose from the relationship between adjacent pages and the tone of the change — relate (same object or space, directional advance, new section, deliberate break), diagnose the job, and coordinate direction, duration, and recurrence with reading order and narration.
+**Reference — page relationships**: choose from the relationship between adjacent pages and the tone of the change — relate (same object or space, directional advance, new section, deliberate break), diagnose the job, and coordinate direction, duration, and recurrence with reading order.
 
 | Page relationship | Candidate family |
 |---|---|
@@ -158,8 +155,10 @@ python3 skills/ppt-master/scripts/svg_to_pptx.py <project> -t none --auto-advanc
 |---|---|
 | `-t/--transition` | Default `fade`; `none` keeps an explicit auto-advance |
 | `--transition-duration` | Default `0.4` |
-| `--auto-advance` | Seconds, longer than the page's animation total; click still advances |
+| `--auto-advance` | Deck-wide advance in seconds; click still advances outside kiosk mode |
 | `--kiosk` | Loop until Escape and ignore click/keyboard advance; only timings and hyperlinks move between slides |
+
+**Reference — self-running dwell**: let automatic effects finish, then leave enough time to read or inspect their final state before advancing. Use `transition.auto_advance` on slides that need extra time beyond the deck-wide setting. Choose `with-previous` or `after-previous` for reveals the audience must see without interacting; reserve shape-triggered effects for deliberately interactive slides.
 
 **Hard rule — no silent downgrade**: an unknown effect, unsupported option, or invalid duration fails export and is never replaced by `fade`. Carrier XML, MCE fallbacks, and read-back: [`pptx-transitions.md`](../scripts/docs/pptx-transitions.md).
 
@@ -201,11 +200,11 @@ Off by default; enable deck-wide with `-a auto` (or one canonical key such as `-
 | Change one unit across multiple beats | `effects[]` gives the same group ordered successive duties, e.g. enter → move → emphasize → exit (§2) |
 | Let the audience choose what to reveal | `trigger_shape` binds an animation row (`trigger: "on-click"`) to clicking a separate visible control group (§4.2) |
 
-**Registry**: **203 native object presets** — `entrance_*`, `emphasis_*`, `path_*`, `exit_*` (`pptx_animations.py --list` prints the categorized keys; `--describe <effect>` prints exact options). Modes (`auto`, `mixed`, `random`) supply generic entrances only and never select emphasis, path, or exit. Full flags, grammar, and narration interactions: [`pptx-animations.md`](../scripts/docs/pptx-animations.md) §3, §8 and [`svg-pipeline.md`](../scripts/docs/svg-pipeline.md).
+**Registry**: **203 native object presets** — `entrance_*`, `emphasis_*`, `path_*`, `exit_*` (`pptx_animations.py --list` prints the categorized keys; `--describe <effect>` prints exact options). Modes (`auto`, `mixed`, `random`) supply generic entrances only and never select emphasis, path, or exit. Full flags and grammar: [`pptx-animations.md`](../scripts/docs/pptx-animations.md) §3, §8 and [`svg-pipeline.md`](../scripts/docs/svg-pipeline.md).
 
 | Start (`--animation-trigger`) | Behavior |
 |---|---|
-| `on-click` | Presenter advances the main sequence (use when click-paced reveals are requested); forbidden with `--recorded-narration` |
+| `on-click` | Presenter advances the main sequence (use when click-paced reveals are requested) |
 | `with-previous` | One coordinated beat (for simultaneous cues or readable sibling waves via `delay`); stagger ignored |
 | `after-previous` | Default click-free cascade between sequential beats with `--animation-stagger` |
 
@@ -236,20 +235,15 @@ For first-pass units follow [`shared-standards-core.md`](./shared-standards-core
 
 ## 6. Validation and Read-Back
 
-Export rejects an unknown effect, mode, or trigger, invalid timing or order, a missing slide, group, or `trigger_shape`, and any structural-layer target, then reads every slide back and compares it with the request; nothing is downgraded or omitted. The complete rules, the reverse projection `pptx_to_svg.py` writes into `animations.json`, and what read-back does not prove (final-video audio) are [`pptx-animations.md`](../scripts/docs/pptx-animations.md) §6 and [`pptx-transitions.md`](../scripts/docs/pptx-transitions.md) §6.
+Export rejects an unknown effect, mode, or trigger, invalid timing or order, a missing slide, group, or `trigger_shape`, and any structural-layer target, then reads every slide back and compares it with the request; nothing is downgraded or omitted. See [`pptx-animations.md`](../scripts/docs/pptx-animations.md) §6 and [`pptx-transitions.md`](../scripts/docs/pptx-transitions.md) §6 for validation and the finite `pptx_to_svg.py` reverse projection.
 
 ---
 
-## 7. Video Adaptation Contract
-
-Video renderers consume the resolved conversion trace through `video_motion_plan.py` ([`video-motion-plan.md`](../scripts/docs/video-motion-plan.md)), never a raw sidecar; the plan locks identity, order, effect, direction, and timing.
-
-## 8. Limitations
+## 7. Limitations
 
 - Generated animation belongs to the native PPTX built from `svg_output/`; `svg_final/` is static and inserting it creates no anchors.
 - PowerPoint OOXML is the compatibility target; other apps may reinterpret behavior trees.
-- PowerPoint's MP4 encoder may drop transition and object sounds, so sound-enabled MP4 uses the post-export mix or the capture contract.
 
-## 9. Implementation References
+## 8. Implementation References
 
-[`pptx_transitions.py`](../scripts/pptx_transitions.py), [`svg-pipeline.md`](../scripts/docs/svg-pipeline.md), [`pptx-transitions.md`](../scripts/docs/pptx-transitions.md), [`pptx-animations.md`](../scripts/docs/pptx-animations.md), [`video-motion-plan.md`](../scripts/docs/video-motion-plan.md).
+[`pptx_transitions.py`](../scripts/pptx_transitions.py), [`svg-pipeline.md`](../scripts/docs/svg-pipeline.md), [`pptx-transitions.md`](../scripts/docs/pptx-transitions.md), [`pptx-animations.md`](../scripts/docs/pptx-animations.md).

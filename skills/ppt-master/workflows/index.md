@@ -28,7 +28,6 @@ Maintainer-only inventory for adding, moving, or removing workflow documents. Ru
 | `visual-review` | Quality gate | [`stages/visual-review.md`](./stages/visual-review.md) | Before Generate Step 7 |
 | `live-preview` | Editor stage | [`stages/live-preview.md`](./stages/live-preview.md) | Generate preview / post-export |
 | `customize-animations` | Post-processing stage | [`stages/customize-animations.md`](./stages/customize-animations.md) | Generate conditional export |
-| `generate-audio` | Audio stage | [`stages/generate-audio.md`](./stages/generate-audio.md) | Generate after notes |
 | `failure-recovery` | Governance | [`governance/failure-recovery.md`](./governance/failure-recovery.md) | Default and Quick |
 
 ## 3. Maintenance Rules
