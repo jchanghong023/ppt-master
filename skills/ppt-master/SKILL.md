@@ -32,12 +32,13 @@ Generate new, editable PowerPoint decks. Existing PowerPoint files are source ma
 
 | Selected profile | Runtime authority |
 |---|---|
+| Generate PPTX — explicit OCR mode | [`workflows/profiles/ocr-generate.md`](workflows/profiles/ocr-generate.md) |
 | Generate PPTX — Image to PPTX | [`workflows/profiles/image-to-pptx.md`](workflows/profiles/image-to-pptx.md) (vision host, always Quick) |
 | Generate PPTX — Beautify | [`workflows/profiles/beautify-pptx.md`](workflows/profiles/beautify-pptx.md) (explicit Quick → Quick; else Default) |
 | Generate PPTX — ordinary Default | [`workflows/generate-pptx.md`](workflows/generate-pptx.md) |
 | Generate PPTX — ordinary explicit Quick | [`workflows/profiles/quick-generate.md`](workflows/profiles/quick-generate.md) |
 
-**Hard rule — selected authority only**: never load both Default and Quick runtimes. Image to PPTX and Beautify are mutually exclusive.
+**Hard rule — selected authority only**: use exactly one of Default, Quick, or OCR. Image to PPTX and Beautify are mutually exclusive.
 
 ## Authored Expression Range
 
@@ -66,7 +67,7 @@ Generate new, editable PowerPoint decks. Existing PowerPoint files are source ma
 
 ## Global Execution Discipline
 
-1. **Serial execution** — follow route steps in order, continuing immediately after non-blocking steps. Issue each required batch of `Read` calls in parallel in one turn, including Generate Executor's full 20-file bundle.
+1. **Serial execution** — follow route steps in order, continuing immediately after non-blocking steps. Issue each required batch of `Read` calls in parallel in one turn, including the full Executor bundle in Default and Quick.
 2. **Blocking** — await explicit user confirmation at every `⛔ BLOCKING` gate.
 3. **Phase boundaries** — verify prerequisites before entry. Never bundle phases or prepare later artifacts early.
 4. **Routing** — never ask what `routing.md` resolves. State missing prerequisites and stop.

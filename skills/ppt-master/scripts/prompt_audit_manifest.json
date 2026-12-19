@@ -63,6 +63,7 @@
     "skills/ppt-master/workflows/stages/visual-review.md": 1750,
     "skills/ppt-master/workflows/profiles/beautify-pptx.md": 5000,
     "skills/ppt-master/workflows/profiles/image-to-pptx.md": 4250,
+    "skills/ppt-master/workflows/profiles/ocr-generate.md": 1500,
     "skills/ppt-master/workflows/stages/customize-animations.md": 4250,
     "skills/ppt-master/references/svg-image-embedding.md": 1750,
     "skills/ppt-master/references/image-layout-spec.md": 2500,
@@ -99,6 +100,13 @@
         "skills/ppt-master/SPONSORS_CN.md"
       ],
       "max_tokens": 1500
+    },
+    "route.generate.ocr": {
+      "description": "Explicit OCR generation with native fixed layouts and no Executor files.",
+      "scope": "cumulative",
+      "include": ["bootstrap.routing"],
+      "files": ["skills/ppt-master/workflows/profiles/ocr-generate.md"],
+      "max_tokens": 8000
     },
     "route.generate.planning": {
       "description": "Strategist planning includes the fixed capability batch, complete Chart/Table vocabularies and shared image/shape/structure vocabularies for execution awareness. The audit reserves the selected custom bases and counts all of native-data-interface.md for the conditional Native-ready check of §2. Tools consume schemas and optional scaffolds.",
@@ -1561,6 +1569,11 @@
       "concern": "beautify-profile",
       "from": "skills/ppt-master/workflows/routing.md",
       "to": "skills/ppt-master/workflows/profiles/beautify-pptx.md"
+    },
+    {
+      "concern": "ocr-generate-profile",
+      "from": "skills/ppt-master/workflows/routing.md",
+      "to": "skills/ppt-master/workflows/profiles/ocr-generate.md"
     },
     {
       "concern": "quick-artifact-ownership",

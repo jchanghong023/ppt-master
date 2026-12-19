@@ -74,16 +74,9 @@ If the folder is not a Git clone, the script will tell you how to migrate a ZIP 
 
 ## Q: The full repo is much larger than the skill itself — can I get just the skill?
 
-Yes. A full clone includes Git history and repository documentation assets alongside the skill itself. If you only want the skill and not the full repo, use a lightweight path instead:
+Yes. Get this fork's source as shown in the [setup instructions](../README.md#快速开始) and copy only `skills/ppt-master/` into your AI tool's skills folder. The skill package must directly contain `SKILL.md`, `requirements.txt`, and `workflows/`. Install its Python dependencies with `python3 -m pip install -r "<installed-skill-dir>/requirements.txt"` (use `python` on Windows).
 
-- **Marketplace CLI**: `npx skills add hugohe3/ppt-master` or Claude Code's `/plugin install` fetch the skill files only (see the [Set Up section of the README](../README.md#3-set-up)).
-- **Manual download**: grab `ppt-master-skill-*.zip` from the [Releases](https://github.com/hugohe3/ppt-master/releases) page — the skill files only (~23 MB), no full-repo clone. After extracting with your OS archive tool, copy the inner `ppt-master/skills/ppt-master/` directory (which directly contains `SKILL.md`), not the outer `ppt-master/` folder, into your agent's `skills/` directory.
-
-For either skill-only path, locate the installed skill directory that contains `SKILL.md` and `requirements.txt`, then run `python3 -m pip install -r "<installed-skill-dir>/requirements.txt"` so the post-processing scripts work.
-
-Neither path carries a `.git` directory, so `git describe` cannot report the version. The installed release is recorded in the `metadata.version` field of the skill's own `SKILL.md` frontmatter.
-
-For users in mainland China who cannot reach GitHub reliably, the complete repository is also mirrored on [AtomGit](https://atomgit.com/hugohe3/ppt-master); clone it or download its ZIP there.
+The upstream marketplace and release ZIP install the original project, not this fork.
 
 ## Q: Why wasn't PPT Master discovered (or why is `workflows/routing.md` missing) after I placed it in my agent's `skills/` directory?
 
@@ -229,7 +222,7 @@ Next compare the same page in the active project's `svg_output/` with the export
 
 You pay according to your AI usage; PPT Master adds no subscription fee.
 
-The repository documents template reuse as reuse of identity, method, structure, or a recurring application contract. It contains no measured or guaranteed relationship between template reuse and token usage. See the [product positioning](../README.md#product-positioning) and [template boundaries](./templates-guide.md#3-template-boundaries).
+The repository documents template reuse as reuse of identity, method, structure, or a recurring application contract. It contains no measured or guaranteed relationship between template reuse and token usage. See the [template boundaries](./templates-guide.md#3-template-boundaries).
 
 ## Q: Are the charts in the generated PPTX editable?
 
@@ -311,7 +304,7 @@ For very long documents or nuanced editing, a long-context model such as **[Kimi
 
 Try a real edit in PowerPoint. In the [10-deck DeepSeek-Flash Showcase](https://hugohe3.github.io/ppt-master-examples/?filter=deepseek-flash), download the GLP-1 deck ending in `_native_charts_tables.pptx`. On slide 3, select the chart and choose **Edit Data** to change a value in the embedded Excel workbook. On slide 5, edit a table cell directly. Each example includes the brief and prompt so you can compare the input with the finished slides.
 
-> **Need model access?** For Kimi K3.1, project sponsor [Kimi Code](https://www.kimi.com/code/?aff=ppt-master) offers direct pay-as-you-go access; for multi-provider pay-as-you-go access across Gemini, GPT, Claude, and other mainstream models without a subscription, check sponsors [PackyCode](https://www.packyapi.ai/register?aff=ppt-master), [APIKEY.FAN](https://apikey.fan/register?aff=PPT-MASTER) and [RunAPI](https://runapi.site/register?aff=WMLJ). See the [README](../README.md) for each sponsor's exclusive perks.
+> **Need model access?** See the [upstream sponsor list](../skills/ppt-master/SPONSORS.md).
 
 One last thing: this is a free, solo-maintained open-source project. If it fits your needs, use it — I'm glad it helps; if it doesn't, pick another tool. Sincere feedback and suggestions are always welcome, because that's how the project gets a little better over time.
 

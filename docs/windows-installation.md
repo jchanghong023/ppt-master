@@ -30,22 +30,12 @@ Python is the only hard requirement.
 
 ## Step 2 — Download the Project
 
-**Option A — Download ZIP** (easiest):
+**Download ZIP:** Open [this fork on GitHub](https://github.com/jchanghong023/ppt-master), choose **Code → Download ZIP**, extract it, and open PowerShell in the folder containing `requirements.txt`.
 
-1. Go to [github.com/hugohe3/ppt-master](https://github.com/hugohe3/ppt-master), or use the [AtomGit mirror](https://atomgit.com/hugohe3/ppt-master) in mainland China
-2. Click the green **Code** button → **Download ZIP**
-3. Unzip to `C:\Users\YourName\ppt-master`
-
-**Option B — Git Clone** (requires [Git](https://git-scm.com/downloads)). Run one of these clone commands:
+**Git clone** (requires [Git](https://git-scm.com/downloads)):
 
 ```powershell
-# GitHub
-git clone https://github.com/hugohe3/ppt-master.git
-```
-
-```powershell
-# AtomGit mirror
-git clone https://atomgit.com/hugohe3/ppt-master.git
+git clone https://github.com/jchanghong023/ppt-master.git
 ```
 
 Then enter the cloned folder:
@@ -86,7 +76,7 @@ python -c "import pptx; import fitz; print('All core dependencies OK')"
 Open the `ppt-master` folder in an agent-capable AI tool (Claude Code, Codex, Cursor, a VS Code agent, etc.) and type in the chat:
 
 ```
-Quickly generate a simple 3-page test PPT with a cover, one content page, and a closing page. Topic: "Hello World". No need to confirm with me.
+Read skills/ppt-master/SKILL.md and follow it. Use Quick mode to generate a simple three-slide test PPT from my notes: install Python, open the working folder, and export a PPTX.
 ```
 
 Asking for **quick generation** is what keeps this smoke test short: the AI skips the Strategist analysis and the design-confirmation round trips and goes straight to authoring and export. The default flow confirms the design spec with you first, which is what you want for a real deck but slow when all you are checking is that the environment works. Full guide → [Quick mode](./getting-started.md#quick-mode).

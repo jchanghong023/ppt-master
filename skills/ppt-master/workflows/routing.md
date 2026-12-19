@@ -8,8 +8,9 @@ Generate PPTX is the only workflow. Load one runtime and only the profile and st
 
 ## 1. Runtime Selection
 
-- **Default**: use [`generate-pptx`](./generate-pptx.md) unless §3 selects Quick.
+- **Default**: use [`generate-pptx`](./generate-pptx.md) unless OCR is selected below or §3 selects Quick.
 - **Quick**: use [`quick-generate`](./profiles/quick-generate.md) without loading Default.
+- **OCR**: only an explicit user selection of `OCR mode` / `OCR 模式` enters [`ocr-generate`](./profiles/ocr-generate.md). Images, a non-vision host, or a request to work faster do not select it. It handles source content with fixed layouts, not screenshot reconstruction, strict 1:1 Beautify, template workspaces, custom motion, or visual preview. If combined with a conflicting requirement, explain the conflict and resolve which outcome the user wants; do not switch silently. If selected, skip §2–5 and use only the OCR runtime.
 - **Preconditions**: missing required source facts or assets block the selected profile. Image to PPTX requires a vision host and ordered page frames.
 - **Output boundary**: deliver editable PPTX, optionally with written speaker notes. Voice synthesis, spoken audio tracks, subtitles, and video delivery are unsupported; do not substitute PPTX for a requested video without user agreement.
 

@@ -22,7 +22,7 @@ A prominent placement for one primary partner whose product has a strong fit wit
 
 Potential placement includes:
 
-- The expanded sponsor block near the top of `README.md` and `README_CN.md`.
+- The sponsor block in the [upstream README](https://github.com/hugohe3/ppt-master#sponsors).
 - The lead position in [`skills/ppt-master/SPONSORS.md`](skills/ppt-master/SPONSORS.md), which travels with standalone Skill distributions.
 - A relevant, clearly disclosed mention at an existing user decision point.
 
@@ -91,7 +91,7 @@ Sponsorship does not include:
 
 ## Current Sponsor Surfaces
 
-- The sponsor block near the top of [README.md](README.md) and [README_CN.md](README_CN.md).
+- The sponsor block in the [upstream README](https://github.com/hugohe3/ppt-master#sponsors).
 - Contextual model-access guidance in the installation and FAQ documentation.
 - The standalone Skill sponsor page at [`skills/ppt-master/SPONSORS.md`](skills/ppt-master/SPONSORS.md).
 - The sponsor and individual-support section near the end of both README files.
@@ -111,4 +111,4 @@ Rates above are starting points. Final terms, placement, and duration (quarterly
 
 ## Individual Support
 
-Individual users can support the project through [PayPal](https://paypal.me/hugohe3) or the Alipay QR code shown in [README_CN.md](README_CN.md#赞助与支持).
+Individual users can support the upstream project through [PayPal](https://paypal.me/hugohe3) or the [Alipay QR code](docs/assets/alipay-qr.jpg).

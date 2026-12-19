@@ -30,22 +30,12 @@ Python 是唯一的硬性要求。
 
 ## 步骤 2 — 下载项目
 
-**方式 A — 下载 ZIP**（最简单）：
+**下载 ZIP：** 打开 [本仓库](https://github.com/jchanghong023/ppt-master)，点 **Code → Download ZIP**。解压后，在包含 `requirements.txt` 的目录打开 PowerShell。
 
-1. 打开 [GitHub](https://github.com/hugohe3/ppt-master)（中国大陆也可使用 [AtomGit 镜像](https://atomgit.com/hugohe3/ppt-master)）
-2. 点击绿色 **Code** 按钮 → **Download ZIP**
-3. 解压到 `C:\Users\你的用户名\ppt-master`
-
-**方式 B — Git Clone**（需要 [Git](https://git-scm.com/downloads)）。下面两条 clone 命令任选其一：
+**Git 克隆**（需要 [Git](https://git-scm.com/downloads)）：
 
 ```powershell
-# GitHub
-git clone https://github.com/hugohe3/ppt-master.git
-```
-
-```powershell
-# AtomGit 镜像
-git clone https://atomgit.com/hugohe3/ppt-master.git
+git clone https://github.com/jchanghong023/ppt-master.git
 ```
 
 然后进入克隆出的目录：
@@ -86,7 +76,7 @@ python -c "import pptx; import fitz; print('All core dependencies OK')"
 在支持 Agent 的 AI 工具（Claude Code、Codex、Cursor、VS Code agent 等）中打开 `ppt-master` 目录，在聊天面板输入：
 
 ```
-请快速生成一个 3 页测试 PPT，封面 + 内容页 + 封底，主题"Hello World"，不用跟我确认
+请读取 skills/ppt-master/SKILL.md 并按它执行。用快速模式把这三步做成 3 页测试 PPT：安装 Python、打开工作目录、导出 PPTX。
 ```
 
 这里显式要求**快速生成**是关键：AI 会跳过策略师分析和设计确认的来回，直接创作并导出。默认流程会先跟你确认设计规范——做正式 deck 时需要，但只是验证环境能不能跑通时太慢。完整说明 → [快速模式](./getting-started.md#快速模式)。

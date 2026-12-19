@@ -1,456 +1,76 @@
-<p align="center">
-  <a href="docs/assets/brand/ppt-master-logo.png"><img src="docs/assets/brand/ppt-master-logo-readme.webp" alt="PPT Master" width="360"></a>
-</p>
+# PPT Master 精简版
 
-# PPT Master — AI generates native PowerPoint from any document
+这是 [Hugo He 的 PPT Master](https://github.com/hugohe3/ppt-master) 的派生版本。它只有一个技能：`ppt-master`。把 Markdown、Word、PDF、Excel、已有 PPTX 或图片交给能读写文件、执行命令的 AI 工具，生成一份**新的、可编辑的 PowerPoint**。它不是独立应用，只有聊天功能的网页不能直接导出文件。
 
-[![Version](https://img.shields.io/github/v/release/hugohe3/ppt-master?label=version&color=blue)](https://github.com/hugohe3/ppt-master/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![GitHub stars](https://img.shields.io/github/stars/hugohe3/ppt-master.svg)](https://github.com/hugohe3/ppt-master/stargazers)
-[![AtomGit stars](https://atomgit.com/hugohe3/ppt-master/star/badge.svg)](https://atomgit.com/hugohe3/ppt-master)
-[![The Agentic Leaderboard](https://www.theagenticleaderboard.com/badges/ppt-master.svg)](https://www.theagenticleaderboard.com/agent/?q=ppt-master)
+## 相比上游，精简了什么
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/25760?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-25760" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/25760" alt="hugohe3%2Fppt-master | Trendshift" width="250" height="55"/></a>
-  <a href="https://www.star-history.com/hugohe3/ppt-master"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=hugohe3/ppt-master&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=hugohe3/ppt-master&type=rank" width="186" height="55" /></picture></a>
-</p>
+| 改动 | 现在怎么用 |
+| --- | --- |
+| **只手动调用技能** | 在 Claude Code 和 Codex 中关闭自动调用，技能指令不会默认载入模型上下文。需要时由你明确调用。 |
+| **移除制作模板** | 不再生成可复用的模板工作区。默认和快速模式仍能使用已有的兼容模板。 |
+| **移除原样编辑已有 PPTX** | 仍可读取旧 PPTX，按内容生成新文件；也可保留原文、页数、页序重新美化，但不会修改原文件或保留原页的对象结构。 |
+| **移除旁白和视频交付** | 不再合成或嵌入语音旁白，不生成字幕或 MP4。保留文字讲稿（PowerPoint 演讲者备注）、动画、转场和自动放映。 |
+| **新增手动 OCR 模式** | 为慢模型和纯文本模型提供固定排版。图片一律交给本机 `jchocr`；模型只整理内容，程序生成可编辑的文字、图表和表格。 |
 
-English | [中文](./README_CN.md)
+## 快速开始
 
-> 💼 **I'm open to new opportunities.** Investment background (CPA · CPV · Consulting Engineer), also building AI tools and open source. Happy to talk about any opportunity: [heyug3@gmail.com](mailto:heyug3@gmail.com) · [hehugo.com](https://www.hehugo.com/).
+### 1. 获取源码
 
-> 🆕 **I built a construction project economic evaluation site: [cs.hehugo.com](https://cs.hehugo.com/)** (in Chinese) — the wind, solar and storage templates are now open to everyone; just register and use them (a comparable module in one commercial package sells for ¥100,000).
+已经克隆或下载解压的，直接跳到下一步。
 
-## ❤️ Sponsors
-
-This project is kept free and open source with the support of <a href="https://www.kimi.com/code/?aff=ppt-master">Kimi</a>, <a href="https://www.packyapi.ai/register?aff=ppt-master">PackyCode</a>, <a href="https://apikey.fan/register?aff=PPT-MASTER">APIKEY.FAN</a>, <a href="https://runapi.site/register?aff=WMLJ">RunAPI</a> and other sponsors.
-
-> **[Want to appear here?](SPONSORING.md)**
-
-<details open>
-<summary>Click to collapse</summary>
-
-<p align="center">
-  <a href="https://www.kimi.com/code/?aff=ppt-master"><img src="https://gcdn.moonshot.cn/growth-cdn/sponsor/kimi-en.png" alt="Kimi" width="100%"></a>
-</p>
-
-Thanks to [Kimi](https://www.kimi.com/code/?aff=ppt-master) for sponsoring this project! [Kimi K3](https://platform.kimi.ai/docs/guide/kimi-k3-quickstart) is the world's first open 3T-class model, featuring native vision and a 1-million-token context window. With PPT Master, K3 can understand source materials such as PDFs, DOCX files, and web pages, identify key points, structure the narrative, and generate a natively editable PPTX that you can continue refining in PowerPoint.
-
-**Try a [Kimi Code plan](https://www.kimi.com/code/?aff=ppt-master) ([中文站](https://www.kimi.com/code/?aff=ppt-master) | [Global](https://www.kimi.ai/code/?aff=ppt-master)), or access the API through the Kimi Open Platform ([中文站](https://platform.kimi.com?aff=ppt-master) | [Global](https://platform.kimi.ai?aff=ppt-master)).**
-
-<hr>
-
-<table>
-  <tr>
-    <td width="180"><a href="https://www.packyapi.ai/register?aff=ppt-master"><img src="docs/assets/sponsors/packycode.png" alt="PackyCode" width="150"></a></td>
-    <td>Thanks to PackyCode for sponsoring this project! PackyCode is a reliable and efficient API relay service provider, offering relay services for Claude Code, Codex, Gemini, and more. PackyCode provides special discounts for our project users: register using <a href="https://www.packyapi.ai/register?aff=ppt-master">this link</a> and enter the promo code <strong>ppt-master</strong> during recharge to get 10% off.</td>
-  </tr>
-  <tr>
-    <td width="180"><a href="https://apikey.fan/register?aff=PPT-MASTER"><img src="docs/assets/sponsors/apikey-fan.png" alt="APIKEY.FAN" width="150"></a></td>
-    <td>Thanks to APIKEY.FAN for sponsoring this project! APIKEY.FAN is a professional enterprise-grade AI relay service committed to stable, efficient, and low-cost AI access for businesses and developers. The platform supports mainstream models including Claude, OpenAI, and Gemini, with prices as low as <strong>7% of official rates</strong>. Register through <a href="https://apikey.fan/register?aff=PPT-MASTER">our dedicated link</a> for an exclusive perk: <strong>up to 5% off on top-ups, permanently</strong>.</td>
-  </tr>
-  <tr>
-    <td width="180"><a href="https://runapi.site/register?aff=WMLJ"><img src="docs/assets/sponsors/runapi.png" alt="RunAPI" width="150"></a></td>
-    <td>Thanks to RunAPI for sponsoring this project! RunAPI is an efficient and stable API platform — a single API Key gives you access to 150+ leading models, including OpenAI, Claude, Gemini, DeepSeek, and Grok, at prices as low as <strong>10% of official rates</strong>, with exceptional stability and seamless compatibility with tools like Claude Code. RunAPI offers an exclusive perk for PPT Master users: register and contact an administrator via <a href="https://runapi.site/register?aff=WMLJ">our dedicated link</a> to claim <strong>¥7 in free credit</strong>.</td>
-  </tr>
-</table>
-
-</details>
-
-> **Editable is already table stakes — what sets PPT Master apart is native depth.** It delivers a real PowerPoint: slide masters, native shapes, and data-backed charts and tables — neither flat text boxes nor a filled-in template. It structures your argument first and designs page by page second, while **continuously converging with PowerPoint itself** as new native capabilities land each release. In form, it's a local workflow that runs inside any agent-capable AI tool: hand the AI your topic or source files and get a `.pptx` generated on your machine — local data, no platform or model lock-in. How it works and where the limits are → [Product Positioning](#product-positioning).
-
-<p align="center">
-  <a href="#quick-start"><strong>Quick Start</strong></a> ·
-  <a href="https://hugohe3.github.io/ppt-master-examples/"><strong>Live Demo</strong></a> ·
-  <a href="https://github.com/hugohe3/ppt-master-examples"><strong>Examples</strong></a> ·
-  <a href="./docs/faq.md"><strong>FAQ</strong></a> ·
-  <a href="./docs/roadmap.md"><strong>Roadmap</strong></a>
-</p>
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <a href="https://hugohe3.github.io/ppt-master-examples/viewer.html?project=ppt169_ds_01_dunhuang_art&amp;filter=deepseek-flash"><img src="docs/assets/screenshots/preview_ds_01_dunhuang_art.webp" alt="Museum editorial — Dunhuang Murals (DeepSeek-Flash)" /></a><br/>
-      <sub><b>Dunhuang Murals</b> — Museum editorial: 12 archival mural details, native Excel charts &amp; tables</sub>
-    </td>
-    <td align="center" width="33%">
-      <a href="https://hugohe3.github.io/ppt-master-examples/viewer.html?project=ppt169_ds_06_bauhaus_design&amp;filter=deepseek-flash"><img src="docs/assets/screenshots/preview_ds_06_bauhaus_design.webp" alt="Constructivist design — Bauhaus Centennial (DeepSeek-Flash)" /></a><br/>
-      <sub><b>Bauhaus Centennial</b> — Constructivist grid: bold primary geometry &amp; archival architecture</sub>
-    </td>
-    <td align="center" width="33%">
-      <a href="https://hugohe3.github.io/ppt-master-examples/viewer.html?project=ppt169_ds_07_quantum_blueprint&amp;filter=deepseek-flash"><img src="docs/assets/screenshots/preview_ds_07_quantum_blueprint.webp" alt="Engineering blueprint — Superconducting Quantum Computer (DeepSeek-Flash)" /></a><br/>
-      <sub><b>Quantum Blueprint</b> — Engineering schematic: pure-vector cryostat diagrams &amp; native charts</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <a href="https://hugohe3.github.io/ppt-master-examples/viewer.html?project=ppt169_ds_08_indie_game_launch&amp;filter=deepseek-flash"><img src="docs/assets/screenshots/preview_ds_08_indie_game_launch.webp" alt="Retro-zine pitch deck — Starport Chronicles (DeepSeek-Flash)" /></a><br/>
-      <sub><b>Indie Game Launch</b> — Retro-zine pitch deck: AI pixel art, 4 native Excel charts &amp; tables</sub>
-    </td>
-    <td align="center" width="33%">
-      <a href="https://hugohe3.github.io/ppt-master-examples/viewer.html?project=ppt169_ds_02_glp1_biotech&amp;filter=deepseek-flash"><img src="docs/assets/screenshots/preview_ds_02_glp1_biotech.webp" alt="Institutional biotech report — GLP-1 Wave (DeepSeek-Flash)" /></a><br/>
-      <sub><b>GLP-1 Biotech Report</b> — Institutional research: native funnel, Excel charts &amp; tables</sub>
-    </td>
-    <td align="center" width="33%">
-      <a href="https://hugohe3.github.io/ppt-master-examples/viewer.html?project=ppt169_ds_10_garden_ink&amp;filter=deepseek-flash"><img src="docs/assets/screenshots/preview_ds_10_garden_ink.webp" alt="Ink-wash aesthetics — Jiangnan Gardens &amp; Song Painting (DeepSeek-Flash)" /></a><br/>
-      <sub><b>Jiangnan Gardens</b> — Ink-wash aesthetics: Suzhou garden photography &amp; Song painting</sub>
-    </td>
-  </tr>
-</table>
-
-<p align="center">
-  <strong>All 6 previews above were generated in a single unedited pass by DeepSeek-Flash (Qoder CLI)</strong> — if a fast, affordable model already delivers decks of this caliber, stronger frontier models will only look even more impressive.<br/>
-  <sub>Downloading any .pptx and opening it in PowerPoint is the fastest way to feel real native editability.<br/><a href="https://hugohe3.github.io/ppt-master-examples/?filter=deepseek-flash"><strong>Explore all 10 DeepSeek-Flash showcase decks (with prompts &amp; credit costs) →</strong></a> · <a href="https://hugohe3.github.io/ppt-master-examples/">All 77 live examples</a> · <a href="https://github.com/hugohe3/ppt-master-examples">Source repository</a> · <a href="./docs/why-ppt-master.md">Why PPT Master?</a></sub>
-</p>
-
----
-
-## Product Positioning
-
-**Native depth means how much of PowerPoint's real object model you actually get.** Native shapes and connectors with live adjustment handles, data-backed charts and tables on demand, and the full text, picture, fill, and effect system — click any element and edit it as a first-class PowerPoint object. When Generate reuses structure from a compatible Layout or Deck workspace, it also produces real slide masters and layouts (`p:sldMaster` / `p:sldLayout` inheritance).
-
-That depth is **a direction of travel, not a static checklist.** PPT Master's north star is steady convergence with PowerPoint itself — integrating more native capabilities release after release to narrow the gap between what AI generates and what you would build by hand. The [PowerPoint ↔ SVG Mapping Guide](./docs/powerpoint-svg-mapping.md) documents exact coverage feature by feature — SmartArt is a deliberate omission, not a gap.
-
-In practice, it runs as a workflow ("skill") inside any agent-capable AI tool: ask in chat — "make a deck from this PDF" — and it handles analysis, design, and export locally into a natively editable `.pptx`. No coding required; you do three things — install Python, open an AI tool, drop in your material.
-
-Generate a new deck from source documents, including existing `.pptx` files, with free design or an [existing template workspace](./docs/templates-guide.md). Generated decks can include written speaker notes, native transitions and animations, and self-running playback. To change an existing file without regenerating its slides, use PowerPoint. See [Getting Started](./docs/getting-started.md).
-
-On top of that native depth, this form comes with three promises:
-
-- **Transparent, predictable cost** — free and open source; the only cost is your AI model usage, with no PPT subscription on top
-- **Data stays local** — apart from AI model calls and the search and image services you choose to enable, the entire pipeline runs on your machine
-- **No platform lock-in** — bring your own agent and model. DeepSeek, Kimi, Gemini, GPT, and Claude all work, from fast, affordable DeepSeek-Flash to long-context flagships
-
-Why you'd choose it, and where it isn't the right fit → [Why PPT Master](./docs/why-ppt-master.md); the long-term capability boundaries behind these promises → [Project Positioning](./docs/project-positioning.md).
-
-> [!IMPORTANT]
-> ### This is a tool, not a wishing well
-> **You no longer need an expensive flagship model.** Any mainstream model can handle the workflow. In v7.3.0, PPT Master's local Python tools calculate layouts for 39 native infographic structures, measure CJK and Latin text, and keep Excel-backed charts and native tables in sync with their previews.
->
-> The [10-deck DeepSeek-Flash Showcase](https://hugohe3.github.io/ppt-master-examples/?filter=deepseek-flash) ranges from a guide to the Dunhuang murals to a quantum computer blueprint. These publication-ready decks averaged **about 24 Qoder credits per deck off-peak and 60 at peak**. PPT Master is open source and handles the layout work. You can review the content and fine-tune every shape, chart, and table directly in PowerPoint.
->
-> Choose any model that fits your budget. If a fast, affordable model like DeepSeek-Flash already delivers the decks shown above, stepping up to a stronger frontier model — such as Kimi K3.1, Gemini, GPT, or Claude — pushes the ceiling even higher, especially on very long documents or finely tailored writing. Optional AI image generation can add custom visuals to photo-heavy decks.
-
----
-
-## Built by Hugo He
-
-I'm a finance professional (CPA · CPV · Consulting Engineer (Investment)) who regularly reviews and edits presentation decks. I wanted AI-generated slides to remain editable in PowerPoint, not flattened into images — so I built this.
-
-Knowing how to use Python and AI agents will matter more and more, and this project is also meant to show how far you can go with just those two things. There's a learning curve if you're starting cold, but it's the curve worth climbing — making a deck is just the excuse; what I'm really pushing is Python and agents.
-
----
-
-## You Might Also Like
-
-### <a href="https://github.com/microsoft/ResearchStudio">ResearchStudio-<img src="https://raw.githubusercontent.com/ai-nuts/Storage/main/ResearchStudio/ResearchStudio-Reel/docs/figures/reel-wordmark.png" alt="Reel" height="16"></a>
-
-> A Microsoft open-source project I recently joined — from **paper** to **talk video**, **poster**, and **blog**, automating the **last mile** of research dissemination.
->
-> 📦 **Repo:** [microsoft/ResearchStudio](https://github.com/microsoft/ResearchStudio) · 📄 **Paper:** [arXiv:2607.04438](https://arxiv.org/abs/2607.04438)
-
-<table align="center">
-<tr>
-<td align="center" valign="middle" width="53%">
-  <a href="https://aka.ms/ResearchStudio">
-    <img src="https://raw.githubusercontent.com/ai-nuts/Storage/main/ResearchStudio/ResearchStudio-Reel/docs/figures/reel_demo.gif" width="100%"
-    alt="ResearchStudio-Reel demo" />
-  </a>
-</td>
-<td align="center" valign="middle" width="47%">
-  <a href="https://aka.ms/ResearchStudio">
-    <img src="https://raw.githubusercontent.com/ai-nuts/Storage/main/ResearchStudio/ResearchStudio-Reel/docs/examples/latent_diffusion_landscape/poster.png" width="100%" alt="ResearchStudio-Reel generated poster" />
-  </a>
-</td>
-</tr>
-</table>
-
-<details>
-<summary><strong>BibTeX</strong> — if you use ResearchStudio-Reel in your research</summary>
-
-```bibtex
-@article{xiao2026researchstudioreel,
-  title   = {ResearchStudio-Reel: Automate the Last Mile of Research from Paper to Poster, Video, and Blog},
-  author  = {Lingao Xiao and Yalun Dai and Yangyu Huang and Qihao Zhao and Wenshan Wu and Hugo He and Ruishuo Chen and Jin Jiang and Qianli Ma and Jiahuan Zhang and Xin Zhang and Ying Xin and Yang Ou and Yan Xia and Scarlett Li and Longbo Huang and Zhipeng Zhang and Yang He and Yap Kim Hui and Yan Lu},
-  journal = {arXiv preprint arXiv:2607.04438},
-  year    = {2026},
-  url     = {https://arxiv.org/abs/2607.04438}
-}
-```
-
-</details>
-
----
-
-## Quick Start
-
-### 1. Prerequisites
-
-**All you need to install is [Python](https://www.python.org/downloads/) 3.10–3.14.** Everything else comes with one line — `pip install -r requirements.txt` — after you download the project in Step 3.
-
-<details>
-<summary><strong>Windows</strong> — see the dedicated <a href="./docs/windows-installation.md">step-by-step guide</a> ⚠️</summary>
-
-Windows requires a few extra steps (PATH setup, execution policy, etc.). We wrote a **step-by-step guide** specifically for Windows users:
-
-**📖 [Windows Installation Guide](./docs/windows-installation.md)** — from zero to a working presentation in 10 minutes.
-
-Quick version: download standard 64-bit (x64) Python 3.10–3.14 from [python.org](https://www.python.org/downloads/) (on Windows 11 on ARM, still use x64 or a dedicated x64 venv — see the guide above) → **check "Add to PATH"** during install → done; dependencies are installed in Step 3.
-</details>
-
-<details>
-<summary><strong>macOS / Linux</strong> — install and go</summary>
-
-```bash
-# macOS
-brew install python
-
-# Ubuntu / Debian
-sudo apt install python3 python3-pip
-```
-</details>
-
-<details>
-<summary><strong>Edge-case fallback</strong> — 99% of users don't need this</summary>
-
-**Pandoc** — only needed for legacy document formats: `.doc`, `.odt`, `.rtf`, `.tex`, `.rst`, `.org`, or `.typ`. `.docx`, `.html`, `.epub`, `.ipynb` are handled natively by Python — no pandoc required.
-
-```bash
-# macOS
-brew install pandoc
-
-# Ubuntu / Debian
-sudo apt install pandoc
-```
-</details>
-
-### 2. Pick an Agent
-
-PPT Master runs in **any tool with agent capability** — read/write files, execute commands, and sustain multi-turn conversation.
-
-Never used one of these? Don't worry — in this project they play exactly one role: an AI chat window that can read and write files. Pick any tool from the table, install it, and you'll only ever use its chat panel. No coding involved.
-
-> **Author's pick: [Claude Code](https://claude.ai/code)** — the environment this project is developed and tested on most thoroughly, as the CLI or the VS Code / JetBrains extension.
-
-| Type | Examples | Notes |
-|---|---|---|
-| **IDE-native agent** | • VS Code architecture ([VS Code](https://code.visualstudio.com/) itself, plus forks & derivatives): [Cursor](https://cursor.sh/), [Antigravity](https://antigravity.google/), Trae, Codebuddy IDE, [Windsurf](https://codeium.com/windsurf), etc.<br>• Other architectures: [Zed](https://zed.dev/), etc. | Editor with a built-in agent |
-| **IDE plugin / extension** | [Claude Code](https://claude.ai/code) (VS Code / JetBrains extension), [GitHub Copilot](https://github.com/features/copilot), [Cline](https://cline.bot/), etc. | Installed inside hosts like VS Code or JetBrains |
-| **CLI agent** | [Claude Code](https://claude.ai/code) CLI, [Codex CLI](https://github.com/openai/codex), Gemini CLI, etc. | Runs in the terminal; suits scripting, remote, or server use |
-
-> **Model choice** — Any mainstream model works. Try **DeepSeek-Flash on Qoder CLI** for low-cost runs. For long documents, we recommend **[Kimi K3.1](https://www.kimi.com/code/?aff=ppt-master)**, Gemini, GPT, or Claude. Project sponsor Kimi Code offers pay-as-you-go access. For optional AI images, use OpenAI's `gpt-image-2.6-sunburst`, Google's `gemini-nano-banana-3`, or Qwen Image via Alibaba Cloud DashScope.
-
-**🔑 Want to use Gemini / GPT / Claude but don't have access yet?** Project sponsors **[PackyCode](https://www.packyapi.ai/register?aff=ppt-master)**, **[APIKEY.FAN](https://apikey.fan/register?aff=PPT-MASTER)** and **[RunAPI](https://runapi.site/register?aff=WMLJ)** offer pay-as-you-go access to Gemini, GPT, Claude and more — no subscription required, with exclusive discounts for our users (details at the top of this page).
-
-**🔀 Juggling several providers?** Once you hold keys from more than one of them, [cc-switch](https://github.com/farion1231/cc-switch) — a cross-platform desktop app — lets you one-click switch API providers for Claude Code, Codex, Gemini CLI and more, no manual config editing.
-
-### 3. Set Up
-
-**Option A — Git clone** (recommended; requires [Git](https://git-scm.com/downloads) installed): the preferred path, since a clone can pull the latest version at any time.
-
-```bash
-git clone https://github.com/hugohe3/ppt-master.git
+```sh
+git clone https://github.com/jchanghong023/ppt-master.git
 cd ppt-master
 ```
 
-Then install dependencies:
+没有 Git：打开[本仓库](https://github.com/jchanghong023/ppt-master)，点 **Code → Download ZIP**。解压后，在能看到 `requirements.txt` 的目录里打开终端。
 
-```bash
-pip install -r requirements.txt
+### 2. 安装依赖
+
+先安装 [Python 3.10–3.14](https://www.python.org/downloads/)；Windows 安装时勾选 **Add python.exe to PATH**。在源码根目录执行以下对应平台的命令：
+
+```powershell
+# Windows
+python -m pip install -r requirements.txt
 ```
 
-**Option B — Download ZIP** (no Git required; best for a quick trial): click **Code → Download ZIP** on the [GitHub page](https://github.com/hugohe3/ppt-master), then unzip, and install dependencies with `pip install -r requirements.txt`. A ZIP has no Git history, so it can't `git pull` — see Updating Later. If that download is too large or fails, grab the skill-only package `ppt-master-skill-*.zip` (~23 MB, fully functional skill files only) from the [Releases](https://github.com/hugohe3/ppt-master/releases) page instead. For a manual single-directory install into an agent's `skills/` folder, copy the inner `ppt-master/skills/ppt-master/` directory (not the outer archive root) — see [Getting Started](./docs/getting-started.md#manual-single-directory-skill-install).
-
-#### Updating Later
-
-**Git clone installs:**
-
-```bash
-python3 skills/ppt-master/scripts/update_repo.py
+```sh
+# macOS / Linux
+python3 -m pip install -r requirements.txt
 ```
 
-The script pulls the latest version and syncs Python dependencies when `requirements.txt` changes.
+如果 macOS 或 Linux 提示 `externally-managed-environment`，先运行 `python3 -m venv .venv` 和 `. .venv/bin/activate`，再执行安装命令，并从这个终端启动 AI 工具。
 
-**Download ZIP installs:**
+### 3. 手动调用
 
-ZIP folders do not include Git history, so they cannot run `git pull`. To update, download the latest ZIP, unzip it into a new folder, copy your old `.env`, `projects/`, and `skills/ppt-master/templates/local/` (if present) into the same locations in the new folder, then run:
+用 Claude Code、Codex 等能读写工作目录、执行命令的 AI 工具打开**源码根目录**。把 `report.pdf` 放进该目录（或换成你的资料路径），在对话里输入：
 
-```bash
-pip install -r requirements.txt
+```text
+请读取 skills/ppt-master/SKILL.md 并按它执行：用快速模式把 report.pdf 做成一份可编辑的 PPT。
 ```
 
-> **Option C — Skill marketplace**: the repo ships `.claude-plugin/marketplace.json`, so it can be installed through the [Claude Code plugin marketplace](https://code.claude.com/docs/en/plugin-marketplaces) ecosystem:
->
-> ```bash
-> # Cross-agent CLI (Claude Code, Cursor, Codex, etc.)
-> npx skills add hugohe3/ppt-master
->
-> # Or inside Claude Code
-> /plugin marketplace add hugohe3/ppt-master
-> /plugin install ppt-master@ppt-master
-> ```
->
-> Both install paths above only fetch the skill files (not the full repo); you still need to `pip install -r requirements.txt` from the installed location for the post-processing scripts to run.
+从源码目录使用不需要再安装插件。生成完成后，AI 会告诉你 `.pptx` 的保存位置。
 
-### 4. Create
+如果想在其他目录直接调用，把整个 `skills/ppt-master/` 复制到对应位置，确保 `SKILL.md` 直接位于复制后的目录里，然后新开会话：
 
-**First, open the project folder in your agent:** the goal is to point the AI at the `ppt-master` directory you unzipped / cloned in the previous step. In an IDE-type tool, use **File → Open Folder** — the AI chat panel is usually in the sidebar; in a CLI agent, `cd ppt-master` first, then launch it. Everything from here on happens in the chat.
+| AI 工具 | 技能目录 | 手动调用 |
+| --- | --- | --- |
+| Codex | `~/.agents/skills/ppt-master/` | `$ppt-master` |
+| Claude Code | `~/.claude/skills/ppt-master/` | `/ppt-master` |
 
-**Provide source materials (recommended):** Place your PDF, DOCX, PPTX, images, or other files in the `projects/` directory. Invoke PPT Master explicitly using your host's skill command (for example, `/ppt-master` in Claude Code when installed as a local skill), or ask the agent to read `skills/ppt-master/SKILL.md` when working from the repository. Include the source paths; right-click a file and choose **Copy Path** (or **Copy Relative Path**) to get one.
+Windows 中的 `~` 是你的用户主目录（`%USERPROFILE%`）。
 
-```
-You: Please create a PPT from projects/q3-report/sources/report.pdf
-```
+## 选哪个模式
 
-**Paste content directly:** You can also paste text content straight into the chat window and the AI will generate a PPT from it.
+| 你的需求 | 告诉 AI |
+| --- | --- |
+| 正式汇报，要先确认设计或选用已有模板 | 「用默认模式生成」 |
+| 跳过设计确认，但仍要逐页设计 | 「用快速模式生成」 |
+| 模型慢或不能看图，想尽快做出内部汇报 | 「用 OCR 模式生成」 |
+| 把幻灯片截图按原布局还原成可编辑 PPT | 「把图片还原成 PPT」；需要能看图的模型，与 OCR 模式不同 |
 
-```
-You: Please turn the following into a PPT: [paste your content here...]
-```
+**OCR 模式**即使在有视觉能力的模型上也强制使用 `jchocr`。纯文字不需要它；有图片时，先用 `jchocr --help` 确认可用。工具缺失或识别失败就报错，不换引擎。图片只用于提取内容，不复刻外观。程序提供封面、要点、关键数字、趋势图和对比表五种版式，内容放不下就拆页，不缩字号，也不逐页截图审查。
 
-By default—unless you explicitly request quick generation—the AI first confirms
-the design spec:
+## 来源与许可
 
-```
-AI:  Sure. Let's confirm the design spec:
-     [Template] B) Free design
-     [Format]   PPT 16:9
-     [Pages]    8-10 pages
-     ...
-```
-
-The AI handles everything — content analysis, visual design, SVG generation, and PPTX export.
-
-**Quick generation (skip the confirmation round trip):** say so explicitly and the AI goes straight to authoring and export.
-
-```
-You: Quickly generate a 5-page deck from projects/q3-report/sources/report.pdf — no need to confirm with me
-```
-
-Whatever you state explicitly is followed; whatever you leave unspecified the agent decides on its own instead of asking. It still converts sources, fills factual gaps, applies the shared visual baseline, and uses images/icons/native shapes/charts/tables/PowerPoint-native inline or block formulas as needed — it drops interaction and durable planning, not presentation capability. It is one-pass and non-resumable, and there is no `svg_final/` preview. Full guide → [Quick mode](./docs/getting-started.md#quick-mode).
-
-> **Output:** the deck lands in `exports/<name>_<timestamp>.pptx` as natively editable DrawingML; the default flow also writes self-contained page previews to `svg_final/`. Charts and tables ship as editable shapes by default; pass `--native-charts-and-tables` for data-backed PowerPoint Chart / Table objects with **Edit Data**, saved as a separate `_native_charts_tables.pptx`. Formulas compile to editable OMML for PowerPoint 2010+. For speaker notes, playback settings, backups, and compatibility, see the [FAQ](./docs/faq.md).
-
-> **Already have a `.pptx`?** Use it as source material for a new deck, or ask to "beautify this deck without changing the wording" to keep the slide count, order, and wording while rebuilding the visuals. See the [FAQ](./docs/faq.md).
-
-> **Something went wrong?** If the AI loses context, ask it to read `skills/ppt-master/SKILL.md`; for everything else, check the **[FAQ](./docs/faq.md)** — it covers model selection, layout issues, export problems, and more. Continuously updated from real user reports.
-
-### 5. Image Acquisition (Optional)
-
-Two paths for non-user images, mixable per image in the same deck:
-
-**A) AI generation** — use the agent host's native image tool when available, or `image_gen.py` with `IMAGE_BACKEND` plus the provider's `*_API_KEY`. Host-native generation needs no separate provider image API key; ask the agent to use its own image tool. Run `python3 skills/ppt-master/scripts/image_gen.py --list-backends` for the configured-provider path. `gpt-image-2.6-sunburst` is the current OpenAI default.
-
-**B) Web image search** — `image_search.py`. **Zero-config works**; configure `PEXELS_API_KEY` / `PIXABAY_API_KEY` (both free) for consistently higher-quality results:
-
-- Without keys, search uses Openverse / Wikimedia Commons only — useful as a fallback, but image quality can be uneven because many results are ordinary user uploads
-- With keys, the default provider chain also appends Pexels / Pixabay, which materially improves modern stock photography, people, workplace, lifestyle, and illustration coverage
-- Licensing is handled automatically: CC0, Public Domain, Pexels / Pixabay no-attribution licenses, CC BY, and CC BY-SA are all considered together, and Executor adds a small inline credit whenever the selected image requires attribution. Use `--strict-no-attribution` only when a slide cannot tolerate any credit line
-- For high-impact covers, product shots, portraits, and branded scenes, prefer this order: user-provided high-resolution assets / AI generation > web search with Pexels / Pixabay keys > zero-config web search
-
-The API keys above all live in `.env`. Clone installs can use `cp .env.example .env`; skill marketplace installs should use a persistent user config:
-
-```bash
-mkdir -p ~/.ppt-master
-cp /path/to/installed/ppt-master/.env.example ~/.ppt-master/.env
-```
-
-PPT Master reads the current process environment first, then the first `.env` found in this order: current working directory, skill directory (e.g. `~/.agents/skills/ppt-master/.env`), clone repo root, `~/.ppt-master/.env`.
-
-> Full reference: [`image-generator.md`](./skills/ppt-master/references/image-generator.md) (AI) · [`image-searcher.md`](./skills/ppt-master/references/image-searcher.md) (web).
-
----
-
-## Documentation
-
-| | Document | Description |
-|---|----------|-------------|
-| 📘 | [Getting Started](./docs/getting-started.md) | Your first editable deck, plus templates, live preview, speaker notes, and slideshow settings (**new users start here**) |
-| 🆚 | [Why PPT Master](./docs/why-ppt-master.md) | Why choose it, and where it's not the right fit |
-| 🧭 | [Project Positioning](./docs/project-positioning.md) | Long-term positioning, product promises, and capability boundaries |
-| 🪟 | [Windows Installation](./docs/windows-installation.md) | Step-by-step setup guide for Windows users |
-| 📖 | [SKILL.md](./skills/ppt-master/SKILL.md) | Core workflow and rules |
-| 📐 | [Canvas Formats](./skills/ppt-master/references/canvas-formats.md) | PPT 16:9, Xiaohongshu, WeChat, and 10+ formats |
-| 🛠️ | [Scripts & Tools](./skills/ppt-master/scripts/README.md) | All scripts and commands |
-| 💼 | [Examples](https://hugohe3.github.io/ppt-master-examples/) | All example projects |
-| 🏗️ | [Technical Design](./docs/technical-design.md) | Architecture, design philosophy, why SVG |
-| ❓ | [FAQ](./docs/faq.md) | Model selection, cost, layout troubleshooting, using existing templates |
-
-<sub>Full documentation index → [`docs/`](./docs/README.md)</sub>
-
----
-
-## Contributing
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
-
-## License
-
-[MIT](LICENSE)
-
-## Acknowledgments
-
-[SVG Repo](https://www.svgrepo.com/) · [Tabler Icons](https://github.com/tabler/tabler-icons) · [Simple Icons](https://github.com/simple-icons/simple-icons) · [Phosphor Icons](https://github.com/phosphor-icons/core) · [Robin Williams](https://en.wikipedia.org/wiki/Robin_Williams_(author)) (CRAP principles)
-
-See [third-party icon notices](./skills/ppt-master/templates/icons/THIRD_PARTY_NOTICES.md) for pinned versions, licenses, attribution, compatibility overlays, and trademark boundaries.
-
-The optional PDF converter depends on [PyMuPDF](https://pymupdf.readthedocs.io/), which is licensed under AGPL-3.0 rather than MIT; it is only needed for PDF sources. See [conversion.md](./skills/ppt-master/scripts/docs/conversion.md) before redistributing a bundle that includes it.
-
-## Related Tools
-
-[cc-switch](https://github.com/farion1231/cc-switch) — one-click switching of API providers across Claude Code / Codex / Gemini CLI and more.
-
-## Contact & Collaboration
-
-Looking to collaborate, integrate PPT Master into your workflow, or just have questions?
-
-- 💬 **Questions & sharing** — [GitHub Discussions](https://github.com/hugohe3/ppt-master/discussions)
-- 🐛 **Bug reports & feature requests** — [GitHub Issues](https://github.com/hugohe3/ppt-master/issues)
-
----
-
-## Star History
-
-<a href="https://star-history.com/#hugohe3/ppt-master&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=hugohe3/ppt-master&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=hugohe3/ppt-master&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=hugohe3/ppt-master&type=Date" />
- </picture>
-</a>
-
----
-
-## Sponsors & Support
-
-PPT Master is currently built and maintained primarily by me. Every new template, bug fix, and documentation update takes ongoing resources — currently shared by the sponsors and individual supporters below.
-
-**Corporate sponsors**
-
-<a href="https://www.kimi.com/code/?aff=ppt-master"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/kimi-dark.svg"><img src="docs/assets/sponsors/kimi-light.svg" alt="Kimi" height="40" /></picture></a>
-&nbsp;
-<a href="https://www.packyapi.ai/register?aff=ppt-master"><img src="docs/assets/sponsors/packycode.png" alt="PackyCode" height="40" /></a>
-&nbsp;
-<a href="https://apikey.fan/register?aff=PPT-MASTER"><img src="docs/assets/sponsors/apikey-fan.png" alt="APIKEY.FAN" height="40" /></a>
-&nbsp;
-<a href="https://runapi.site/register?aff=WMLJ"><img src="docs/assets/sponsors/runapi.png" alt="RunAPI" height="40" /></a>
-&nbsp;
-<a href="https://m.do.co/c/547f129aabe1"><img src="https://opensource.nyc3.cdn.digitaloceanspaces.com/attribution/assets/PoweredByDO/DO_Powered_by_Badge_blue.svg" alt="Powered by DigitalOcean" height="40" /></a>
-
-**[Want to appear here? →](SPONSORING.md)** — placements, audience and rates.
-
-**Individual support**
-
-If PPT Master has been helpful to you, individual support of any amount helps keep the project moving and free.
-
-<a href="https://paypal.me/hugohe3"><img src="https://img.shields.io/badge/PayPal-Sponsor-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Sponsor via PayPal" /></a>
-
-<img src="docs/assets/alipay-qr.jpg" alt="Alipay QR Code" width="220" />
-
----
-
-Made with ❤️ by [Hugo He](https://www.hehugo.com/) — if this project helps you, please give it a ⭐ and consider [sponsoring](#sponsors--support).
-
-<sub>Official distribution: <a href="https://github.com/hugohe3/ppt-master">GitHub</a> (primary) · <a href="https://atomgit.com/hugohe3/ppt-master">AtomGit</a> (mirror). Redistributions on other platforms are unofficial. MIT licensed — attribution required.</sub>
-
-[⬆ Back to Top](#ppt-master--ai-generates-native-powerpoint-from-any-document)
+原项目由 [何雨果（Hugo He）](https://www.hehugo.com/) 创建。上游代码和署名按 [MIT 许可证](LICENSE) 保留。本仓库是独立派生版本，不是上游官方发布。上游的赞助信息见[赞助名单](skills/ppt-master/SPONSORS_CN.md)。

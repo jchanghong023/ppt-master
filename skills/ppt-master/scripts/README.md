@@ -56,6 +56,7 @@ python3 scripts/update_repo.py
 | Project management | `project_manager.py`, `workflow_log.py`, `workflow_transcript.py`, `batch_validate.py`, `generate_examples_index.py`, `error_helper.py`, `pptx_delivery_check.py` | [docs/project.md](./docs/project.md) |
 | Existing template workspaces | `apply_template.py`, `register_template.py`, `template_preview_pptx.py`, `svg_quality_checker.py --template-mode` | [docs/template-tools.md](./docs/template-tools.md) |
 | Data visuals | `data_visual_svg.py` | [docs/data-visual.md](./docs/data-visual.md) |
+| OCR mode | `ocr_image_input.py`, `ocr_deck.py` | [OCR Generate profile](../workflows/profiles/ocr-generate.md) |
 | SVG pipeline | `preset_shape_svg.py`, `shape_boolean_svg.py`, `diagram_fragment_svg.py`, `svg_authoring_view.py`, `compact_svg_coordinates.py`, `compact_svg_styles.py`, `stamp_native_fallbacks.py`, `finalize_svg.py`, `svg_to_pptx.py`, `total_md_split.py`, `svg_quality_checker.py`, `extract_svg_assets.py`, `extract_svg_pictures.py`, `animation_config.py` | [docs/svg-pipeline.md](./docs/svg-pipeline.md); [docs/diagram-fragment.md](./docs/diagram-fragment.md); [native shape authoring](../references/native-shape-authoring.md) |
 | PPTX transitions | `pptx_transitions.py` | [docs/pptx-transitions.md](./docs/pptx-transitions.md) |
 | PPTX animations | `pptx_animations.py`, `animation_config.py` | [docs/pptx-animations.md](./docs/pptx-animations.md) |

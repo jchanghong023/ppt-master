@@ -22,7 +22,7 @@ PPT Master 是一套免费开源的演示文稿工作流，可以将文档或主
 
 可能包含：
 
-- `README.md` 和 `README_CN.md` 顶部展开的赞助商区域。
+- [上游中文 README](https://github.com/hugohe3/ppt-master/blob/main/README_CN.md#赞助与支持) 的赞助商区域。
 - 随独立 Skill 分发的 [`skills/ppt-master/SPONSORS_CN.md`](skills/ppt-master/SPONSORS_CN.md) 首要位置。
 - 在已有且相关的用户决策节点中，进行明确标注的展示。
 
@@ -91,7 +91,7 @@ PPT Master 是一套免费开源的演示文稿工作流，可以将文档或主
 
 ## 当前赞助展示位置
 
-- [README.md](README.md) 和 [README_CN.md](README_CN.md) 顶部的赞助商区域。
+- [上游中文 README](https://github.com/hugohe3/ppt-master/blob/main/README_CN.md#赞助与支持) 的赞助商区域。
 - 安装与常见问题文档中的模型接入说明。
 - [`skills/ppt-master/SPONSORS_CN.md`](skills/ppt-master/SPONSORS_CN.md) 独立 Skill 赞助商页面。
 - 两份 README 底部附近的企业赞助与个人支持区域。
@@ -111,4 +111,4 @@ PPT Master 是一套免费开源的演示文稿工作流，可以将文档或主
 
 ## 个人赞助
 
-个人用户可以通过 [PayPal](https://paypal.me/hugohe3) 或 [README_CN.md](README_CN.md#赞助与支持) 中的支付宝收款码支持项目。
+个人用户可以通过 [PayPal](https://paypal.me/hugohe3) 或[支付宝收款码](docs/assets/alipay-qr.jpg)支持上游项目。

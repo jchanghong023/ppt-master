@@ -9,6 +9,7 @@ Create your first editable PowerPoint deck, then see how to use templates, previ
 - [Set up the installation and working folders](#set-up-the-installation-and-working-folders)
 - [Start from a template](#start-from-a-template)
 - [Generate your first deck](#generate-your-first-deck)
+- [OCR mode](#ocr-mode)
 - [Live preview & visual edits](#live-preview--visual-edits)
 - [Animations & transitions](#animations--transitions)
 - [Written speaker notes](#written-speaker-notes)
@@ -23,7 +24,7 @@ Before starting the agent, keep these three directories separate:
 
 | Directory | What it is | Where it comes from |
 |---|---|---|
-| **Installed skill directory** | The PPT Master package containing `SKILL.md`, `requirements.txt`, workflows, and scripts | In a full-repository clone or repository ZIP, this is `skills/ppt-master/`; in a skill-only release ZIP, this is the inner `ppt-master/skills/ppt-master/` directory; a marketplace/plugin installation uses its own host-managed location |
+| **Installed skill directory** | The PPT Master package containing `SKILL.md`, `requirements.txt`, workflows, and scripts | In a clone or source ZIP, this is `skills/ppt-master/`; for standalone use, it is the copied directory inside your AI tool's skills folder |
 | **Working folder** | A persistent, writable folder that you open in the agent | For a full-repository clone or repository ZIP, normally the repository root; for skill-only installation, choose your own folder—it does not have to be the installed skill directory |
 | **Active project** | One generation run's sources, authored SVG, reports, backups, and exports | The agent initializes it under `<working-folder>/projects/<generated-project-name>/` and reports the exact path |
 
@@ -39,19 +40,19 @@ For a skill-only installation, first locate the installed or extracted directory
 python3 -m pip install -r "<installed-skill-dir>/requirements.txt"
 ```
 
-The `npx skills add hugohe3/ppt-master` installation path also requires a working `npx` command, normally supplied with Node.js/npm; the repository does not specify a Node/npm minimum version. A host's own `/plugin install` command does not use that `npx` path. After installation, start the agent in the **working folder**, not in the host-managed skill cache. The execution entry point resolves the installed skill separately. Installation choices are listed in [Quick Start](../README.md#quick-start); runtime discipline is defined in [`SKILL.md`](../skills/ppt-master/SKILL.md).
+After installation, start the agent in the **working folder**, not in the host-managed skill cache. Follow the [repository setup instructions](../README.md#快速开始) to get this fork, then explicitly invoke the skill. The runtime entry point is [`SKILL.md`](../skills/ppt-master/SKILL.md).
 
 ### Manual single-directory skill install
 
-If your agent loads skills from a local `skills/` directory (denoted `<agent-skills-dir>` below) and you do not use `npx skills add` or `/plugin install`, install **only** the self-contained `skills/ppt-master/` directory rather than cloning the whole repository directly into `<agent-skills-dir>/ppt-master/`:
+If your AI tool loads skills from a local skills directory (denoted `<agent-skills-dir>` below), install **only** the self-contained `skills/ppt-master/` directory. Do not clone the whole repository into `<agent-skills-dir>/ppt-master/`:
 
 - The repository root is a workspace checkout (`AGENTS.md` / `CLAUDE.md`, `docs/`, `projects/`) and has no top-level `SKILL.md` (`SKILL.md` sits at `skills/ppt-master/SKILL.md`), so skill loaders that expect `<skill-dir>/SKILL.md` directly will miss it, while `.git/` and non-skill workspace files are pulled into your `skills/` folder. Running `git sparse-checkout` inside `<agent-skills-dir>/ppt-master/` also keeps `.git/` and leaves `SKILL.md` nested under `skills/ppt-master/`.
 
 Choose one of two clean single-directory layouts:
 
-1. **From the skill-only release ZIP (recommended — no Git, smallest footprint)**:
-   - Download `ppt-master-skill-*.zip` from [Releases](https://github.com/hugohe3/ppt-master/releases) and extract it with your OS archive tool (avoid asking an agent to copy files piecemeal, which can leave an incomplete copy).
-   - Copy or move the entire inner `ppt-master/skills/ppt-master/` folder — not the outer `ppt-master/` directory — to `<agent-skills-dir>/ppt-master/`.
+1. **Copy the skill from this fork's source archive**:
+   - Download and extract the repository ZIP as shown in the [setup instructions](../README.md#快速开始).
+   - Copy the entire `skills/ppt-master/` directory from the extracted repository to `<agent-skills-dir>/ppt-master/`.
    - Install dependencies: `python3 -m pip install -r "<agent-skills-dir>/ppt-master/requirements.txt"` (use `python` on Windows if `python3` is unavailable).
 2. **Optional — link from an external Git clone (keeps `update_repo.py` updates working)**:
    - Requires a host that follows directory links and can read files outside `<agent-skills-dir>`.
@@ -133,6 +134,16 @@ It does not skip capabilities: source conversion, research on identified factual
 Quick is a one-pass profile, not a shortened resumable workflow. It creates no Strategist record, `design_spec.md`, `spec_lock.md`, or substitute page plan; its content/design/resource decisions exist only in the active AI context. If that context is lost before delivery, start Quick again. Operational manifests, quality reports, postflight, and the cold Python audit log may remain, but they cannot reconstruct why the AI designed the deck that way. The profile reduces interaction and durable planning, not the available presentation toolbox or the intended quality bar.
 
 Full guide → [quick-generate profile](../skills/ppt-master/workflows/profiles/quick-generate.md)
+
+---
+
+## OCR mode
+
+Invoke `ppt-master` and explicitly say: “Use OCR mode to make an editable PowerPoint from these meeting notes and screenshots.”
+
+Text goes straight into the content plan. All images go through local `jchocr`, even on vision-capable hosts. If the tool is missing or fails, generation stops with an error. Images supply content, not slide backgrounds or replica layouts.
+
+The AI writes the slide content; the program lays out covers, key points, key metrics, trend charts, and comparison tables. It adds pages rather than shrinking crowded content. Text, charts, and tables remain editable. Use Default or Quick when you need custom visuals instead of fixed layouts.
 
 ---
 
