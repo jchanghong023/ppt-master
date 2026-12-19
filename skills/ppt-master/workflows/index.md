@@ -1,17 +1,16 @@
 ---
-description: Maintainer-only registry of PPT Master's route and supporting-workflow inventory.
+description: Maintainer-only registry of PPT Master's Generate PPTX workflow and supporting documents.
 ---
 
 # Workflow Registry
 
 Maintainer-only inventory for adding, moving, or removing workflow documents. Runtime task execution does not consume this file.
 
-## 1. Route Authorities
+## 1. Default Workflow
 
 | ID | Class | Authority path |
 |---|---|---|
-| `generate-pptx` | Top-level route | [`generate-pptx.md`](./generate-pptx.md) |
-| `edit-native-pptx` | Top-level route | [`edit-native-pptx.md`](./edit-native-pptx.md) |
+| `generate-pptx` | Default runtime | [`generate-pptx.md`](./generate-pptx.md) |
 
 ## 2. Supporting Documents
 
@@ -29,12 +28,12 @@ Maintainer-only inventory for adding, moving, or removing workflow documents. Ru
 | `visual-review` | Quality gate | [`stages/visual-review.md`](./stages/visual-review.md) | Before Generate Step 7 |
 | `live-preview` | Editor stage | [`stages/live-preview.md`](./stages/live-preview.md) | Generate preview / post-export |
 | `customize-animations` | Post-processing stage | [`stages/customize-animations.md`](./stages/customize-animations.md) | Generate conditional export |
-| `generate-audio` | Shared audio stage | [`stages/generate-audio.md`](./stages/generate-audio.md) | Generate / Edit Native |
-| `failure-recovery` | Governance | [`governance/failure-recovery.md`](./governance/failure-recovery.md) | All routes |
+| `generate-audio` | Audio stage | [`stages/generate-audio.md`](./stages/generate-audio.md) | Generate after notes |
+| `failure-recovery` | Governance | [`governance/failure-recovery.md`](./governance/failure-recovery.md) | Default and Quick |
 
 ## 3. Maintenance Rules
 
-1. Add a top-level route only for a distinct artifact lifecycle and mutation model; synchronize [`routing.md`](./routing.md).
+1. Synchronize profile changes with [`routing.md`](./routing.md).
 2. Register profiles, stages, and governance files only in §2.
 3. Keep commands and trigger procedures in the owning authority, not in this registry.
 4. Update `scripts/prompt_audit_manifest.json` load sets and coverage in the same change.

@@ -3,19 +3,18 @@
 PPT Master - PPTX Transition Core
 
 Provide one strict PowerPoint-native transition registry, a compatibility input
-map, and shared OOXML read/write helpers for generated and source-preserving
-round-trip PPTX files.
+map, and shared OOXML read/write helpers for PPTX generation and validation.
 See references/animations.md for the public workflow and
 scripts/docs/pptx-transitions.md for the OOXML contract.
 
 Usage:
-    Import from PPT Master PPTX builders and direct-package workflows.
+    Import from PPT Master PPTX builders and delivery checks.
 
 Examples:
     from pptx_transitions import AdvanceUpdate, EnterUpdate, apply_slide_motion
 
 Dependencies:
-    lxml (preferred for prefix-preserving source-PPTX mutation)
+    lxml (preferred for prefix-preserving slide XML updates)
 """
 
 from __future__ import annotations
@@ -2135,27 +2134,21 @@ def _serialize_lxml_like(root: Any, source: str) -> str:
     return f"{declaration}\n{body}" if declaration else body
 
 
-def namespace_bindings(
-    xml_data: str | bytes, *, required: Mapping[str, str] | None = None,
-) -> dict[str, str]:
-    """Read prefix declarations and reject any that conflict with a required binding."""
+def namespace_bindings(xml_data: str | bytes) -> dict[str, str]:
+    """Read XML namespace prefix declarations."""
     data = xml_data.encode("utf-8") if isinstance(xml_data, str) else xml_data
     bindings: dict[str, str] = {}
     for _event, (prefix, uri) in ET.iterparse(
         io.BytesIO(data),
         events=("start-ns",),
     ):
-        if required and prefix in required and required[prefix] != uri:
-            raise ValueError(f"Conflicting MCE namespace binding for {prefix!r}")
         bindings[prefix or ""] = uri
     return bindings
 
 
-def register_source_namespaces(
-    xml_data: str | bytes, *, required: Mapping[str, str] | None = None,
-) -> dict[str, str]:
+def register_source_namespaces(xml_data: str | bytes) -> dict[str, str]:
     """Register source prefixes before stdlib ElementTree re-serialization."""
-    bindings = namespace_bindings(xml_data, required=required)
+    bindings = namespace_bindings(xml_data)
     for prefix, uri in bindings.items():
         if prefix == "xml":
             continue
@@ -2178,45 +2171,6 @@ def _mce_prefixes(element: Any) -> list[str]:
     if element.tag == _qn(MC_NS, "Choice"):
         prefixes.extend((element.get("Requires") or "").split())
     return prefixes
-
-
-def parse_xml_with_mce_bindings(
-    path: Path,
-) -> tuple[ET.Element, dict[ET.Element, dict[str, str | None]]]:
-    """Parse generated XML and retain each MCE reference's in-scope binding."""
-    scopes: list[dict[str, str]] = [{}]
-    declarations: dict[str, str] = {}
-    bindings = {}
-    parser = ET.iterparse(path, events=("start-ns", "start", "end"))
-    for event, item in parser:
-        if event == "start-ns":
-            prefix, uri = item
-            declarations[prefix] = uri
-        elif event == "start":
-            scope = scopes[-1]
-            if declarations:
-                scope = {**scope, **declarations}
-                declarations.clear()
-            scopes.append(scope)
-            if prefixes := _mce_prefixes(item):
-                bindings[item] = {prefix: scope.get(prefix) for prefix in prefixes}
-        else:
-            scopes.pop()
-    return parser.root, bindings
-
-
-def merged_mce_bindings(
-    root: ET.Element, generated: dict[ET.Element, dict[str, str | None]],
-) -> dict[str, str]:
-    """Resolve only generated MCE references that survived the overlay."""
-    bindings: dict[str, str] = {}
-    for node in root.iter():
-        for prefix, uri in generated.get(node, {}).items():
-            if uri is None:
-                raise ValueError(f"MCE prefix {prefix!r} has no namespace binding in generated XML")
-            if bindings.setdefault(prefix, uri) != uri:
-                raise ValueError(f"Conflicting MCE namespace binding for {prefix!r} in generated XML")
-    return bindings
 
 
 def _inject_root_namespace_declarations(
@@ -2271,13 +2225,8 @@ def validate_mce_prefixes(xml_data: str | bytes) -> list[str]:
     return errors
 
 
-def serialize_source_xml(
-    root: ET.Element,
-    source_xml: str | bytes,
-    *,
-    additional_bindings: Mapping[str, str] | None = None,
-) -> bytes:
-    """Retain MCE bindings from the source and explicitly merged XML fragments."""
+def serialize_source_xml(root: ET.Element, source_xml: str | bytes) -> bytes:
+    """Retain MCE bindings when re-serializing slide XML."""
     expected_transition = (
         read_slide_transition(root)
         if root.tag == _qn(PML_NS, "sld")
@@ -2289,16 +2238,11 @@ def serialize_source_xml(
         else source_xml
     )
     prefixes = {prefix for element in root.iter() for prefix in _mce_prefixes(element)}
-    required = {
-        prefix: uri for prefix, uri in (additional_bindings or {}).items() if prefix in prefixes
-    }
-    bindings = register_source_namespaces(source, required=required)
+    bindings = register_source_namespaces(source)
     for prefix in prefixes:
-        namespace = required.get(prefix)
-        if namespace is None:
-            if prefix in bindings or prefix not in TRANSITION_NAMESPACES:
-                continue
-            namespace = TRANSITION_NAMESPACES[prefix]
+        if prefix in bindings or prefix not in TRANSITION_NAMESPACES:
+            continue
+        namespace = TRANSITION_NAMESPACES[prefix]
         bindings[prefix] = namespace
         if not re.fullmatch(r"ns\d+", prefix):
             ET.register_namespace(prefix, namespace)

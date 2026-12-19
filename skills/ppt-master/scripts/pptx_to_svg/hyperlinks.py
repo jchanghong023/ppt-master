@@ -3,7 +3,7 @@
 PPT Master - PPTX Hyperlink Resolver
 
 Resolve native DrawingML click actions into the canonical SVG ``href`` form
-used by the authoring and round-trip pipelines.
+used for editable SVG reconstruction.
 
 Usage:
     from .hyperlinks import resolve_click_hyperlink

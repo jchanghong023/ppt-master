@@ -22,7 +22,6 @@ from hyperlink_contract import (
 )
 from pptx_shapes import (
     DRAWINGML_NS,
-    UnknownPresetShapeError,
     has_relationship_attributes,
     resolve_preset_preview_hash,
     svg_text_fingerprint,
@@ -104,7 +103,6 @@ from .styles import (
     get_element_opacity, get_fill_opacity, get_stroke_opacity,
 )
 from .elements import (
-    complete_preset_adjustments,
     shape_description_attr,
     shape_display_name,
     empty_clip_path_reason,
@@ -136,7 +134,6 @@ from ..native_objects import (
     native_replacement_kind,
     native_marker_transform,
     require_fresh_native_fallback,
-    reserve_source_chart_parts,
     snapshot_native_fallback_freshness,
 )
 from ..native_objects.formula import formula_fallback_xml
@@ -612,16 +609,6 @@ def _txbody_metadata(elem: ET.Element) -> ET.Element | None:
     return None
 
 
-def _placeholder_sp_pr_metadata(elem: ET.Element) -> ET.Element | None:
-    for child in elem:
-        if (
-            child.tag.replace(f'{{{SVG_NS}}}', '') == 'metadata'
-            and child.get('data-pptx-part') == 'placeholder-sppr'
-        ):
-            return child
-    return None
-
-
 _TXBODY_UNCHANGED_ATTR = 'data-pptx-runtime-txbody-unchanged'
 _PREVIEW_UNCHANGED_ATTR = 'data-pptx-runtime-preview-unchanged'
 
@@ -935,118 +922,6 @@ def _convert_semantic_shape(
     return restored
 
 
-def _restore_placeholder_sp_pr(
-    shape: ShapeResult,
-    group: ET.Element,
-) -> ShapeResult:
-    """Restore an unchanged imported placeholder's local p:spPr container."""
-    metadata = _placeholder_sp_pr_metadata(group)
-    if metadata is None:
-        return shape
-    if metadata.get('data-pptx-encoding') != 'base64':
-        raise SvgNativeConversionError(
-            'placeholder spPr metadata requires base64 encoding'
-        )
-    expected_hash = metadata.get('data-pptx-ooxml-sha256')
-    if not expected_hash or not re.fullmatch(r'[0-9a-f]{64}', expected_hash):
-        raise SvgNativeConversionError(
-            'placeholder spPr metadata requires a lowercase SHA-256 digest'
-        )
-    try:
-        raw = base64.b64decode((metadata.text or '').strip(), validate=True)
-        sp_pr = ET.fromstring(raw)
-        decoded = raw.decode('utf-8')
-    except (ValueError, binascii.Error, UnicodeDecodeError, ET.ParseError) as exc:
-        raise SvgNativeConversionError(
-            f'Invalid placeholder spPr metadata: {exc}'
-        ) from exc
-    if hashlib.sha256(raw).hexdigest() != expected_hash:
-        raise SvgNativeConversionError(
-            'placeholder spPr metadata hash does not match its payload'
-        )
-    if sp_pr.tag != (
-        '{http://schemas.openxmlformats.org/presentationml/2006/main}spPr'
-    ):
-        raise SvgNativeConversionError(
-            'placeholder spPr metadata payload must be p:spPr'
-        )
-    if has_relationship_attributes(sp_pr):
-        raise SvgNativeConversionError(
-            'placeholder spPr metadata cannot contain relationships'
-        )
-    pattern = re.compile(r'<p:spPr>.*?</p:spPr>', re.DOTALL)
-    if pattern.search(shape.xml) is None:
-        raise SvgNativeConversionError(
-            'placeholder spPr metadata can only attach to p:sp'
-        )
-    decoded = _complete_placeholder_preset_adjustments(decoded, sp_pr)
-    return ShapeResult(
-        xml=pattern.sub(lambda _match: decoded, shape.xml, count=1),
-        bounds_emu=shape.bounds_emu,
-    )
-
-
-def _complete_placeholder_preset_adjustments(
-    decoded: str,
-    sp_pr: ET.Element,
-) -> str:
-    """Rewrite only a partially authored preset avLst in validated spPr XML."""
-    prst_geom = sp_pr.find(f'{{{DRAWINGML_NS}}}prstGeom')
-    if prst_geom is None:
-        return decoded
-    av_lst = prst_geom.find(f'{{{DRAWINGML_NS}}}avLst')
-    prst = prst_geom.get('prst')
-    if av_lst is None or not prst:
-        return decoded
-
-    authored: list[tuple[str, str]] = []
-    for guide in av_lst:
-        name = guide.get('name')
-        formula = guide.get('fmla')
-        if (
-            guide.tag != f'{{{DRAWINGML_NS}}}gd'
-            or name is None
-            or formula is None
-        ):
-            return decoded
-        authored.append((name, formula))
-
-    try:
-        completed = complete_preset_adjustments(prst, authored)
-    except UnknownPresetShapeError:
-        return decoded
-    authored_names = [name for name, _formula in authored]
-    defined_names = {name for name, _formula in completed}
-    if (
-        not 0 < len(authored) < len(completed)
-        or len(set(authored_names)) != len(authored_names)
-        or not set(authored_names).issubset(defined_names)
-    ):
-        return decoded
-
-    av_lst_pattern = re.compile(
-        r'(?P<open><(?P<qname>(?:[A-Za-z_][\w.-]*:)?avLst)\s*>)'
-        r'.*?'
-        r'(?P<close></(?P=qname)\s*>)',
-        re.DOTALL,
-    )
-    matches = list(av_lst_pattern.finditer(decoded))
-    if len(matches) != 1:
-        return decoded
-    match = matches[0]
-    prefix = match.group('qname')[:-len('avLst')]
-    guide_xml = ''.join(
-        f'<{prefix}gd name="{_xml_escape(name)}" '
-        f'fmla="{_xml_escape(formula)}"/>'
-        for name, formula in completed
-    )
-    return (
-        decoded[:match.end('open')]
-        + guide_xml
-        + decoded[match.start('close'):]
-    )
-
-
 def preserved_native_text_body(
     group: ET.Element,
     *,
@@ -1113,114 +988,6 @@ def _is_import_text_flip_compensation(elem: ET.Element) -> bool:
     )
 
 
-def _roundtrip_graphic_frame(
-    elem: ET.Element,
-    ctx: ConvertContext,
-) -> ShapeResult | None:
-    """Restore an unchanged relationship-free imported graphicFrame."""
-    if elem.get('data-pptx-roundtrip-object') != 'graphic-frame':
-        return None
-    if native_replacement_kind(elem) in {'chart', 'table'}:
-        # Eligible data objects follow the public authority/activation route:
-        # default export keeps their SVG fallback, while explicit native export
-        # rebuilds them from inline JSON. The opaque round-trip payload must not
-        # bypass either decision.
-        return None
-    if elem.get('data-pptx-object') != 'graphic-frame':
-        raise SvgNativeConversionError(
-            'round-trip graphic-frame metadata requires '
-            'data-pptx-object="graphic-frame"'
-        )
-    require_fresh_native_fallback(
-        elem,
-        use_runtime_snapshot=True,
-    )
-    metadata = next(
-        (
-            child
-            for child in elem
-            if child.tag.replace(f'{{{SVG_NS}}}', '') == 'metadata'
-            and child.get('data-pptx-part') == 'roundtrip-graphic-frame'
-        ),
-        None,
-    )
-    if metadata is None or metadata.get('data-pptx-encoding') != 'base64':
-        raise SvgNativeConversionError(
-            'round-trip graphic-frame metadata requires a base64 payload'
-        )
-    expected_hash = metadata.get('data-pptx-ooxml-sha256')
-    if not expected_hash or not re.fullmatch(r'[0-9a-f]{64}', expected_hash):
-        raise SvgNativeConversionError(
-            'round-trip graphic-frame metadata requires a lowercase SHA-256'
-        )
-    try:
-        raw = base64.b64decode((metadata.text or '').strip(), validate=True)
-        frame = ET.fromstring(raw)
-    except (ValueError, binascii.Error, ET.ParseError) as exc:
-        raise SvgNativeConversionError(
-            f'Invalid round-trip graphic-frame metadata: {exc}'
-        ) from exc
-    if hashlib.sha256(raw).hexdigest() != expected_hash:
-        raise SvgNativeConversionError(
-            'round-trip graphic-frame metadata hash does not match its payload'
-        )
-    pml_namespace = (
-        'http://schemas.openxmlformats.org/presentationml/2006/main'
-    )
-    if frame.tag != f'{{{pml_namespace}}}graphicFrame':
-        raise SvgNativeConversionError(
-            'round-trip graphic-frame payload must be p:graphicFrame'
-        )
-    if has_relationship_attributes(frame):
-        raise SvgNativeConversionError(
-            'round-trip graphic-frame payload cannot contain relationships'
-        )
-    shape_id = ctx.claim_shape_id(
-        elem.get('data-pptx-shape-id'),
-        elem.get('data-pptx-shape-scope'),
-    )
-    c_nv_pr = frame.find(
-        f'{{{pml_namespace}}}nvGraphicFramePr/'
-        f'{{{pml_namespace}}}cNvPr'
-    )
-    if c_nv_pr is None:
-        raise SvgNativeConversionError(
-            'round-trip graphic-frame payload has no p:cNvPr'
-        )
-    c_nv_pr.set('id', str(shape_id))
-    if alt := elem.get('data-pptx-alt', '').strip():
-        c_nv_pr.set('descr', alt)
-    raw_frame = elem.get('data-pptx-frame')
-    try:
-        values = tuple(
-            float(value)
-            for value in re.split(r'[\s,]+', (raw_frame or '').strip())
-        )
-    except ValueError as exc:
-        raise SvgNativeConversionError(
-            f'Invalid round-trip graphic-frame bounds: {raw_frame!r}'
-        ) from exc
-    if (
-        len(values) != 4
-        or not all(math.isfinite(value) for value in values)
-        or values[2] <= 0
-        or values[3] <= 0
-    ):
-        raise SvgNativeConversionError(
-            f'Invalid round-trip graphic-frame bounds: {raw_frame!r}'
-        )
-    bounds = (
-        round(values[0] * EMU_PER_PX),
-        round(values[1] * EMU_PER_PX),
-        round((values[0] + values[2]) * EMU_PER_PX),
-        round((values[1] + values[3]) * EMU_PER_PX),
-    )
-    return ShapeResult(
-        xml=ET.tostring(frame, encoding='unicode'),
-        bounds_emu=bounds,
-    )
-
-
 # ---------------------------------------------------------------------------
 # Group handling
 # ---------------------------------------------------------------------------
@@ -1253,10 +1020,6 @@ def convert_g(elem: ET.Element, ctx: ConvertContext) -> ShapeResult | None:
     hidden_reason = svg_hidden_reason(elem, ctx.parent_by_id, preserve_native_carriers=True)
     if hidden_reason == 'display:none':
         return None
-    exact_graphic_frame = _roundtrip_graphic_frame(elem, ctx) if hidden_reason is None else None
-    if exact_graphic_frame is not None:
-        return exact_graphic_frame
-
     transform = elem.get('transform', '')
     native_subtree_active = _contains_enabled_native_replacement(elem, ctx)
     if native_subtree_active:
@@ -1314,17 +1077,8 @@ def convert_g(elem: ET.Element, ctx: ConvertContext) -> ShapeResult | None:
         bool(transform)
         and _is_unit_axis_reflection(parse_transform_operations(transform))
     )
-    # A restored native sibling replaces its temporary geometry after conversion.
-    # Preserve pure group rotation on the container, where restoration cannot
-    # discard it. Other affine groups keep their existing matrix conversion.
-    restore_group_rotation = (
-        _extract_rotate_pivot(transform) is not None
-        and any(child.get('data-pptx-roundtrip-object') == 'native-restore-placeholder'
-                for child in elem.iter())
-    )
     matrix_supported = (
         not native_subtree_active
-        and not restore_group_rotation
         and bool(transform)
         and visual_children
         and (
@@ -1429,7 +1183,6 @@ def convert_g(elem: ET.Element, ctx: ConvertContext) -> ShapeResult | None:
             geometry_result,
             native_text,
         )
-        restored = _restore_placeholder_sp_pr(restored, elem)
         if _txbody_has_office_math(native_text):
             restored = _with_office_math_fallback(
                 elem, restored, geometry_result, geometry_ctx,
@@ -1477,8 +1230,7 @@ def convert_g(elem: ET.Element, ctx: ConvertContext) -> ShapeResult | None:
             or logical_picture_effect_group
         )
     ):
-        restored_child = _restore_placeholder_sp_pr(child_results[0], elem)
-        return finish_carrier(restored_child)
+        return finish_carrier(child_results[0])
 
     # Multiple children, or a top-level semantic one-child group: wrap in
     # <p:grpSp> so PowerPoint can animate the group as one unit.
@@ -1698,7 +1450,7 @@ def _extract_background_candidate(
     PowerPoint stores page background fills under ``p:cSld/p:bg/p:bgPr``.
     Keeping the full-canvas SVG rect in ``p:spTree`` makes it an ordinary
     selectable shape, so users hit it during bulk element selection. Only the
-    first visual layer is considered, matching pptx_to_svg's round-trip output
+    first visual layer is considered, matching the importer's background placement
     and avoiding accidental promotion of content panels.
     """
     canvas = _parse_svg_canvas(root)
@@ -1721,9 +1473,7 @@ def _extract_background_candidate(
         if child.get('transform') or child.get('filter') or child.get('clip-path'):
             return '', None
         if child.get('data-pptx-shape-id') is not None:
-            # A source-identified object (including the round-trip
-            # native-restore placeholder for an unchanged full-canvas picture)
-            # must stay a shape so its native original can take its place.
+            # Keep imported objects addressable as shapes.
             return '', None
         style_overrides = _extract_inheritable_styles(child)
         local_opacity = get_element_opacity(child)
@@ -2151,7 +1901,7 @@ def convert_svg_to_slide_shapes(
         resource_root: Explicit project boundary for local images and icons.
             Omit only for direct library calls that require legacy inference.
         package_parts: Shared native-part registry for the complete export,
-            including the template/source package and previously rebuilt slides.
+            including the base package and previously generated slides.
 
     Returns:
         (slide_xml, media_files, rel_entries, anim_targets,
@@ -2191,7 +1941,7 @@ def convert_svg_to_slide_shapes(
     _require_native_marker_attributes(root, svg_path)
     # Match the stamp tool's source tree before normalizing filters, lowering
     # compact presets, or otherwise rewriting visible fallback geometry.
-    if native_objects or any(elem.get('data-pptx-roundtrip-object') is not None for elem in root.iter()):
+    if native_objects:
         try:
             snapshot_native_fallback_freshness(root)
         except NativeMarkerAttributeError as exc:
@@ -2524,8 +2274,6 @@ def convert_svg_to_slide_shapes(
         text_font_sizes=text_font_sizes,
         text_letter_spacings=text_letter_spacings,
     )
-    if native_objects:
-        reserve_source_chart_parts(root, ctx)
     shapes: list[str] = []
     converted = 0
     skipped = 0

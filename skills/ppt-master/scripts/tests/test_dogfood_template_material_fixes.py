@@ -1,4 +1,4 @@
-"""Regressions from the 2026-09-18 template-plus-new-material Edit Native run."""
+"""Regress imported text fidelity and semantic shape text validation."""
 
 from __future__ import annotations
 

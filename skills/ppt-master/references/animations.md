@@ -249,7 +249,6 @@ Video renderers consume the resolved conversion trace through `video_motion_plan
 - Generated animation belongs to the native PPTX built from `svg_output/`; `svg_final/` is static and inserting it creates no anchors.
 - PowerPoint OOXML is the compatibility target; other apps may reinterpret behavior trees.
 - PowerPoint's MP4 encoder may drop transition and object sounds, so sound-enabled MP4 uses the post-export mix or the capture contract.
-- Direct-PPTX routes preserve unknown transition `AlternateContent` and keep Choice/Fallback advance attributes synchronized.
 
 ## 9. Implementation References
 

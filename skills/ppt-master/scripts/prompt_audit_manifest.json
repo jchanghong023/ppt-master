@@ -65,7 +65,6 @@
     "skills/ppt-master/workflows/stages/generate-audio.md": 4000,
     "skills/ppt-master/workflows/profiles/beautify-pptx.md": 5000,
     "skills/ppt-master/workflows/profiles/image-to-pptx.md": 4250,
-    "skills/ppt-master/workflows/edit-native-pptx.md": 4500,
     "skills/ppt-master/workflows/stages/customize-animations.md": 4250,
     "skills/ppt-master/references/svg-image-embedding.md": 1750,
     "skills/ppt-master/references/image-layout-spec.md": 2500,
@@ -102,17 +101,6 @@
         "skills/ppt-master/SPONSORS_CN.md"
       ],
       "max_tokens": 1500
-    },
-    "route.edit-native-pptx": {
-      "description": "Edit Native PPTX route: fill, edit, restructure, or enhance an existing deck through the source-preserving round-trip workspace.",
-      "scope": "cumulative",
-      "include": [
-        "bootstrap.routing"
-      ],
-      "files": [
-        "skills/ppt-master/workflows/edit-native-pptx.md"
-      ],
-      "max_tokens": 14000
     },
     "route.generate.planning": {
       "description": "Strategist planning includes the fixed capability batch, complete Chart/Table vocabularies and shared image/shape/structure vocabularies for execution awareness. The audit reserves the selected custom bases and counts all of native-data-interface.md for the conditional Native-ready check of §2. Tools consume schemas and optional scaffolds.",
@@ -614,94 +602,6 @@
       "files": [],
       "max_tokens": 215000
     },
-    "route.edit-native-pptx.edit": {
-      "description": "Edit Native PPTX with the always-loaded shared standards for page editing.",
-      "scope": "cumulative",
-      "include": [
-        "route.edit-native-pptx"
-      ],
-      "files": [
-        "skills/ppt-master/references/shared-standards-core.md"
-      ],
-      "max_tokens": 26000
-    },
-    "route.edit-native-pptx.edit-effects": {
-      "description": "Edit Native PPTX page editing that authors new visual elements.",
-      "scope": "cumulative",
-      "include": [
-        "route.edit-native-pptx.edit"
-      ],
-      "files": [
-        "skills/ppt-master/references/svg-effects.md"
-      ],
-      "max_tokens": 42000
-    },
-    "route.edit-native-pptx.edit-native-data": {
-      "description": "Edit Native PPTX page editing that changes native chart or table data.",
-      "scope": "cumulative",
-      "include": [
-        "route.edit-native-pptx.edit"
-      ],
-      "files": [
-        "skills/ppt-master/references/native-data-interface.md"
-      ],
-      "max_tokens": 34000
-    },
-    "route.edit-native-pptx.edit-native-shapes": {
-      "description": "Edit Native PPTX page editing that authors new native preset or Boolean shapes.",
-      "scope": "cumulative",
-      "include": [
-        "route.edit-native-pptx.edit"
-      ],
-      "files": [
-        "skills/ppt-master/references/preset-shape-vocabulary.md",
-        "skills/ppt-master/references/native-shape-authoring.md"
-      ],
-      "max_tokens": 32000
-    },
-    "route.edit-native-pptx.edit-formula": {
-      "description": "Edit Native PPTX page editing that authors new PowerPoint-native formulas.",
-      "scope": "cumulative",
-      "include": [
-        "route.edit-native-pptx.edit"
-      ],
-      "files": [
-        "skills/ppt-master/references/native-formula.md"
-      ],
-      "max_tokens": 28000
-    },
-    "route.edit-native-pptx.edit-hyperlink": {
-      "description": "Edit Native PPTX page editing that authors or retargets native hyperlinks.",
-      "scope": "cumulative",
-      "include": [
-        "route.edit-native-pptx.edit"
-      ],
-      "files": [
-        "skills/ppt-master/references/native-hyperlinks.md"
-      ],
-      "max_tokens": 28000
-    },
-    "route.edit-native-pptx.notes": {
-      "description": "Edit Native PPTX with speaker-note authoring rules.",
-      "scope": "cumulative",
-      "include": [
-        "route.edit-native-pptx"
-      ],
-      "files": [
-        "skills/ppt-master/references/executor-notes.md"
-      ],
-      "max_tokens": 16000
-    },
-    "route.edit-native-pptx.audio": {
-      "description": "Edit Native PPTX with the shared narration-audio stage.",
-      "scope": "cumulative",
-      "include": [
-        "route.edit-native-pptx",
-        "stage.shared.generate-audio"
-      ],
-      "files": [],
-      "max_tokens": 21000
-    },
     "route.generate.beautify-flat-no-image": {
       "description": "Generate-PPTX 1:1 beautify profile on the flat no-image path. Ceiling raised after BUDGET_LOAD_SET reported 184830 tokens.",
       "scope": "cumulative",
@@ -1195,7 +1095,7 @@
       "max_tokens": 5000
     },
     "stage.shared.svg-effects": {
-      "description": "Advanced SVG paint, effects, transforms, and geometry authority; resident in the 20-file Generate Executor bundle and loaded conditionally by Edit Native PPTX.",
+      "description": "Advanced SVG paint, effects, transforms, and geometry authority; resident in the 20-file Generate Executor bundle.",
       "scope": "incremental",
       "files": [
         "skills/ppt-master/references/svg-effects.md"
@@ -1470,12 +1370,12 @@
       },
       {
         "kind": "exact",
-        "fingerprint": "da64b6c88eb1",
+        "fingerprint": "3d2cfea7dfbb",
         "paths": [
           "skills/ppt-master/templates/decks/README.md",
           "skills/ppt-master/templates/layouts/README.md"
         ],
-        "reason": "Identical one-line pointer to routing.md §6 and apply-template-workspace in the kind READMEs; the rule owner is routing.md §6 (rule-owners R22)."
+        "reason": "Identical one-line pointer to routing.md §5 and apply-template-workspace in the kind READMEs; the rule owner is routing.md §5 (rule-owners R22)."
       },
       {
         "kind": "exact",
@@ -1704,11 +1604,6 @@
       "to": "skills/ppt-master/templates/schemas/spec_lock.schema.json"
     },
     {
-      "concern": "edit-native-pptx-workflow",
-      "from": "skills/ppt-master/workflows/routing.md",
-      "to": "skills/ppt-master/workflows/edit-native-pptx.md"
-    },
-    {
       "concern": "image-to-pptx-profile",
       "from": "skills/ppt-master/workflows/routing.md",
       "to": "skills/ppt-master/workflows/profiles/image-to-pptx.md"
@@ -1762,11 +1657,6 @@
       "concern": "semantic-vocabulary-owner",
       "from": "skills/ppt-master/references/shared-standards-core.md",
       "to": "skills/ppt-master/references/semantic-svg.md"
-    },
-    {
-      "concern": "roundtrip-module-routing",
-      "from": "skills/ppt-master/references/shared-standards-core.md",
-      "to": "skills/ppt-master/workflows/edit-native-pptx.md"
     },
     {
       "concern": "executor-effects-routing",

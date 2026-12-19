@@ -367,54 +367,12 @@ def _require_unique_target_ids(
         raise ValueError(_duplicate_target_error(slide_name, duplicates))
 
 
-ROUNDTRIP_AUTHORING_DIR = 'authoring-svg-flat'
-ROUNDTRIP_PAGE_PLAN = 'page_plan.json'
-
-
 def resolve_slide_svg_files(project_path: Path) -> tuple[list[Path], str | None]:
-    """Return the project's slide SVGs in output order, or an error message.
-
-    A Generate project keeps its roster in ``svg_output/``. A round-trip
-    workspace keeps it in ``authoring-svg-flat/``; when ``page_plan.json``
-    exists its ``pages`` order is the output roster (each entry's ``svg``
-    name, else the source page's ``slide_NN.svg``), which is the roster the
-    round-trip exporter reads the sidecar against. A plan the exporter would
-    reject falls back to the authoring files in filename order.
-    """
+    """Return the generated slide SVGs in output order, or an error message."""
     svg_dir = project_path / 'svg_output'
-    if svg_dir.is_dir():
-        return discover_slide_svgs(svg_dir), None
-    authoring_dir = project_path / ROUNDTRIP_AUTHORING_DIR
-    if not authoring_dir.is_dir():
+    if not svg_dir.is_dir():
         return [], f'svg_output directory not found: {svg_dir}'
-    files = discover_slide_svgs(authoring_dir)
-    plan_path = project_path / ROUNDTRIP_PAGE_PLAN
-    if not plan_path.is_file():
-        return files, None
-    by_source: dict[int, Path] = {}
-    for path in files:
-        match = re.fullmatch(r'slide_(\d+)', path.stem)
-        if match:
-            by_source[int(match.group(1))] = path
-    try:
-        pages = json.loads(plan_path.read_text(encoding='utf-8')).get('pages')
-    except (OSError, ValueError, AttributeError):
-        return files, None
-    if not isinstance(pages, list):
-        return files, None
-    ordered: list[Path] = []
-    for raw in pages:
-        if not isinstance(raw, dict):
-            return files, None
-        svg_name = raw.get('svg')
-        if isinstance(svg_name, str) and svg_name:
-            path = authoring_dir / svg_name
-        else:
-            path = by_source.get(raw.get('source_slide'))
-        if path is None or not path.is_file():
-            return files, None
-        ordered.append(path)
-    return (ordered or files), None
+    return discover_slide_svgs(svg_dir), None
 
 
 def scan_project_targets(
@@ -1542,8 +1500,6 @@ def _sound_payload_errors(path: Path, label: str) -> list[str]:
 def _animation_sound_path_errors(
     project_path: Path,
     config: dict[str, Any],
-    *,
-    check_payload: bool = True,
 ) -> list[str]:
     """Validate declared animation sound files against the project root."""
     errors: list[str] = []
@@ -1569,7 +1525,7 @@ def _animation_sound_path_errors(
                 f'animations.json {label} sound path is not a regular file: '
                 f'{sound_path}'
             )
-        elif check_payload:
+        else:
             errors.extend(_sound_payload_errors(sound_path, label))
     return errors
 
@@ -1608,8 +1564,6 @@ def _declared_transition_sounds(
 def _transition_sound_path_errors(
     project_path: Path,
     config: dict[str, Any],
-    *,
-    check_payload: bool = True,
 ) -> list[str]:
     """Validate transition sounds as project-contained WAV files."""
     errors: list[str] = []
@@ -1644,7 +1598,7 @@ def _transition_sound_path_errors(
                 f'animations.json {label} sound path is not a regular file: '
                 f'{resolved_path}'
             )
-        elif check_payload:
+        else:
             errors.extend(_sound_payload_errors(resolved_path, label))
     return errors
 
@@ -1690,9 +1644,8 @@ def validate_animation_config(
     if not config:
         return []
 
-    authored = not (project_path / ROUNDTRIP_AUTHORING_DIR).is_dir()
-    warnings = _animation_sound_path_errors(project_path, config, check_payload=authored)
-    warnings.extend(_transition_sound_path_errors(project_path, config, check_payload=authored))
+    warnings = _animation_sound_path_errors(project_path, config)
+    warnings.extend(_transition_sound_path_errors(project_path, config))
     targets_by_slide, anonymous_groups = scan_project_targets(
         project_path,
         svg_files=svg_files,
@@ -1853,7 +1806,7 @@ def validate_animation_config(
                         'use an ordinary animation or a separate trigger'
                     )
 
-        if authored and groups:
+        if groups:
             try:
                 rows = ordered_animation_effects(
                     [target.group_id for target in slide_targets if target.group_id in groups],

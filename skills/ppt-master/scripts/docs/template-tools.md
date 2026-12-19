@@ -1,8 +1,7 @@
 # Existing Template Workspace Tools
 
 Validate, preview, apply, or catalog an existing compatible template workspace.
-Use [Edit Native PPTX](../../workflows/edit-native-pptx.md) when the input is a
-PowerPoint file to be filled or edited, not a reusable workspace.
+A raw PowerPoint file is source material, not a template workspace.
 
 ## `svg_quality_checker.py --template-mode`
 
@@ -91,4 +90,4 @@ indexes. `--rebuild-all` rebuilds only the selected kind and layer;
 
 IDs match Python's Unicode-aware `\w[\w.-]*` and cannot end in a dot. Registration
 rejects IDs already indexed in the other layer. Default Stage-1 controls and
-chat discovery use both layers; see [Template Selection Boundary](../../workflows/routing.md#6-template-selection-boundary).
+chat discovery use both layers; see [Template Selection Boundary](../../workflows/routing.md#5-template-selection-boundary).

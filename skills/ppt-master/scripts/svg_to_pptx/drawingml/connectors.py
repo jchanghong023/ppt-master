@@ -170,16 +170,10 @@ def resolve_connector_targets(root: ET.Element) -> dict[str, ET.Element]:
             name, site = binding
             label = f"Connector {el.get('id', '<unnamed>')!r} {end} target {name!r}"
             if name.isdecimal():
-                # Source refs are restored, detached or remapped by the round-trip
-                # overlay. A numeric reference on an addition still needs a shape.
                 scope = el.get(f"data-pptx-{end}-shape-scope") or el.get("data-pptx-shape-scope", "slide")
                 target = imported.get((scope, name))
                 if target is None:
-                    if el.get("data-pptx-source-ref") and el.get(f"data-pptx-{end}-shape-scope"):
-                        continue
                     raise ValueError(f"{label} is missing in scope {scope!r}")
-                if target.get("data-pptx-roundtrip-object") == "native-restore-placeholder":
-                    continue
             else:
                 matches = by_id.get(name, [])
                 if len(matches) != 1:

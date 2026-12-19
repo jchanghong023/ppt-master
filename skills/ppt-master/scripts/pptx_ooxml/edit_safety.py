@@ -1,4 +1,4 @@
-"""Classify supported chart and table edits before package mutation."""
+"""Classify imported chart and table structures for PPTX analysis."""
 
 from __future__ import annotations
 
@@ -191,30 +191,6 @@ def _chart_edit_capability(chart_root: ET.Element) -> dict[str, Any]:
         "data_model": "category",
         "warnings": capability_warnings,
     }
-
-
-def _is_verified_category_capability(capability: Any) -> bool:
-    """Return whether an analyzer capability matches the runtime structural gate."""
-    return bool(
-        isinstance(capability, dict)
-        and capability.get("supported") is True
-        and capability.get("code") == "chart_edit_category_single_plot"
-        and capability.get("data_model") == "category"
-        and capability.get("plot_count") == 1
-        and isinstance(capability.get("plot_type"), str)
-        and bool(capability.get("plot_type"))
-        and capability.get("plot_type") not in _XY_PLOTS
-    )
-
-
-def _require_supported_chart_edit(chart_root: ET.Element) -> dict[str, Any]:
-    """Raise before mutation unless ``chart_root`` uses the verified category model."""
-    capability = _chart_edit_capability(chart_root)
-    if not _is_verified_category_capability(capability):
-        code = capability.get("code") or "chart_edit_capability_unknown"
-        message = capability.get("message") or "chart edit capability is unknown"
-        raise RuntimeError(f"{message} [{code}]")
-    return capability
 
 
 def _ooxml_bool(value: str | None) -> bool:

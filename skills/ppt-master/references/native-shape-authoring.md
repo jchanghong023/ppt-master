@@ -15,7 +15,7 @@ Author natively editable DrawingML presets and PowerPoint-style Boolean contours
 <clipPath id="<clip-id>" data-pptx-preset="<preset>" data-pptx-frame="X Y W H" data-pptx-adj="<guide>=<val>; ..."/>
 ```
 
-Materialize every shorthand across Generate's `svg_output/` in place into canonical `<g data-pptx-authoring="preset">` and `<clipPath><path/></clipPath>` fragments before the early and final gates (idempotent — safe to re-run). In Edit Native PPTX, pass explicit `.svg` or directory paths, or insert `render` / `render-batch` fragments directly:
+Materialize every shorthand across `svg_output/` in place into canonical `<g data-pptx-authoring="preset">` and `<clipPath><path/></clipPath>` fragments before the early and final gates (idempotent — safe to re-run):
 
 ```bash
 python3 "${SKILL_DIR}/scripts/preset_shape_svg.py" expand <project_path>

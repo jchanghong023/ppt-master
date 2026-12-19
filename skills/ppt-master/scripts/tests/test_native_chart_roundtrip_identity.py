@@ -17,8 +17,6 @@ Dependencies:
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import json
 import posixpath
 import tempfile
@@ -67,14 +65,6 @@ def _chart(attributes: dict | None = None, **extra: object) -> str:
         "type": "application/json",
     }).text = json.dumps(payload)
     return ET.tostring(marker, encoding="unicode")
-
-
-def _blob(data: bytes) -> dict:
-    return {
-        "encoding": "base64",
-        "payload": base64.b64encode(data).decode("ascii"),
-        "sha256": hashlib.sha256(data).hexdigest(),
-    }
 
 
 class NativeChartRoundtripIdentityTests(unittest.TestCase):
@@ -217,28 +207,4 @@ class NativeChartRoundtripIdentityTests(unittest.TestCase):
             self.assertIn(target, parts)
             targets.append(target)
         self.assertEqual(len(set(targets)), 2)
-        self._assert_unique_ids(slide)
-
-    def test_source_package_keeps_frame_name_and_exact_parts(self) -> None:
-        source, rels, parts, content_types, _targets = self._export(_chart(name="!!source-chart"))
-        frame = source.find(".//p:graphicFrame", NS)
-        frame.find("p:nvGraphicFramePr/p:cNvPr", NS).set("id", "29")
-        chart_part = posixpath.normpath(posixpath.join("ppt/slides", rels[0]["target"]))
-        package = {
-            "chart_part": chart_part,
-            "frame": _blob(ET.tostring(frame)),
-            "parts": [{
-                "name": name, **_blob(data), "content_type": content_types.get(name),
-            } for name, data in parts.items()],
-        }
-        slide, result_rels, result_parts, result_types, _targets = self._export(_chart(
-            {"data-pptx-shape-id": "29"}, source_package=package,
-            notes=["Must not be synthesized"],
-        ))
-        result_frame = slide.find(".//p:graphicFrame", NS)
-        self.assertEqual(ET.tostring(result_frame), ET.tostring(frame))
-        self.assertEqual(result_rels, rels)
-        self.assertEqual(result_parts, parts)
-        self.assertEqual(result_types, content_types)
-        self.assertIsNone(slide.find(".//p:grpSp", NS))
         self._assert_unique_ids(slide)

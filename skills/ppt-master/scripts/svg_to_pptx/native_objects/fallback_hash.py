@@ -44,10 +44,7 @@ def snapshot_native_fallback_freshness(root: ET.Element) -> None:
     for elem in root.iter():
         if elem.tag.rsplit("}", 1)[-1] == "metadata":
             continue
-        if (
-            not native_replacement_kind(elem)
-            and elem.get("data-pptx-roundtrip-object") is None
-        ):
+        if not native_replacement_kind(elem):
             continue
         if native_json_is_authoritative(elem):
             elem.attrib.pop(NATIVE_FALLBACK_RUNTIME_ATTR, None)

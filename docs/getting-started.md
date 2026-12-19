@@ -78,10 +78,7 @@ Choose one of two clean single-directory layouts:
 
 **Optional.** By default PPT Master uses **free design** — you don't need a template, and you can skip to the next section. Reach for one when a deck must reuse a brand identity, a communication/design method, a fixed layout set, or a recurring deck application.
 
-| What you have | What to ask for |
-|---|---|
-| An existing `.pptx` whose native page designs you want to keep | Give the AI the `.pptx` and the new material, and ask it to "fill this deck with the new content". [Edit Native PPTX](../skills/ppt-master/workflows/edit-native-pptx.md) edits only planned pages and preserves unchanged pages byte-for-byte. |
-| A built-in template or an existing compatible Brand, Style, Layout, or Deck workspace | Choose a registered template in Default Generate or supply the exact workspace root. A raw `.pptx` is not a Generate template workspace. |
+Choose a registered template in Default Generate or supply the exact root of an existing compatible Brand, Style, Layout, or Deck workspace. A raw `.pptx` is source material, not a template workspace.
 
 Default Generate confirms template selection alongside the communication contract in Stage 1 and installs selected workspaces before final Stage 2. A single supplied root can be preselected; multiple roots remain unselected candidates. Quick skips the selector and validates and uses exact roots supplied in the request; without one, it uses free design. In either profile, a bare template name or an inner `templates/` directory does not select a workspace.
 
@@ -97,7 +94,7 @@ Full guide → [Templates Guide](./templates-guide.md)
 
 Once the environment and working folder above are ready, the whole loop is three steps:
 
-1. **Give the agent source material it can read** — a PDF, DOCX, Markdown file, a URL, or text pasted into chat. A folder such as `<working-folder>/inputs/` is fine; you do not need to pre-create the final `projects/<name>/` directory.
+1. **Give the agent source material it can read** — a PDF, DOCX, PPTX, Markdown file, a URL, or text pasted into chat. A folder such as `<working-folder>/inputs/` is fine; you do not need to pre-create the final `projects/<name>/` directory. To redesign a PPTX while keeping its slide count, order, and wording, ask for [Beautify](../skills/ppt-master/workflows/profiles/beautify-pptx.md).
 2. **Tell the AI in chat** what to turn into a deck. [Default Generate Step 2](../skills/ppt-master/workflows/generate-pptx.md) or [Quick initialization](../skills/ppt-master/workflows/profiles/quick-generate.md) creates the active project under the working folder's `projects/` directory and reports its exact path. File-based material is imported when present; pasted text stays in the conversation context and needs no import. Default then opens Stage 1 to confirm the communication contract together with free design or template use; Quick skips those confirmation stages. For Default, add one exact workspace root when you want template mode and that path preselected:
    ```
    You: Make a deck from <path-to-report.pdf>
@@ -170,14 +167,14 @@ Full guide → [Animations & Transitions](./animations.md)
 
 ## Narration & video
 
-Turn the speaker notes into per-slide voice narration, embed the audio back into the PPTX, and let PowerPoint export the deck as a synced-narration MP4 — no third-party tools.
+For a PPT Master generation project, turn its speaker notes into per-slide narration and re-export the deck with embedded audio. Windows PowerPoint can then export a synced-narration MP4.
 
 ```
 You: Generate narration for this deck and re-export with audio embedded.
 You: Generate narration audio for this deck
 ```
 
-Narration defaults to `edge-tts` (about 90 locales); optional cloud providers cover higher-quality voices. The AI recommends a voice for the deck's language and asks once before generating.
+Narration defaults to `edge-tts` (about 90 locales); optional cloud providers cover higher-quality voices. Default confirms narration settings once; Quick resolves unspecified settings directly.
 
 Full guide → [Audio Narration & Video Export](./audio-narration.md)
 
@@ -197,7 +194,7 @@ The [FAQ](./faq.md) is the living troubleshooting reference — continuously upd
 
 | Situation | First thing to try |
 |---|---|
-| The AI drifts or forgets a step | Ask it to re-read `skills/ppt-master/SKILL.md`, `skills/ppt-master/workflows/routing.md`, and the selected route authority. |
+| The AI drifts or forgets a step | Ask it to re-read `skills/ppt-master/SKILL.md`, `skills/ppt-master/workflows/routing.md`, and the selected generation runtime. |
 | Visual quality disappoints | Point to a specific slide and describe the change you want. Share a visual reference or enable optional AI image generation for custom artwork. |
 | Text overflows or elements overlap | Re-run that page, or fix it in live preview; see the [FAQ](./faq.md). |
 | No image-generation API key | Use the host's native image tool when available; otherwise zero-config web search still works. See the [FAQ](./faq.md). |

@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import base64
-import binascii
-import hashlib
-import posixpath
 import sys
 from typing import Any
 from xml.etree import ElementTree as ET
@@ -129,166 +125,6 @@ __all__ = [
 ]
 
 
-def _decode_source_chart_blob(blob: object, field_name: str) -> bytes:
-    if not isinstance(blob, dict) or blob.get("encoding") != "base64":
-        raise RuntimeError(f"Native PPTX chart {field_name} must be base64 metadata")
-    encoded = blob.get("payload")
-    expected_sha = blob.get("sha256")
-    if not isinstance(encoded, str) or not isinstance(expected_sha, str):
-        raise RuntimeError(f"Native PPTX chart {field_name} is incomplete")
-    try:
-        payload = base64.b64decode(encoded, validate=True)
-    except (binascii.Error, ValueError) as exc:
-        raise RuntimeError(f"Native PPTX chart {field_name} is invalid base64") from exc
-    if hashlib.sha256(payload).hexdigest() != expected_sha.lower():
-        raise RuntimeError(f"Native PPTX chart {field_name} checksum mismatch")
-    return payload
-
-
-def _source_part_owner(rels_name: str) -> str:
-    marker = "/_rels/"
-    if marker not in rels_name or not rels_name.endswith(".rels"):
-        raise RuntimeError("Native PPTX chart source relationship part name is invalid")
-    parent, filename = rels_name.split(marker, 1)
-    return f"{parent}/{filename[:-5]}"
-
-
-def _decode_source_chart_package(
-    payload: dict[str, Any],
-) -> tuple[str, ET.Element, dict[str, bytes], dict[str, str]] | None:
-    source = payload.get("source_package")
-    if source is None:
-        return None
-    if not isinstance(source, dict):
-        raise RuntimeError("Native PPTX chart source_package must be an object")
-    chart_part = source.get("chart_part")
-    raw_parts = source.get("parts")
-    if (
-        not isinstance(chart_part, str)
-        or not chart_part.startswith("ppt/charts/")
-        or not isinstance(raw_parts, list)
-        or not raw_parts
-        or len(raw_parts) > 32
-    ):
-        raise RuntimeError("Native PPTX chart source_package inventory is invalid")
-
-    parts: dict[str, bytes] = {}
-    content_types: dict[str, str] = {}
-    total_size = 0
-    for index, item in enumerate(raw_parts):
-        if not isinstance(item, dict):
-            raise RuntimeError("Native PPTX chart source_package part must be an object")
-        name = item.get("name")
-        if (
-            not isinstance(name, str)
-            or "\\" in name
-            or name.startswith("/")
-            or posixpath.normpath(name) != name
-            or not name.startswith(
-                ("ppt/charts/", "ppt/embeddings/", "ppt/theme/")
-            )
-            or name in parts
-        ):
-            raise RuntimeError("Native PPTX chart source_package part name is invalid")
-        part_payload = _decode_source_chart_blob(
-            item,
-            f"source_package.parts[{index}]",
-        )
-        total_size += len(part_payload)
-        if total_size > 20_000_000:
-            raise RuntimeError("Native PPTX chart source_package is too large")
-        parts[name] = part_payload
-        content_type = item.get("content_type")
-        if content_type is not None and not isinstance(content_type, str):
-            raise RuntimeError(
-                "Native PPTX chart source_package content_type must be a string"
-            )
-        if content_type:
-            content_types[name] = content_type
-
-    chart_xml = parts.get(chart_part)
-    if chart_xml is None:
-        raise RuntimeError("Native PPTX chart source_package omits its chart part")
-    try:
-        chart_root = ET.fromstring(chart_xml)
-    except ET.ParseError as exc:
-        raise RuntimeError("Native PPTX chart source package chart XML is malformed") from exc
-    if chart_root.tag != f"{{{CHART_URI}}}chartSpace":
-        raise RuntimeError("Native PPTX chart source package root must be c:chartSpace")
-
-    package_rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
-    for name, part_payload in parts.items():
-        if not name.endswith(".rels"):
-            continue
-        try:
-            rels_root = ET.fromstring(part_payload)
-        except ET.ParseError as exc:
-            raise RuntimeError(
-                "Native PPTX chart source relationship XML is malformed"
-            ) from exc
-        owner = _source_part_owner(name)
-        for rel in rels_root.findall(f"{{{package_rel_ns}}}Relationship"):
-            if rel.attrib.get("TargetMode") == "External":
-                raise RuntimeError(
-                    "Native PPTX chart source_package cannot contain external relationships"
-                )
-            target = rel.attrib.get("Target")
-            if not target:
-                raise RuntimeError(
-                    "Native PPTX chart source_package relationship has no target"
-                )
-            resolved = posixpath.normpath(
-                posixpath.join(posixpath.dirname(owner), target)
-            ).lstrip("/")
-            if resolved not in parts:
-                raise RuntimeError(
-                    "Native PPTX chart source_package relationship target is missing"
-                )
-
-    frame_payload = _decode_source_chart_blob(
-        source.get("frame"),
-        "source_package.frame",
-    )
-    try:
-        frame = ET.fromstring(frame_payload)
-    except ET.ParseError as exc:
-        raise RuntimeError("Native PPTX chart source frame is malformed") from exc
-    pml_ns = "http://schemas.openxmlformats.org/presentationml/2006/main"
-    if frame.tag != f"{{{pml_ns}}}graphicFrame":
-        raise RuntimeError("Native PPTX chart source frame must be p:graphicFrame")
-    return chart_part, frame, parts, content_types
-
-
-def _source_chart_frame_xml(
-    frame: ET.Element,
-    *,
-    shape_id: int,
-    rel_id: str,
-    alt_text: str = "",
-) -> str:
-    pml_ns = "http://schemas.openxmlformats.org/presentationml/2006/main"
-    rel_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    c_nv_pr = frame.find(f"{{{pml_ns}}}nvGraphicFramePr/{{{pml_ns}}}cNvPr")
-    chart_refs = list(frame.iter(f"{{{CHART_URI}}}chart"))
-    if c_nv_pr is None or len(chart_refs) != 1:
-        raise RuntimeError("Native PPTX chart source frame structure is invalid")
-    relationship_attrs = [
-        (node, name)
-        for node in frame.iter()
-        for name in node.attrib
-        if isinstance(name, str) and name.startswith(f"{{{rel_ns}}}")
-    ]
-    if len(relationship_attrs) != 1 or relationship_attrs[0][0] is not chart_refs[0]:
-        raise RuntimeError(
-            "Native PPTX chart source frame has unsupported relationships"
-        )
-    c_nv_pr.set("id", str(shape_id))
-    if alt_text:
-        c_nv_pr.set("descr", alt_text)
-    chart_refs[0].set(f"{{{rel_ns}}}id", rel_id)
-    return ET.tostring(frame, encoding="unicode")
-
-
 _AXIS_LABEL_MARGIN_EM = 2.0  # PowerPoint's own auto layout reserves about this much for tick labels
 
 
@@ -317,7 +153,7 @@ def _vertical_label_sides(chart_data: dict[str, Any]) -> set[str]:
 
 
 def _grow_chart_frame_for_axis_labels(
-    chart_data: dict[str, Any] | None,
+    chart_data: dict[str, Any],
     bounds: tuple[int, int, int, int],
     *,
     axis_font_px: float,
@@ -332,8 +168,6 @@ def _grow_chart_frame_for_axis_labels(
     keeps the plot where the fallback drew it.
     """
     off_x, off_y, ext_cx, ext_cy = bounds
-    if chart_data is None:
-        return bounds
     plot_area = chart_data.get("plot_area")
     if not isinstance(plot_area, dict):
         return bounds
@@ -353,26 +187,15 @@ def _grow_chart_frame_for_axis_labels(
     return off_x, off_y, ext_cx, ext_cy
 
 
-def reserve_source_chart_parts(root: ET.Element, ctx: ConvertContext) -> None:
-    """Reserve source chart packages even when they follow newly authored charts."""
-    for elem in root.iter():
-        if native_replacement_kind(elem) != "chart":
-            continue
-        source = _decode_source_chart_package(_load_payload(elem, "chart"))
-        if source is not None:
-            ctx.package_parts.reserve_source(source[2], _chart_part_owner(elem, ctx))
-
-
 def _chart_part_owner(elem: ET.Element, ctx: ConvertContext) -> str:
     return (
         f"slide {ctx.slide_num} chart {elem.get('id')!r} "
-        f"(source shape {elem.get('data-pptx-shape-id')!r})"
+        f"(shape {elem.get('data-pptx-shape-id')!r})"
     )
 
 
 def _build_native_chart(elem: ET.Element, ctx: ConvertContext, payload: dict[str, Any]) -> ShapeResult:
-    source_package = _decode_source_chart_package(payload)
-    chart_data = None if source_package is not None else _chart_data(
+    chart_data = _chart_data(
         payload, preserve_source=native_import_source(elem) == "pptx",
     )
     text_sizes = _chart_text_sizes(payload, elem, ctx.inherited_styles)
@@ -390,40 +213,27 @@ def _build_native_chart(elem: ET.Element, ctx: ConvertContext, payload: dict[str
     rel_id = ctx.next_rel_id()
     local_index = 1 + sum(1 for part in ctx.package_files if part.startswith("ppt/charts/chart"))
     part_index = ctx.slide_num * 100 + local_index
-    if source_package is None:
-        chart_style = _classic_chart_style(payload, elem, ctx.inherited_styles)
-        is_chartex = chart_data is not None and chart_data["kind"] == "chartex"
-        theme_font_spec = (
-            None if is_chartex or native_import_source(elem) == "pptx" else ctx.theme_font_spec
-        )
-        chart_pattern = "chartEx{}.xml" if is_chartex else "chart{}.xml"
-        patterns = (
-            f"ppt/charts/{chart_pattern}",
-            f"ppt/charts/_rels/{chart_pattern}.rels",
-            "ppt/embeddings/Microsoft_Excel_Sheet{}.xlsx",
-        )
-        if is_chartex:
-            patterns += ("ppt/charts/style{}.xml", "ppt/charts/colors{}.xml")
-        part_index = ctx.package_parts.next_index(
-            patterns, part_index, ctx.package_files.keys() | ctx.content_type_overrides.keys(),
-        )
+    chart_style = _classic_chart_style(payload, elem, ctx.inherited_styles)
+    is_chartex = chart_data["kind"] == "chartex"
+    theme_font_spec = (
+        None if is_chartex or native_import_source(elem) == "pptx" else ctx.theme_font_spec
+    )
+    chart_pattern = "chartEx{}.xml" if is_chartex else "chart{}.xml"
+    patterns = (
+        f"ppt/charts/{chart_pattern}",
+        f"ppt/charts/_rels/{chart_pattern}.rels",
+        "ppt/embeddings/Microsoft_Excel_Sheet{}.xlsx",
+    )
+    if is_chartex:
+        patterns += ("ppt/charts/style{}.xml", "ppt/charts/colors{}.xml")
+    part_index = ctx.package_parts.next_index(
+        patterns, part_index, ctx.package_files.keys() | ctx.content_type_overrides.keys(),
+    )
     parts: dict[str, bytes] = {}
     content_types: dict[str, str] = {}
     workbook_name = f"Microsoft_Excel_Sheet{part_index}.xlsx"
     workbook_part = f"ppt/embeddings/{workbook_name}"
-    if source_package is not None:
-        chart_part, source_frame, source_parts, source_content_types = source_package
-        chart_name = posixpath.basename(chart_part)
-        graphic_uri = CHART_URI
-        chart_ref_xml = ""
-        ctx.rel_entries.append({
-            "id": rel_id,
-            "type": CHART_REL_TYPE,
-            "target": posixpath.relpath(chart_part, "ppt/slides"),
-        })
-        parts = source_parts
-        content_types = source_content_types
-    elif chart_data is not None and chart_data["kind"] == "chartex":
+    if is_chartex:
         chart_name = f"chartEx{part_index}.xml"
         style_name = f"style{part_index}.xml"
         colors_name = f"colors{part_index}.xml"
@@ -481,7 +291,6 @@ def _build_native_chart(elem: ET.Element, ctx: ConvertContext, payload: dict[str
             chart_bounds=(off_x, off_y, ext_cx, ext_cy),
         )
         parts[chart_rels_part] = _chart_rels_xml(f"../embeddings/{workbook_name}")
-        assert chart_data is not None
         if chart_data["kind"] == "xy":
             parts[workbook_part] = _minimal_xy_chart_workbook(chart_data)
         else:
@@ -489,22 +298,14 @@ def _build_native_chart(elem: ET.Element, ctx: ConvertContext, payload: dict[str
         content_types[chart_part] = CHART_CONTENT_TYPE
 
     ctx.package_parts.register(
-        parts, content_types, _chart_part_owner(elem, ctx), source=source_package is not None,
+        parts, content_types, _chart_part_owner(elem, ctx),
     )
     ctx.package_files.update(parts)
     ctx.content_type_overrides.update(content_types)
 
     source_name = elem.get("data-pptx-shape-name") if source_id is not None else None
     name = _xml_escape(str(source_name or payload.get("name") or elem.get("id") or f"Native Chart {shape_id}"))
-    chart_frame_xml = (
-        _source_chart_frame_xml(
-            source_frame,
-            shape_id=shape_id,
-            rel_id=rel_id,
-            alt_text=elem.get("data-pptx-alt", "").strip(),
-        )
-        if source_package is not None
-        else f'''<p:graphicFrame>
+    chart_frame_xml = f'''<p:graphicFrame>
 <p:nvGraphicFramePr>
 <p:cNvPr id="{shape_id}" name="{name}"/>
 <p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr>
@@ -517,12 +318,7 @@ def _build_native_chart(elem: ET.Element, ctx: ConvertContext, payload: dict[str
 </a:graphicData>
 </a:graphic>
 </p:graphicFrame>'''
-    )
     chart_bounds = (off_x, off_y, off_x + ext_cx, off_y + ext_cy)
-    if source_package is not None:
-        return ShapeResult(xml=chart_frame_xml, bounds_emu=chart_bounds)
-
-    assert chart_data is not None
     companions = _chart_companion_shapes(
         ctx, elem, payload,
         chart_bounds=(off_x, off_y, ext_cx, ext_cy),
@@ -621,38 +417,28 @@ def _validate_native_object_marker_payload(
                 "Native PPTX table bounds must provide at least one EMU per row and column"
             )
     elif kind == "chart":
-        source_package = _decode_source_chart_package(payload)
-        if (
-            elem.get("data-pptx-roundtrip-object")
-            == "source-chart-package"
-            and source_package is None
-        ):
-            raise RuntimeError(
-                "Round-trip source-chart marker requires source_package"
+        chart_data = _chart_data(payload, preserve_source=native_import_source(elem) == "pptx")
+        _chart_plot_area_layout(
+            chart_data,
+            (off_x, off_y, ext_cx, ext_cy),
+        )
+        if ctx is None:
+            viewbox = document_root.get("viewBox") if document_root is not None else None
+            if viewbox and native_import_source(elem) != "pptx":
+                dimensions = parse_project_viewbox(viewbox).pixel_dimensions
+                bounds_ctx.viewport_width, bounds_ctx.viewport_height = dimensions
+            sizes = _chart_text_sizes(payload, elem)
+            bounds = _grow_chart_frame_for_axis_labels(
+                chart_data, (off_x, off_y, ext_cx, ext_cy), axis_font_px=sizes["axis"] / 75,
             )
-        if source_package is None:
-            chart_data = _chart_data(payload, preserve_source=native_import_source(elem) == "pptx")
-            _chart_plot_area_layout(
-                chart_data,
-                (off_x, off_y, ext_cx, ext_cy),
+            _chart_companion_shapes(
+                bounds_ctx, elem, payload, chart_bounds=bounds, text_sizes=sizes,
+                is_chartex=chart_data["kind"] == "chartex", check_viewport=bool(viewbox),
             )
-            if ctx is None:
-                viewbox = document_root.get("viewBox") if document_root is not None else None
-                if viewbox and native_import_source(elem) != "pptx":
-                    dimensions = parse_project_viewbox(viewbox).pixel_dimensions
-                    bounds_ctx.viewport_width, bounds_ctx.viewport_height = dimensions
-                sizes = _chart_text_sizes(payload, elem)
-                bounds = _grow_chart_frame_for_axis_labels(
-                    chart_data, (off_x, off_y, ext_cx, ext_cy), axis_font_px=sizes["axis"] / 75,
-                )
-                _chart_companion_shapes(
-                    bounds_ctx, elem, payload, chart_bounds=bounds, text_sizes=sizes,
-                    is_chartex=chart_data["kind"] == "chartex", check_viewport=bool(viewbox),
-                )
-            if validate_chrome and native_import_source(elem) != "pptx":
-                chrome_errors = _native_chart_chrome_errors(elem, payload)
-                if chrome_errors:
-                    raise RuntimeError("; ".join(chrome_errors))
+        if validate_chrome and native_import_source(elem) != "pptx":
+            chrome_errors = _native_chart_chrome_errors(elem, payload)
+            if chrome_errors:
+                raise RuntimeError("; ".join(chrome_errors))
     else:
         validated_data = validate_formula_payload(payload, ctx=ctx, preview=elem)
     return kind, payload, validated_data
@@ -686,7 +472,7 @@ def _projection_warnings_for_validated_marker(
             expand_semantic_table_payload(payload),
             validated_data,
         )
-    if kind == "chart" and payload.get("source_package") is None:
+    if kind == "chart":
         return _native_chart_chrome_warnings(elem, payload)
     return []
 
@@ -836,11 +622,10 @@ def convert_native_object(elem: ET.Element, ctx: ConvertContext) -> ShapeResult 
     with fallback_text_inheritance(ctx.inherited_styles):
         if kind == "table":
             return _build_native_table(elem, ctx, payload)
-        if payload.get("source_package") is None:
-            payload, warnings = _native_chart_export_payload(elem, payload)
-            for warning in warnings:
-                print(
-                    f"  Warning: data-pptx-replace-with marker {marker_id}: {warning}",
-                    file=sys.stderr,
-                )
+        payload, warnings = _native_chart_export_payload(elem, payload)
+        for warning in warnings:
+            print(
+                f"  Warning: data-pptx-replace-with marker {marker_id}: {warning}",
+                file=sys.stderr,
+            )
         return _build_native_chart(elem, ctx, payload)

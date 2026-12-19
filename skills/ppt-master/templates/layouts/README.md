@@ -13,7 +13,7 @@ The tracked built-in [`layouts_index.json`](./layouts_index.json) maps `layout_i
 
 ## Selection and identity boundary
 
-Selection and installation follow [`routing.md`](../../workflows/routing.md) §6 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md).
+Selection and installation follow [`routing.md`](../../workflows/routing.md) §5 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md).
 
 ## `design_spec.md` contract
 

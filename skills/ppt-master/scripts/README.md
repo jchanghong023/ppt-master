@@ -1,6 +1,6 @@
 # PPT Master Toolset
 
-This directory contains user-facing scripts for conversion, project setup, SVG processing, source-preserving PPTX editing, export, recorded narration, and image generation.
+This directory contains user-facing scripts for source conversion, project setup, SVG processing, PPTX generation, recorded narration, and image generation.
 
 ## Directory Layout
 
@@ -10,7 +10,6 @@ This directory contains user-facing scripts for conversion, project setup, SVG p
 - `scripts/source_to_md/`: source-document → Markdown routing/batch helpers and backend converters (`_dispatcher.py`, `_batch.py`, `pdf_to_md.py`, `doc_to_md.py`, `excel_to_md.py`, `ppt_to_md.py`, `web_to_md.py`)
 - `scripts/image_backends/`: internal provider implementations used by `image_gen.py`
 - `scripts/tts_backends/`: Edge, ElevenLabs, MiniMax, Qwen, CosyVoice, and OpenAI implementations used by `notes_to_audio.py`; provider configuration and audio/subtitle capabilities are in [docs/narration.md](./docs/narration.md)
-- `scripts/template_import/`: native source-structure readers used by `pptx_to_svg.py --roundtrip`
 - `scripts/pptx_ooxml/`: shared OOXML intake, cloning, and package primitives
 - `scripts/svg_finalize/`: internal post-processing helpers used by `finalize_svg.py`
 - `scripts/diagram_layout/`: pure-Python diagram layouts, including weighted word clouds, used by `diagram_fragment_svg.py`
@@ -58,7 +57,7 @@ python3 scripts/update_repo.py
 | Project management | `project_manager.py`, `workflow_log.py`, `workflow_transcript.py`, `batch_validate.py`, `generate_examples_index.py`, `error_helper.py`, `pptx_delivery_check.py` | [docs/project.md](./docs/project.md) |
 | Existing template workspaces | `apply_template.py`, `register_template.py`, `template_preview_pptx.py`, `svg_quality_checker.py --template-mode` | [docs/template-tools.md](./docs/template-tools.md) |
 | Data visuals | `data_visual_svg.py` | [docs/data-visual.md](./docs/data-visual.md) |
-| SVG pipeline | `preset_shape_svg.py`, `shape_boolean_svg.py`, `diagram_fragment_svg.py`, `svg_authoring_view.py`, `authoring_roundtrip.py`, `compact_svg_coordinates.py`, `compact_svg_styles.py`, `stamp_native_fallbacks.py`, `finalize_svg.py`, `svg_to_pptx.py`, `total_md_split.py`, `svg_quality_checker.py`, `extract_svg_assets.py`, `extract_svg_pictures.py`, `animation_config.py`, `notes_to_audio.py`, `narration_sync.py` | [docs/svg-pipeline.md](./docs/svg-pipeline.md); [docs/diagram-fragment.md](./docs/diagram-fragment.md); [native shape authoring](../references/native-shape-authoring.md) |
+| SVG pipeline | `preset_shape_svg.py`, `shape_boolean_svg.py`, `diagram_fragment_svg.py`, `svg_authoring_view.py`, `compact_svg_coordinates.py`, `compact_svg_styles.py`, `stamp_native_fallbacks.py`, `finalize_svg.py`, `svg_to_pptx.py`, `total_md_split.py`, `svg_quality_checker.py`, `extract_svg_assets.py`, `extract_svg_pictures.py`, `animation_config.py`, `notes_to_audio.py`, `narration_sync.py` | [docs/svg-pipeline.md](./docs/svg-pipeline.md); [docs/diagram-fragment.md](./docs/diagram-fragment.md); [native shape authoring](../references/native-shape-authoring.md) |
 | PPTX transitions | `pptx_transitions.py` | [docs/pptx-transitions.md](./docs/pptx-transitions.md) |
 | PPTX animations | `pptx_animations.py`, `animation_config.py` | [docs/pptx-animations.md](./docs/pptx-animations.md) |
 | Animation resources | `sound_sync.py` | [sound vocabulary and sync](../templates/sounds/README.md); [docs/pptx-animations.md](./docs/pptx-animations.md) |
@@ -128,47 +127,6 @@ python3 scripts/data_visual_svg.py describe line_chart
 python3 scripts/data_visual_svg.py expand <project_path>
 ```
 
-Native PPTX round trip:
-
-```bash
-python3 scripts/pptx_to_svg.py <source.pptx> --roundtrip -o <workspace>
-python3 scripts/svg_quality_checker.py <workspace> --roundtrip
-python3 scripts/svg_to_pptx.py <workspace> --roundtrip
-```
-
-Edit `authoring-svg-flat/`; keep the immutable backing and source PPTX intact.
-Unchanged source objects are restored, while edited, removed, and new
-objects are reflected in the output deck. See [Edit Native PPTX](../workflows/edit-native-pptx.md).
-
-An imported round-trip workspace may optionally add root `page_plan.json` to
-select, reorder, repeat, or omit source slides during export. The v1 shape is
-minimal: top-level `schema: "ppt-master.roundtrip-page-plan.v1"` plus a
-non-empty ordered `pages` array; every entry requires one-based
-`source_slide` and may name a unique `authoring-svg-flat/` filename in `svg`.
-A copied SVG is diffed against the baseline for its declared source slide.
-Move a cross-page object with
-`svg_authoring_view.py <authoring-dir> --adopt-object <from.svg>:<element-id>
---into <target.svg>` rather than pasting raw SVG. The helper rebuilds the copy
-without source identity, inlines source-owned imported vectors, refuses source
-proxies, resolves id collisions, and refreshes `authoring_summary.json`.
-`notes/<svg-stem>.md` implicitly overrides notes for that output page; when it
-is absent, source notes travel with the cloned page. Unchanged repeats clone
-their private notes/chart/diagram/embedding parts, while media may stay shared;
-slide-jump targets must map to exactly one output page. Without the file, the
-identity round trip is unchanged. See
-[`docs/svg-pipeline.md`](docs/svg-pipeline.md#round-trip-deck-page-plans) for
-the schema, sidecar keying, fail-closed rules, and export receipt.
-
-Run `python3 scripts/svg_quality_checker.py <workspace> --roundtrip` before a
-round-trip export. The mode resolves the same identity or `page_plan.json`
-output roster as the exporter and checks only new or changed text for supported
-font stacks and sizes, estimated canvas containment, and horizontal capacity
-against its owning `data-pptx-frame` or nearest rect fallback. Capacity is the
-single-line width of each positioned line; the gate does not model vertical
-wrapping. Explicit frame-width or canvas overflow is blocking, warnings are
-advisory, and unchanged source refs, source proxies, plus
-generated-project/template-only contracts are skipped.
-
 Existing templates can be inspected and installed by exact workspace root:
 
 ```bash
@@ -222,8 +180,8 @@ fragment-only input for one current construction, not a page generator or
 project manifest. `adjustments` is a JSON object keyed by guide name, unlike
 the repeatable single-render `--adjust NAME=FORMULA` option.
 Quality check and export rerender the registry instead of relying on a hidden
-carrier, preview wrapper, or stored preview fingerprint. PPTX import and
-round-trip SVGs deliberately keep their expanded carrier/preview evidence and
+carrier, preview wrapper, or stored preview fingerprint. PPTX-imported SVGs
+deliberately keep their expanded carrier/preview evidence and
 are not rewritten into this authored form. Keep ordinary rectangles, ellipses,
 freeform geometry, charts, icons, and ambiguous silhouettes as regular SVG.
 See [`references/shared-standards-core.md`](../references/shared-standards-core.md) §1.5 for
@@ -261,23 +219,23 @@ python3 scripts/extract_svg_assets.py <flat_svg_dir> --icons-dir <icons_dir> --i
 python3 scripts/extract_svg_pictures.py "<svg_file>" --select "<group_id>" --resource-root "<workspace>" --images-dir "<picture_assets_dir>" --inplace  # one selected group becomes one SVG picture
 ```
 
-Native round-trip import extracts eligible vectors as part of staging. The
-manual extraction commands above are only for external SVG/migration input.
+The extraction commands are for external SVG or migration input, not standard
+generation post-processing.
 
 `extract_svg_assets.py` extracts only non-semantic decoration. Any subtree that
 contains a semantic object, text, table, chart, relationship, or other
 meaning-bearing authoring content stays inline. Each imported asset and its
 placeholder declare `data-pptx-asset-role="decoration"`; the v2 inventory
-records the same role, and round-trip/template consumers reject missing or
-different roles. The extractor fingerprints each eligible subtree before
+records the same role, and template consumers reject missing or different
+roles. The extractor fingerprints each eligible subtree before
 generated-ID namespacing. Process the layered authoring view first, then pass its inventory to
 the flat view with `--reuse-inventory`; matching flat subtrees reference the
 existing layered asset instead of creating a duplicate file. Only unmatched
 flat-only vectors create new assets. With `--icon-namespace imported`, the tool stores these assets once in
 `<workspace>/icons/imported/` and writes decoration-marked
 `data-icon="imported/<name>"` references.
-Inventories retain any `data-pptx-source-ref` values carried by the extracted
-subtree, so re-inlining preserves authoring-manifest object identity.
+Inventories retain the source refs present in extracted subtrees for SVG
+projection bookkeeping.
 Rerunning a namespaced pass against an already rewritten projection inventories
 the existing references without progressively wrapping more parent geometry.
 
@@ -298,7 +256,7 @@ embedded.
 
 `finalize_svg.py` remains mandatory because it creates the self-contained `svg_final/` visual preview. Those SVGs may be opened directly or inserted into PowerPoint as SVG pictures. The only supported generated-PPTX path is `svg_output/` through the project SVG-to-DrawingML converter; `-s final` is diagnostic-only, and PowerPoint's manual Convert-to-Shape operation is unsupported.
 
-For SVG-authoring routes, `svg_output/` is the complete visible page-design source: every exported text, image, shape, background, and template-derived layout element is present in the page SVG or explicitly referenced by it. Export may translate represented content into Master/Layout/Slide parts or native objects, but it does not retrieve missing visible content from templates or planning files. Speaker notes, animation, narration, and transitions use dedicated sidecars or assets; Edit Native PPTX owns source-preserving existing-deck edits.
+`svg_output/` is the complete visible page-design source: every exported text, image, shape, background, and template-derived layout element is present in the page SVG or explicitly referenced by it. Export may translate represented content into Master/Layout/Slide parts or native objects, but it does not retrieve missing visible content from templates or planning files. Speaker notes, animation, narration, and transitions use dedicated sidecars or assets.
 
 Native `svg_to_pptx.py` release export reads the project's explicit structure mode. Free-design, Brand-only, Style-only, and other `template_reuse_scope: style` projects use `flat`, omit Master/Layout mappings and SVG structure metadata, keep every represented object Slide-local, and materialize one clean project-owned Master plus one Blank Layout from the current color/typography lock. Stock content placeholders and unused built-in Layouts are removed; only the standard date/footer/slide-number capability hooks remain. A Deck/Layout application uses `structured` in Default when Strategist derives `template_reuse_scope: mirror|layout` with complete lock rosters, or in Quick when every page of the installed Layout/Deck roster declares the complete lockless Master/Layout/slot contract: each project supplies unique Master/Layout definitions and one Layout assignment per generated page before SVG generation, and every SVG root repeats its assigned identity. An unselected complete template Slide may still supply a reusable Layout definition without becoming a published page. Fixed Master/Layout visuals are direct semantic atoms; ordinary groups are invalid there, while one validated compact authored-preset `<g>` is the sole group exception because it compiles to one native shape. Reusable slots are top-level groups with positive design-zone bounds plus one compatible carrier. Composite `object` regions use explicit proxy binding, and zero-slot Layouts are valid.
 

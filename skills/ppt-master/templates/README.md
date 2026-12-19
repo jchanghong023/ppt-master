@@ -13,7 +13,7 @@ Brand, Style, Layout, and Deck are independent kinds, not stages of one inherita
 
 PowerPoint package objects are compilation targets, not kinds: Theme values and identity assets project from resolved identity rules (Brand, Deck, or the current project); Layout rules project into Master/Layout/Placeholder topology, semantic text roles, and spatial behavior; Deck combines both with descriptive application context and actual prototypes; Style guides method and expression without creating a package object or overriding resolved identity. Downstream planning decides which prototypes and content to use and records the exporter values, so one compiled Master may hold both structural geometry and brand visuals under separately owned rules.
 
-Use [`routing.md`](../workflows/routing.md) §6 to find an existing workspace and [`apply-template-workspace`](../workflows/stages/apply-template-workspace.md) to install the selected root.
+Use [`routing.md`](../workflows/routing.md) §5 to find an existing workspace and [`apply-template-workspace`](../workflows/stages/apply-template-workspace.md) to install the selected root.
 
 Built-in workspaces live in `templates/<kind_dir>/<id>/` with the tracked indexes above. Default Generate also discovers existing local workspaces from optional `templates/local/<kind_dir>/<kind_dir>_index.json` files. Supply the exact root of an unindexed workspace; Quick uses supplied exact roots without catalog discovery.
 

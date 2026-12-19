@@ -15,20 +15,15 @@ Dependencies:
 
 from __future__ import annotations
 
-import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from pptx import Presentation
-
 from pptx_to_svg.chart_to_svg import extract_native_chart_payload
 from pptx_to_svg.color_resolver import ColorPalette
-from pptx_to_svg.converter import ConvertOptions, convert_pptx_to_svg
 from pptx_to_svg.emu_units import Xfrm
 from pptx_to_svg.ooxml_loader import OoxmlPackage, PartRef
 from svg_quality.checker import SVGQualityChecker
@@ -372,70 +367,6 @@ class ChartImportFormattingTests(unittest.TestCase):
                 self._export({**payload, "lang": invalid})
         with self.assertRaisesRegex(RuntimeError, "classic charts only"):
             self._export({**payload, "type": "treemap", "values": [1], "levels": [["A"]], "lang": "zh-CN"})
-
-
-class RoundtripFrameInferenceTests(unittest.TestCase):
-    def _check(self, body: str) -> dict:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            source = root / "source.pptx"
-            presentation = Presentation()
-            presentation.slides.add_slide(presentation.slide_layouts[6])
-            presentation.save(source)
-            workspace = root / "workspace"
-            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                convert_pptx_to_svg(source, workspace, ConvertOptions(inheritance_mode="both", roundtrip=True))
-                page = workspace / "authoring-svg-flat/slide_01.svg"
-                svg = ET.parse(page).getroot()
-                additions = ET.fromstring(f'<svg xmlns="{NS["s"]}">{body}</svg>')
-                svg.extend(additions)
-                page.write_bytes(ET.tostring(svg))
-                results = SVGQualityChecker().check_roundtrip_workspace(str(workspace))
-            self.assertEqual(len(results), 1)
-            return results[0]
-
-    def test_group_bounds_prevent_unrelated_root_decoration_frame(self) -> None:
-        result = self._check(
-            '<rect id="accent" x="10" y="10" width="5" height="50"/>'
-            '<g id="caption" data-pptx-bounds="100 100 400 66" transform="translate(20 10)">'
-            '<text x="300" y="140" text-anchor="middle" font-family="Arial" font-size="24">Caption</text></g>'
-        )
-        findings = result["errors"] + result["warnings"]
-        self.assertFalse(any("owning frame" in item for item in findings), findings)
-
-    def test_no_frame_does_not_borrow_ancestor_decoration_or_request_metadata(self) -> None:
-        result = self._check(
-            '<rect id="accent" x="10" y="10" width="5" height="50"/>'
-            '<g id="caption"><g><text x="300" y="140" font-family="Arial" font-size="24">Caption</text></g></g>'
-        )
-        findings = result["errors"] + result["warnings"]
-        self.assertFalse(any("exceeds owning frame" in item for item in findings), findings)
-        self.assertTrue(any("Cannot verify owning frame" in item for item in findings), findings)
-        self.assertFalse(any("add data-pptx-frame" in item or "keep data-pptx-frame" in item for item in findings))
-
-    def test_group_bounds_still_report_real_overflow(self) -> None:
-        result = self._check(
-            '<g id="caption" data-pptx-bounds="100 100 10 66">'
-            '<text x="100" y="140" font-family="Arial" font-size="24">Long caption</text></g>'
-        )
-        self.assertTrue(any("exceeds owning frame" in item for item in result["errors"]), result)
-
-    def test_direct_rect_frame_requires_text_anchor_inside(self) -> None:
-        result = self._check(
-            '<g id="caption"><rect id="accent" x="10" y="10" width="5" height="50"/>'
-            '<rect id="frame" x="100" y="100" width="400" height="66"/>'
-            '<text x="300" y="140" text-anchor="middle" font-family="Arial" font-size="24">Caption</text></g>'
-        )
-        self.assertFalse(any("owning frame" in item for item in result["errors"] + result["warnings"]), result)
-
-    def test_real_sibling_frame_overflow_stays_advisory(self) -> None:
-        result = self._check(
-            '<g id="caption"><rect id="frame" x="100" y="100" width="80" height="66"/>'
-            '<text x="110" y="140" font-family="Arial" font-size="24">Long caption text</text></g>'
-        )
-        self.assertFalse(result["errors"], result)
-        self.assertTrue(any('exceeds owning frame <rect id="frame">' in item for item in result["warnings"]), result)
-        self.assertFalse(any("add data-pptx-frame" in item for item in result["warnings"]), result)
 
 
 class ChartThemeFontTokenTests(unittest.TestCase):

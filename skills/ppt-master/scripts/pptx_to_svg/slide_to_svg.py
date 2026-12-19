@@ -1,8 +1,7 @@
 """Per-slide composition: dispatches every ShapeNode through the right
 converter, accumulates <defs>, and produces one final SVG string.
 
-The output structure mirrors what svg_to_pptx expects so the deck can be
-round-tripped:
+The output structure supports editable reconstruction with svg_to_pptx:
     <svg viewBox="0 0 W H">
         <defs>
             <linearGradient id=.../>
@@ -26,7 +25,6 @@ import base64
 import copy
 import hashlib
 import json
-import posixpath
 from dataclasses import dataclass, field
 from xml.etree import ElementTree as ET
 
@@ -111,8 +109,6 @@ from .txbody_to_svg import (
 # AssemblyContext
 # ---------------------------------------------------------------------------
 
-_SOURCE_PROXY_ATTRIBUTE = "data-pptx-source-proxy"
-_SOURCE_PROXY_KIND = "native-restore"
 _EXTERNAL_LINKED_IMAGE_PROXY_ATTRIBUTE = (
     "data-pptx-external-linked-image-proxy"
 )
@@ -133,7 +129,6 @@ class AssemblyContext:
     strict: bool = False
     group_id_prefix: str = ""
     render_graphic_previews: bool = True
-    preserve_placeholder_inheritance: bool = False
     asset_name_map: dict[str, str] = field(default_factory=dict)
     diagnostics: list[ImportDiagnostic] = field(default_factory=list)
     source_slide_index: int | None = None
@@ -241,15 +236,14 @@ def assemble_slide(
     asset_name_map: dict[str, str] | None = None,
     strict: bool = False,
     diagnostics: list[ImportDiagnostic] | None = None,
-    preserve_placeholder_inheritance: bool = False,
 ) -> tuple[str, dict[str, bytes]]:
     """Convert one slide to a complete SVG string + media files map.
 
     inheritance_mode controls how master/layout shapes are rendered:
         - "flat" (default): emit the effective visible Master/Layout
           non-placeholder shapes inline inside the slide SVG, honoring both
-          source ``showMasterSp`` flags. This view is used for round-trip
-          fidelity with svg_to_pptx.
+          source ``showMasterSp`` flags, for self-contained inspection and
+          reconstruction.
         - "layered": skip inherited shapes entirely. The slide SVG contains
           only its own shapes. The converter renders each Master/Layout once
           as a separate SVG and records the
@@ -267,7 +261,6 @@ def assemble_slide(
         keep_hidden=keep_hidden,
         strict=strict,
         render_graphic_previews=(inheritance_mode == "flat"),
-        preserve_placeholder_inheritance=preserve_placeholder_inheritance,
         asset_name_map=asset_name_map or {},
         diagnostics=diagnostics if diagnostics is not None else [],
         source_slide_index=slide.index,
@@ -499,7 +492,7 @@ def _fallback_node_svg(
     ctx: AssemblyContext,
     *,
     top_level: bool,
-    source_proxy: bool = False,
+    linked_image: bool = False,
 ) -> str:
     """Keep one unsupported source object visible without aborting its deck."""
     if node.xfrm.w <= 0 or node.xfrm.h <= 0:
@@ -518,11 +511,8 @@ def _fallback_node_svg(
         f'font-size="12" fill="#991B1B">{label}</text>'
     )
     extra_attrs = (
-        [
-            f'{_SOURCE_PROXY_ATTRIBUTE}="{_SOURCE_PROXY_KIND}"',
-            f'{_EXTERNAL_LINKED_IMAGE_PROXY_ATTRIBUTE}="true"',
-        ]
-        if source_proxy
+        [f'{_EXTERNAL_LINKED_IMAGE_PROXY_ATTRIBUTE}="true"']
+        if linked_image
         else None
     )
     return _wrap_shape_group(
@@ -562,13 +552,13 @@ def _convert_shape(node: ShapeNode, ctx: AssemblyContext, *, top_level: bool) ->
             ctx.diagnose(
                 "linked-image-proxy",
                 str(exc),
-                "retain the complete source object as a non-editable proxy",
+                "replace the unresolved linked image with a visible placeholder",
             )
             return _fallback_node_svg(
                 node,
                 ctx,
                 top_level=top_level,
-                source_proxy=True,
+                linked_image=True,
             )
         except (ValueError, MediaResolutionError) as exc:
             if ctx.strict:
@@ -582,14 +572,8 @@ def _convert_shape(node: ShapeNode, ctx: AssemblyContext, *, top_level: bool) ->
             if blip_result.external_linked:
                 ctx.diagnose(
                     "linked-image-proxy",
-                    "Externally linked image fills are source-backed",
-                    "retain the complete source object as a non-editable proxy",
-                )
-                return _fallback_node_svg(
-                    node,
-                    ctx,
-                    top_level=top_level,
-                    source_proxy=True,
+                    "The external image link is not reproduced",
+                    "render the embedded image fill instead",
                 )
             _diagnose_picture_result(ctx, blip_result)
             if blip_result.svg:
@@ -666,15 +650,6 @@ def _convert_shape(node: ShapeNode, ctx: AssemblyContext, *, top_level: bool) ->
             node.inherited_lst_styles,
         )
     )
-    export_tx_body = (
-        source_tx_body
-        if (
-            ctx.preserve_placeholder_inheritance
-            and node.placeholder is not None
-            and source_tx_body is not None
-        )
-        else metadata_tx_body
-    )
     has_run_effects = local_has_run_effects or inherited_has_run_effects
     if geom is not None and has_run_effects:
         if is_vertical:
@@ -750,19 +725,19 @@ def _convert_shape(node: ShapeNode, ctx: AssemblyContext, *, top_level: bool) ->
         else _counter_reflected_text_svg(text_result.svg, node.xfrm)
     )
 
-    warp = export_tx_body.find("a:bodyPr/a:prstTxWarp", NS) if export_tx_body is not None else None
+    warp = metadata_tx_body.find("a:bodyPr/a:prstTxWarp", NS) if metadata_tx_body is not None else None
     warped = warp is not None and warp.get("prst") not in {None, "textNoShape"}
     # Relationship ids are local to the original slide. Rebuilding a run
     # must resolve its target rather than copying the id into a new part.
     can_restore_body = (
-        export_tx_body is not None and geom is not None and bool(geom_xml)
-        and not text_result.contains_inline_formula and not has_relationship_attributes(export_tx_body)
+        metadata_tx_body is not None and geom is not None and bool(geom_xml)
+        and not text_result.contains_inline_formula and not has_relationship_attributes(metadata_tx_body)
     )
     if warped and not can_restore_body:
         ctx.diagnose(
             "native-text-warp-unavailable",
             f"Rebuilding this shape will lose prstTxWarp {warp.get('prst')} because its txBody cannot be reused",
-            "keep the source object unchanged to retain its warp",
+            "retain the unwarped editable text preview",
         )
     if is_vertical and warped and can_restore_body:
         # Keep the vertical preview and native warp on a single editable shape.
@@ -799,13 +774,10 @@ def _convert_shape(node: ShapeNode, ctx: AssemblyContext, *, top_level: bool) ->
     if can_restore_body:
         inner_parts.append(
             _txbody_metadata(
-                export_tx_body,
+                metadata_tx_body,
                 visible_text_svg,
             )
         )
-    placeholder_sp_pr = _placeholder_sp_pr_metadata(node, ctx)
-    if placeholder_sp_pr:
-        inner_parts.append(placeholder_sp_pr)
     if visible_text_svg:
         inner_parts.append(visible_text_svg)
     inner = "\n".join(inner_parts) if inner_parts else ""
@@ -1223,29 +1195,6 @@ def _txbody_metadata(
     return (
         '<metadata data-pptx-part="txbody" data-pptx-encoding="base64" '
         f'data-pptx-text-sha256="{digest}">{encoded}</metadata>'
-    )
-
-
-def _placeholder_sp_pr_metadata(
-    node: ShapeNode,
-    ctx: AssemblyContext,
-) -> str:
-    """Preserve relationship-free local placeholder geometry for inheritance."""
-    if (
-        not ctx.preserve_placeholder_inheritance
-        or node.placeholder is None
-        or node.kind != SHAPE
-    ):
-        return ""
-    sp_pr = node.xml.find("p:spPr", NS)
-    if sp_pr is None or has_relationship_attributes(sp_pr):
-        return ""
-    raw = ET.tostring(sp_pr, encoding="utf-8")
-    return (
-        '<metadata data-pptx-part="placeholder-sppr" '
-        'data-pptx-encoding="base64" '
-        f'data-pptx-ooxml-sha256="{hashlib.sha256(raw).hexdigest()}">'
-        f'{base64.b64encode(raw).decode("ascii")}</metadata>'
     )
 
 
@@ -1773,13 +1722,13 @@ def _convert_picture(node: ShapeNode, ctx: AssemblyContext, *, top_level: bool) 
         ctx.diagnose(
             "linked-image-proxy",
             str(exc),
-            "retain the complete source picture as a non-editable proxy",
+            "replace the unresolved linked picture with a visible placeholder",
         )
         return _fallback_node_svg(
             node,
             ctx,
             top_level=top_level,
-            source_proxy=True,
+            linked_image=True,
         )
     except MediaResolutionError as exc:
         if ctx.strict:
@@ -1809,9 +1758,6 @@ def _convert_picture(node: ShapeNode, ctx: AssemblyContext, *, top_level: bool) 
     picture_attrs = {**_object_metadata(node, ctx), **effect_metadata}
     group_attrs = _metadata_group_attrs(effect_metadata)
     if result.external_linked:
-        group_attrs.append(
-            f'{_SOURCE_PROXY_ATTRIBUTE}="{_SOURCE_PROXY_KIND}"'
-        )
         group_attrs.append(
             f'{_EXTERNAL_LINKED_IMAGE_PROXY_ATTRIBUTE}="true"'
         )
@@ -1976,22 +1922,12 @@ def _convert_graphic_fallback(node: ShapeNode, ctx: AssemblyContext,
                 if payload_metadata
                 else rendered
             )
-            roundtrip_metadata, roundtrip_attrs = (
-                _roundtrip_graphic_frame_metadata(
-                    node,
-                    ctx,
-                    inner,
-                    top_level=top_level,
-                )
-            )
-            if roundtrip_metadata:
-                inner = f"{roundtrip_metadata}\n{inner}"
             return _wrap_shape_group(
                 inner,
                 node,
                 ctx,
                 top_level=top_level,
-                extra_attrs=replacement_attrs + roundtrip_attrs,
+                extra_attrs=replacement_attrs,
             )
 
     preview_svg = ""
@@ -2040,10 +1976,7 @@ def _convert_graphic_fallback(node: ShapeNode, ctx: AssemblyContext,
                 + "\n"
                 + _graphic_preview_label(node, "ole preview")
             )
-            return _wrap_shape_group(
-                labelled, node, ctx, top_level=top_level,
-                extra_attrs=[f'{_SOURCE_PROXY_ATTRIBUTE}="native-restore"'],
-            )
+            return _wrap_shape_group(labelled, node, ctx, top_level=top_level)
 
     if preview_svg:
         labelled = (
@@ -2054,10 +1987,7 @@ def _convert_graphic_fallback(node: ShapeNode, ctx: AssemblyContext,
                 f"{uri.rsplit('/', 1)[-1]} preview",
             )
         )
-        return _wrap_shape_group(
-            labelled, node, ctx, top_level=top_level,
-            extra_attrs=[f'{_SOURCE_PROXY_ATTRIBUTE}="native-restore"'],
-        )
+        return _wrap_shape_group(labelled, node, ctx, top_level=top_level)
 
     if ctx.render_graphic_previews:
         ctx.diagnose(
@@ -2082,10 +2012,7 @@ def _convert_graphic_fallback(node: ShapeNode, ctx: AssemblyContext,
         node,
         ctx,
         top_level=top_level,
-        extra_attrs=chart_replacement_attrs + (
-            [] if 'data-pptx-replace-with="chart"' in chart_replacement_attrs
-            else [f'{_SOURCE_PROXY_ATTRIBUTE}="native-restore"']
-        ),
+        extra_attrs=chart_replacement_attrs,
     )
 
 
@@ -2110,174 +2037,6 @@ def _replacement_payload_metadata(payload: object) -> str:
         '<metadata type="application/json">'
         f'{_xml_text_escape(payload_json)}</metadata>'
     )
-
-
-def _package_rels_path(part_name: str) -> str:
-    parent, name = posixpath.split(part_name)
-    return f"{parent}/_rels/{name}.rels" if parent else f"_rels/{name}.rels"
-
-
-def _package_content_types(ctx: AssemblyContext) -> tuple[dict[str, str], dict[str, str]]:
-    payload = ctx.pkg.read_part_bytes("[Content_Types].xml")
-    if payload is None:
-        raise RuntimeError("source package has no [Content_Types].xml")
-    try:
-        root = ET.fromstring(payload)
-    except ET.ParseError as exc:
-        raise RuntimeError("source package content types are malformed") from exc
-    defaults = {
-        item.attrib.get("Extension", "").lower(): item.attrib.get("ContentType", "")
-        for item in root.findall(f"{{{NS['ct']}}}Default")
-    }
-    overrides = {
-        item.attrib.get("PartName", "").lstrip("/"): item.attrib.get("ContentType", "")
-        for item in root.findall(f"{{{NS['ct']}}}Override")
-    }
-    return defaults, overrides
-
-
-def _roundtrip_chart_package(
-    node: ShapeNode,
-    ctx: AssemblyContext,
-    graphic_data: ET.Element | None,
-) -> dict[str, Any] | None:
-    """Collect the closed source chart dependency graph for exact round-trip."""
-    if not ctx.preserve_placeholder_inheritance or graphic_data is None:
-        return None
-    chart_ref = graphic_data.find(f"{{{CHART_URI}}}chart")
-    if chart_ref is None:
-        return None
-    rel_id = chart_ref.attrib.get(f"{{{NS['r']}}}id")
-    chart_part = ctx.slide_part.resolve_rel(rel_id or "")
-    if not chart_part or not chart_part.startswith("ppt/charts/"):
-        return None
-
-    try:
-        defaults, overrides = _package_content_types(ctx)
-        pending = [chart_part]
-        seen: set[str] = set()
-        parts: list[dict[str, str]] = []
-        while pending:
-            part_name = pending.pop()
-            if part_name in seen:
-                continue
-            if not part_name.startswith(
-                ("ppt/charts/", "ppt/embeddings/", "ppt/theme/")
-            ):
-                return None
-            payload = ctx.pkg.read_part_bytes(part_name)
-            if payload is None:
-                return None
-            seen.add(part_name)
-            content_type = overrides.get(part_name) or defaults.get(
-                posixpath.splitext(part_name)[1].lstrip(".").lower(),
-                "",
-            )
-            parts.append({
-                "content_type": content_type,
-                "encoding": "base64",
-                "name": part_name,
-                "payload": base64.b64encode(payload).decode("ascii"),
-                "sha256": hashlib.sha256(payload).hexdigest(),
-            })
-
-            rels_name = _package_rels_path(part_name)
-            rels_payload = ctx.pkg.read_part_bytes(rels_name)
-            if rels_payload is None:
-                continue
-            try:
-                rels_root = ET.fromstring(rels_payload)
-            except ET.ParseError:
-                return None
-            for relationship in rels_root.findall(
-                f"{{{NS['rel']}}}Relationship"
-            ):
-                if relationship.attrib.get("TargetMode") == "External":
-                    return None
-                target = relationship.attrib.get("Target")
-                if not target:
-                    return None
-                resolved = posixpath.normpath(
-                    posixpath.join(posixpath.dirname(part_name), target)
-                ).lstrip("/")
-                if resolved.startswith("../"):
-                    return None
-                pending.append(resolved)
-            parts.append({
-                "content_type": "",
-                "encoding": "base64",
-                "name": rels_name,
-                "payload": base64.b64encode(rels_payload).decode("ascii"),
-                "sha256": hashlib.sha256(rels_payload).hexdigest(),
-            })
-    except RuntimeError:
-        return None
-
-    frame = copy.deepcopy(node.xml)
-    nv_pr = frame.find("p:nvGraphicFramePr/p:nvPr", NS)
-    custom_data = nv_pr.find("p:custDataLst", NS) if nv_pr is not None else None
-    if custom_data is not None:
-        nv_pr.remove(custom_data)
-    relationship_attrs = [
-        (owner, name)
-        for owner in frame.iter()
-        for name in owner.attrib
-        if isinstance(name, str) and name.startswith(f"{{{NS['r']}}}")
-    ]
-    if len(relationship_attrs) != 1 or relationship_attrs[0][0].tag != f"{{{CHART_URI}}}chart":
-        return None
-    frame_payload = ET.tostring(frame, encoding="utf-8")
-    return {
-        "chart_part": chart_part,
-        "frame": {
-            "encoding": "base64",
-            "payload": base64.b64encode(frame_payload).decode("ascii"),
-            "sha256": hashlib.sha256(frame_payload).hexdigest(),
-        },
-        "parts": sorted(parts, key=lambda item: item["name"]),
-    }
-
-
-def _roundtrip_graphic_frame_metadata(
-    node: ShapeNode,
-    ctx: AssemblyContext,
-    visible_markup: str,
-    *,
-    top_level: bool,
-) -> tuple[str, list[str]]:
-    """Preserve one relationship-free native frame behind its SVG fallback."""
-    if not ctx.preserve_placeholder_inheritance or not top_level:
-        return "", []
-    native_frame = copy.deepcopy(node.xml)
-    nv_pr = native_frame.find("p:nvGraphicFramePr/p:nvPr", NS)
-    custom_data = (
-        nv_pr.find("p:custDataLst", NS)
-        if nv_pr is not None else None
-    )
-    if custom_data is not None:
-        # Office tags are non-visual, slide-relationship-bound metadata. The
-        # validated source package sidecar retains them; the portable native
-        # frame omits them so it stays relationship-free on a regenerated slide.
-        nv_pr.remove(custom_data)
-    if has_relationship_attributes(native_frame):
-        return "", []
-    raw = ET.tostring(native_frame, encoding="utf-8")
-    transform = node.xfrm.to_svg_transform()
-    fallback_hash = svg_native_fallback_markup_fingerprint(
-        visible_markup,
-        root_transform=transform,
-        external_markup="".join(ctx.defs),
-    )
-    metadata = (
-        '<metadata data-pptx-part="roundtrip-graphic-frame" '
-        'data-pptx-encoding="base64" '
-        f'data-pptx-ooxml-sha256="{hashlib.sha256(raw).hexdigest()}">'
-        f'{base64.b64encode(raw).decode("ascii")}</metadata>'
-    )
-    return metadata, [
-        'data-pptx-roundtrip-object="graphic-frame"',
-        f'{NATIVE_FALLBACK_SHA256_ATTR}="{fallback_hash}"',
-    ]
 
 
 def _render_graphic_table(
@@ -2348,30 +2107,12 @@ def _render_graphic_chart(
     )
     replacement_attrs: list[str] = ['data-pptx-import-source="pptx"']
     payload_metadata = ""
-    source_package = _roundtrip_chart_package(
-        node,
-        ctx,
-        graphic_data,
-    )
-    if result.native_payload or source_package is not None:
-        payload = result.native_payload or {
-            "height": round(node.xfrm.h, 3),
-            "width": round(node.xfrm.w, 3),
-            "x": round(node.xfrm.x, 3),
-            "y": round(node.xfrm.y, 3),
-        }
-        if node.name and not payload.get("name"):
-            payload["name"] = node.name
-        if source_package is not None:
-            payload["source_package"] = source_package
-            replacement_attrs.append(
-                'data-pptx-roundtrip-object="source-chart-package"'
-            )
-        payload_metadata = _replacement_payload_metadata(payload)
+    if result.native_payload:
+        if node.name and not result.native_payload.get("name"):
+            result.native_payload["name"] = node.name
+        payload_metadata = _replacement_payload_metadata(result.native_payload)
         replacement_attrs.append('data-pptx-replace-with="chart"')
         replacement_attrs.append('data-pptx-native-authority="json"')
-        if not result.native_payload:
-            replacement_attrs.append(f'{_SOURCE_PROXY_ATTRIBUTE}="native-restore"')
     elif result.native_status:
         replacement_attrs.append(
             'data-pptx-replacement-status="'

@@ -13,7 +13,7 @@ The tracked built-in [`decks_index.json`](./decks_index.json) maps `deck_id → 
 
 ## Selection and installation
 
-Selection and installation follow [`routing.md`](../../workflows/routing.md) §6 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md).
+Selection and installation follow [`routing.md`](../../workflows/routing.md) §5 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md).
 
 ## `design_spec.md` contract
 

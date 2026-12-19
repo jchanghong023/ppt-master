@@ -78,10 +78,7 @@ python3 -m pip install -r "<installed-skill-dir>/requirements.txt"
 
 **可选。** 默认走**自由设计**——不需要模板,可以直接跳到下一节。只有当 deck 必须复用品牌身份、沟通与设计方法、固定版式或重复使用的 Deck 应用时,才需要模板。
 
-| 手里有什么 | 怎么用 |
-|---|---|
-| 已有 `.pptx`，想保留原生页面设计 | 把 `.pptx` 和新材料交给 AI，说「把这些内容填进这份 PPT，保留原设计」。[Edit Native PPTX](../../skills/ppt-master/workflows/edit-native-pptx.md) 只编辑计划中的页面，未改页面逐字节保留。 |
-| 内置模板或已有的兼容 Brand、Style、Layout、Deck 工作区 | 在 Default Generate 中选择已登记的模板，或提供精确工作区根目录。原始 `.pptx` 不是 Generate 模板工作区。 |
+在 Default Generate 中选择已登记的模板，或提供已有兼容 Brand、Style、Layout 或 Deck 工作区的精确根目录。原始 `.pptx` 是源材料，不是模板工作区。
 
 Default Generate 在 Stage 1 同屏确认模板选择与沟通契约，在最终 Stage 2 之前安装所选工作区。只提供一个根目录时可预选；多个根目录只作为未选候选。Quick 跳过选择界面，直接校验并使用请求中给出的精确根目录；没有就走自由设计。两种模式都不会把裸模板名或内层 `templates/` 目录当作工作区选择。
 
@@ -97,7 +94,7 @@ Default Generate 在 Stage 1 同屏确认模板选择与沟通契约，在最终
 
 准备好上面的环境和工作目录后，整个流程就三步：
 
-1. **把 Agent 可读取的源材料交给它**——PDF、DOCX、Markdown、网址，或直接粘贴的文字都可以。放在 `<工作目录>/inputs/` 之类的目录即可，不需要先手工创建最终的 `projects/<name>/`。
+1. **把 Agent 可读取的源材料交给它**——PDF、DOCX、PPTX、Markdown、网址，或直接粘贴的文字都可以。放在 `<工作目录>/inputs/` 之类的目录即可，不需要先手工创建最终的 `projects/<name>/`。如果要保留 PPTX 的页数、页序和逐页措辞，只重做视觉设计，请要求[美化](../../skills/ppt-master/workflows/profiles/beautify-pptx.md)。
 2. **在对话里告诉 AI** 要把什么做成 deck。[Default Generate Step 2](../../skills/ppt-master/workflows/generate-pptx.md)或[Quick 初始化](../../skills/ppt-master/workflows/profiles/quick-generate.md)会在工作目录的 `projects/` 下创建活动项目，并报告精确项目路径。存在文件型材料时才导入；直接粘贴的文字保留在对话上下文，不需要导入。Default 随后进入 Stage 1，同时确认沟通契约与自由设计/模板使用；Quick 会跳过这些确认阶段。Default 只附上一个精确工作区 root 时，页面可默认进入模板模式并预选该路径：
    ```
    你：用 <报告文件路径.pdf> 做一份 PPT
@@ -167,14 +164,14 @@ PPT Master 最初是纯对话设计;可视化编辑是在很多用户提出后�
 
 ## 旁白与视频
 
-把演讲者备注按页生成语音旁白,把音频嵌回 PPTX,再用 PowerPoint 导出带旁白的 MP4——无需第三方工具。
+对 PPT Master 生成项目，可按页把演讲者备注合成为旁白，重新导出带内嵌音频的文稿，再用 Windows PowerPoint 导出带同步旁白的 MP4。
 
 ```
 你：给这个 PPT 生成音频,并把音频嵌回重新导出
 你：给这个 PPT 生成音频
 ```
 
-旁白默认用 `edge-tts`(约 90 种语区);需要更高质量音色可配置云端 provider。AI 会按 deck 语言推荐音色,生成前只问你一次。
+旁白默认使用 `edge-tts`（约 90 种语区），也可以配置云端服务商。Default 会一次确认旁白设置；Quick 会直接补齐未指定的设置。
 
 完整说明 → [音频旁白与视频导出](./audio-narration.md)
 
@@ -194,7 +191,7 @@ PPT Master 最初是纯对话设计;可视化编辑是在很多用户提出后�
 
 | 情况 | 先试这个 |
 |---|---|
-| AI 跑偏或漏了步骤 | 让它重新读 `skills/ppt-master/SKILL.md`、`skills/ppt-master/workflows/routing.md` 和已选路线的权威文档。 |
+| AI 跑偏或漏了步骤 | 让它重新读 `skills/ppt-master/SKILL.md`、`skills/ppt-master/workflows/routing.md` 和所选生成流程的权威文档。 |
 | 视觉质量不理想 | 指出具体页码，说明希望怎么改。可以附上风格参考图，需要定制配图时再开启 AI 生图。 |
 | 文字溢出或元素重叠 | 重跑那一页,或用实时预览修;详见 [FAQ](./faq.md)。 |
 | 没有生图 API key | Agent host 提供原生生图时直接使用,否则零配置网络图片搜索仍可用;见 [FAQ](./faq.md)。 |

@@ -113,7 +113,7 @@
 
 使用方式上，它作为一套工作流运行在具备 Agent 能力的 AI 工具中：只需在对话框里说一句"用这份 PDF 做一份 PPT"，它就会在本机完成分析、设计与导出，生成原生可编辑的 `.pptx`。全程无需写代码，你只做三件事——装 Python、装一个 AI 工具、把材料放进来。
 
-从源材料生成新演示文稿时，可以自由设计，也可以选用[已有模板工作区](./docs/zh/templates-guide.md)。如果要保留现有 `.pptx` 的设计，就用 Edit Native PPTX 填入新内容，或为成品追加原生转场、动画和旁白。每条路线怎么用 → [快速入门](./docs/zh/getting-started.md)。
+可以用文档（包括已有的 `.pptx`）作为源材料，自由设计或选用[已有模板工作区](./docs/zh/templates-guide.md)生成新演示文稿。生成的文稿可以包含原生转场、动画和旁白。若要在不重做页面的情况下修改已有文件，请使用 PowerPoint。详见[快速入门](./docs/zh/getting-started.md)。
 
 在这份原生深度之上，这个形态还带来三个承诺：
 
@@ -302,7 +302,7 @@ pip install -r requirements.txt
 
 **先在 Agent 里打开项目文件夹：** 目标是让 AI 工作在上一步解压 / 克隆出来的 `ppt-master` 目录里——IDE 类工具通过菜单 **文件 → 打开文件夹**（File → Open Folder）打开它，AI 聊天面板通常在侧边栏；CLI 类工具先 `cd ppt-master` 再启动。之后的一切都在聊天里完成。
 
-**提供原始材料（推荐）：** 将 PDF、DOCX、图片等文件放入 `projects/` 目录下，在 AI 聊天面板中告诉它使用哪些文件。获取路径的最快方式：在文件管理器或 IDE 侧边栏中右键文件 → **复制路径**（Copy Path / Copy Relative Path），直接粘贴进聊天框。
+**提供原始材料（推荐）：** 将 PDF、DOCX、PPTX、图片等文件放入 `projects/` 目录。用宿主的技能命令显式调用 PPT Master（例如 Claude Code 中本地安装后输入 `/ppt-master`）；如果直接从仓库使用，可以请 Agent 先读 `skills/ppt-master/SKILL.md`。请求里附上材料路径：右键文件选择**复制路径**（Copy Path / Copy Relative Path）即可。
 
 ```
 你：请用 projects/q3-report/sources/report.pdf 这份文件生成一份 PPT
@@ -336,7 +336,7 @@ AI 全程处理——内容分析、视觉设计、SVG 生成、PPTX 导出。
 
 > **输出说明：** 成品保存为 `exports/<name>_<timestamp>.pptx`，是可直接编辑的原生 DrawingML；默认流程还会在 `svg_final/` 生成自包含的页面预览。图表和表格默认导出为可逐形状编辑的对象；加 `--native-charts-and-tables` 可得到带数据源、支持**编辑数据**的 PowerPoint 原生 Chart / Table 对象，另存为 `_native_charts_tables.pptx`。公式编译为 PowerPoint 2010+ 可编辑的 OMML。备份、备注 / 动画 / 旁白开关，以及非 PowerPoint 客户端的边界 → [常见问题](./docs/zh/faq.md)。
 
-> **已有一份想复用的 `.pptx`？** 把 deck 连同素材给 AI，说「套模板」即可——Edit Native PPTX 会保留原设计，逐字节保留未改页面，只编辑选中页面，支持选页/重排，并可添加讲稿或旁白。详见 [常见问题](./docs/zh/faq.md) 与 [工作流](./skills/ppt-master/workflows/edit-native-pptx.md)。
+> **已有一份 `.pptx`？** 可以把它当素材生成新文稿，也可以说「美化这份 PPT，文字别动」，保留页数、页序与逐页措辞，重新设计页面。详见[常见问题](./docs/zh/faq.md)。
 
 > **遇到问题？** AI 迷失上下文时，让它先读 `skills/ppt-master/SKILL.md`；其他问题查看 **[常见问题](./docs/zh/faq.md)** — 涵盖模型选择、排版问题、导出异常等，基于真实用户反馈持续更新。
 

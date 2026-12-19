@@ -18,7 +18,7 @@ PowerPoint intent
     ↔ DrawingML / PPTX package semantics
 ```
 
-Some PowerPoint features have no honest SVG equivalent. They are shown as sidecar/package features, direct-PPTX preservation features, or unsupported features instead of being forced into decorative SVG metadata.
+Some PowerPoint features have no honest SVG equivalent. They are shown as sidecar/package features or unsupported features instead of being forced into decorative SVG metadata.
 
 ## How to read the tables
 
@@ -31,7 +31,6 @@ Each row owns one PowerPoint capability. The mapping cardinality is not always o
 | `Approximate` | PowerPoint has no exact counterpart; review the generated PPTX when the effect is material. |
 | `Bake-required` | Pre-render to an image or rebuild with supported explicit geometry. |
 | `Sidecar/package` | The capability belongs to a project sidecar or PPTX package writer, not the SVG page design. |
-| `Direct preservation` | A direct-PPTX workflow may retain the source OOXML; the main SVG compiler does not recreate it. |
 | `Unsupported` | The main generation route has no registered mapping and must not guess. |
 
 “Import” below means a semantic projection produced by the PPTX-to-SVG route, not recovery of an original SVG or absent design intent. It does not promise the original `<defs>` graph, `<use>` structure, path commands, or `<tspan>` layout.
@@ -52,7 +51,7 @@ See [`canvas-formats.md`](../skills/ppt-master/references/canvas-formats.md) for
 
 ## 2. Master, Layout, background, and placeholder features
 
-**Route boundary**: Free-design and Brand/Style-only projects in the main SVG pipeline remain on `pptx_structure.mode: flat` from planning through export. Repeated logos, footers, or layouts never cause export to switch to `structured`, promote content into a Master/Layout, infer placeholders, or deduplicate objects. To generate reusable native Masters, Layouts, or placeholders, use an [existing compatible Layout or Deck workspace](./templates-guide.md). The minimal Master and Blank Layout emitted by flat export are PPTX package scaffolding, not a design master derived from the slides. Filling new content into a raw PPTX while preserving its design belongs to [`edit-native-pptx`](../skills/ppt-master/workflows/edit-native-pptx.md).
+**Structure boundary**: Free-design and Brand/Style-only projects in the main SVG pipeline remain on `pptx_structure.mode: flat` from planning through export. Repeated logos, footers, or layouts never cause export to switch to `structured`, promote content into a Master/Layout, infer placeholders, or deduplicate objects. To generate reusable native Masters, Layouts, or placeholders, use an [existing compatible Layout or Deck workspace](./templates-guide.md). The minimal Master and Blank Layout emitted by flat export are PPTX package scaffolding, not a design master derived from the slides.
 
 | PowerPoint feature | Project representation | PPTX result | Import and fidelity | Validation boundary |
 |---|---|---|---|---|
@@ -78,7 +77,7 @@ See [`canvas-formats.md`](../skills/ppt-master/references/canvas-formats.md) for
 | Media placeholder | One image or supported crop carrier | `p:ph` type `media` | Native placeholder binding only | It does not synthesize video or audio from decorative SVG content |
 | Empty text placeholder | Empty or whitespace-only marked text carrier | Invisible U+200B run at the legal 1 pt minimum, producing one native text shape | `Native-stable` | Do not add a dummy dash, sub-1 pt text, or background-colored visible glyph |
 | Page role such as cover/content/ending | Flat-route root `data-pptx-page-role` compiler hint | Routing/validation hint; not a native PowerPoint page type | No independent OOXML object | Structured pages use explicit Master/Layout identity instead |
-| Slide sections and custom shows | No SVG mapping | Not authored by the main generation route | `Direct preservation` where a source-preserving workflow owns them | Do not encode them as visual metadata |
+| Slide sections and custom shows | No SVG mapping | Not generated | `Unsupported` | Do not encode them as visual metadata |
 
 The exact structured metadata and slot grammar live in the [PPTX Structure Interface](../skills/ppt-master/references/pptx-structure-interface.md#1-pptx-structure-routing).
 
@@ -93,21 +92,21 @@ Internal identifiers and PowerPoint display names are separate concerns: Master 
 | Circle or ellipse | `<circle>` or `<ellipse>` | `a:prstGeom prst="ellipse"` | `Native-stable` | Bounds and radii must be finite and positive where required |
 | Straight line | `<line>` | Editable line/freeform shape | `Native-normalized` | Browser-only line effects are rejected |
 | Arrowhead line | `<line>` or supported path, including an unfilled open preset stroke such as `arc` with `--marker-start` / `--marker-end` | Native DrawingML line head/tail ends | `Native-normalized`; marker size is approximate | Use a page-local marker on one visible open stroke. Filled, closed and clip-path presets reject markers. |
-| Native connector | Compact project-authored preset group with connector metadata and direct visible paths | `p:cxnSp` | `Native-stable`; imported connectors retain the expanded round-trip evidence needed for source topology | Must follow the registered preset/connector schema (`fill="none"` plus visible stroke; newly authored connectors stay unconnected) |
+| Native connector | Compact project-authored preset group with connector metadata and direct visible paths | `p:cxnSp` | `Native-stable`; bindings can be rebuilt when their endpoints resolve to visible shapes in the SVG | Must follow the registered preset/connector schema (`fill="none"` plus visible stroke; newly authored connectors stay unconnected) |
 | Freeform shape | `<path>` | `p:sp` with `a:custGeom` | `Native-normalized`; imported custom geometry reconstructs as a path and SVG arcs convert to cubic segments | Path commands and coordinates must be finite and valid |
 | Materialized Merge Shapes result | Ordinary `<path>` output from `shape_boolean_svg.py` (`render` or inline-JSON `render-spec`, including `partition`, `exclude_cutters`, `fills`, `shared`/`$ref`, and operand `rotate`); Fragment/Partition return sibling paths; `--as-clip-path` emits a `<defs><clipPath>` mask definition for `<image clip-path>` (§5) | One `p:sp` with `a:custGeom` per returned shape path (under `--as-clip-path`, the SVG `<clipPath>` definition feeds `<image clip-path>` → `p:pic/p:spPr/a:custGeom` per §5) | `Native-normalized`; imports as final freeform geometry, not replayable operation history | Supported closed geometry or horizontal implicit-LTR direct text with an exact resolvable font face; text becomes glyph geometry, the first source owns style/order, ordinary shape mode emits no clip, mask, or explicit fill rule, and `--as-clip-path` requires one hole-free closed contour |
 | Polygon | `<polygon>` | Closed custom geometry | `Native-normalized` | Points must be finite and valid |
 | Polyline | `<polyline>` | Open custom geometry | `Native-normalized` | Points use the same finite, registered grammar as other generated geometry |
 | PowerPoint preset shape | Registry-generated compact `<g>` from `preset_shape_svg.py` (`deg`/`%` adjustments, center `--rotate`, solid/gradient/pattern fill, solid/gradient/dash stroke, optional direct shadow/glow filter) and direct visible `<path>` children; `--as-clip-path` emits a standalone `<defs><clipPath>` mask definition for `<image clip-path>` (§5) | One editable preset `p:sp` (`a:prstGeom`; ordinary presets fall back losslessly to `a:custGeom` under non-uniform scaling while aspect-sensitive presets fail preflight), with native `a:gradFill`/`a:pattFill` and at most one native effect in `p:spPr/a:effectLst` (`--as-clip-path` does not emit a preset `p:sp`; when referenced by `<image clip-path>`, it exports as `p:pic/p:spPr/a:custGeom` per §5) | Preset identity and adjustments can survive import/export; multi-path gradient presets are `Native-normalized`; effects follow the shared fidelity row below | Quality check and export rerender the registry dynamically; non-uniform `scale(sx sy)` on aspect-sensitive presets is rejected; authored-preset filter references are shape-only; canonical authoring has no hidden carrier, preview wrapper, or stored preview hash; `--as-clip-path` requires one hole-free closed contour whose post-rotation bounds stay inside its frame |
-| Imported preset shape | Expanded import/round-trip group with a hidden native carrier, visible preview evidence, and freshness metadata | Restored preset when the payload is valid and unchanged | `Native-stable` within the import contract | Unsupported presets remain explicit diagnostic fallbacks, not guessed geometry |
+| Imported preset shape | Expanded group with a hidden native carrier, visible preview evidence, and freshness metadata | Native preset when the metadata is valid and matches the preview | `Native-stable` within the import contract | Unsupported presets remain explicit diagnostic fallbacks, not guessed geometry |
 | Action button shape | Compact authored `actionButton*` preset group | Visual preset geometry only | Shape geometry can round-trip | No click action, navigation target, or hyperlink is created |
 | Group | `<g>` | `p:grpSp`, or a documented flatten/collapse for a special carrier | Grouped content can reconstruct as `<g>` | Structural atoms and placeholder contracts override ordinary grouping |
 | Reused local symbol | Registered same-document `<use>` contract or project icon placeholder | Expanded editable shapes in the generated slide | Original symbol graph is not promised on import | External use, unsupported symbol features, and structural metadata reuse are rejected |
 | Icon / imported vector | `<use data-icon="library/name">` resolved by the project icon pipeline (`icon_sync.py` + `icon_sync.py search`); workspace-owned imported vectors use `imported/<name>` | Editable vector primitives/group after expansion (preserving stroke `round` caps/joins on `tabler-outline` and normalizing `evenodd` holes on `chunk-filled`) | Reconstructed geometry, not the original library reference | Identifiers are case-sensitive; imported assets exist once at workspace-root `icons/imported/<name>.svg` |
-| SmartArt / DiagramML | No main SVG object mapping | Main redesign route may rebuild the meaning with ordinary shapes | `Direct preservation` on unchanged native PPTX slides; visual import yields a preview or explicit fallback | Do not label a decorative group as native SmartArt |
+| SmartArt / DiagramML | No native SVG object mapping | Generate can rebuild the meaning with ordinary shapes | Visual import yields a preview or explicit fallback | Do not label a decorative group as native SmartArt |
 
 Project-authored presets deliberately use a compact representation, while PPTX
-import keeps the expanded evidence needed for lossless round-trip decisions.
+import uses expanded metadata to represent supported preset geometry.
 The exact machine contract remains in
 [`shared-standards-core.md`](../skills/ppt-master/references/shared-standards-core.md), and
 preset selection and authoring behavior are documented in
@@ -125,18 +124,18 @@ preset selection and authoring behavior are documented in
 | Font size | Finite unitless SVG pixels, for example `font-size="24"` | DrawingML hundredths of a point (`1 px = 0.75 pt`, quantized to `0.1 pt` precision) | `Native-stable` after unit conversion | Generated authoring uses only unitless px; registered legacy units are compatible input and warn, while unknown units error; DrawingML minimum is 1 pt |
 | Font weight | Registered `font-weight` on `<text>`/`<tspan>` | DrawingML regular/bold run switch | `Native-normalized`; numeric weights collapse to the DrawingML boolean boundary | The exact value grammar and aliases belong to [`svg-effects.md` §6.7](../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
 | Italic, underline, and strike | Registered `font-style` / `text-decoration` on `<text>`/`<tspan>` | DrawingML italic, underline, and strike run properties | `Native-stable` for registered tokens | Unknown tokens are rejected; the exact grammar belongs to [`svg-effects.md` §6.7](../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
-| Superscript and subscript in ordinary text | Exact direct `baseline-shift="super|sub"` on `<tspan>`; an explicit run `font-size` remains independent | Editable ordinary-text `a:rPr@baseline` at `30000` / `-25000`; no automatic font-size reduction | Forward export is native. PPTX-to-SVG does not reconstruct baseline shift in visible SVG; unchanged imported `txBody` metadata and Edit Native PPTX can still retain the source run | Inline style, other elements, numeric offsets, and combination with an inline formula marker are rejected; structured mathematics uses editable OMML, while a Unicode glyph remains literal text |
+| Superscript and subscript in ordinary text | Exact direct `baseline-shift="super|sub"` on `<tspan>`; an explicit run `font-size` remains independent | Editable ordinary-text `a:rPr@baseline` at `30000` / `-25000`; no automatic font-size reduction | Forward export is native. PPTX-to-SVG does not reconstruct baseline shift in visible SVG | Inline style, other elements, numeric offsets, and combination with an inline formula marker are rejected; structured mathematics uses editable OMML, while a Unicode glyph remains literal text |
 | Solid/gradient text fill and transparency | Canonical solid/gradient fill plus run alpha | DrawingML run fill and alpha | `Native-normalized` | Use the semantic alpha channel, not an unregistered CSS effect |
 | Picture or texture text fill | `<text>` / non-positional `<tspan>` fill referencing one annotated single-image pattern | Editable DrawingML run `a:blipFill` with native stretch or tile | Forward export is native; stretch is `Native-normalized`, tile scale/phase may normalize; reverse import does not reconstruct the fill yet | Requires `data-pptx-text-image-fill="stretch|tile"`, one direct valid image, and no image clip/filter/mask/transform; see [`svg-effects.md` §6.3](../skills/ppt-master/references/svg-effects.md#63-gradients-and-paint-effects) |
 | Text outline | Registered stroke on text | DrawingML run outline | `Native-normalized` | Direct or inherited `stroke-miterlimit` is unsupported on stroked text. |
 | Text alignment | Registered `text-anchor` and paragraph semantics | Paragraph alignment plus normalized text-frame position | `Native-normalized` | Run-level anchoring and browser baseline heuristics are unsupported; exact placement belongs to [`svg-effects.md` §6.7](../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
 | Vertical text-frame alignment | No canonical generated-SVG control; generated text boxes use top anchoring | Top-anchored DrawingML text body | Imported text-frame anchoring may be normalized, but the main route does not expose a general authoring control | Do not infer vertical alignment from SVG baseline or browser layout behavior |
-| East Asian vertical typesetting | No registered generated-SVG control; `writing-mode` is invalid | The main generation route does not author `a:bodyPr@vert` | PPTX-to-SVG import reconstructs `eaVert` with multi-column flow, upright CJK glyphs, and rotated Latin runs, and normalizes `vert`, `wordArtVert`, and `wordArtVertRtl` into upright stacked SVG glyphs; `Direct preservation` applies where Edit Native PPTX leaves the owning OOXML unchanged | Manual glyph stacking can approximate one visual column but does not create native punctuation-orientation, automatic-reflow, or multi-column behavior; the closed grammar belongs to [`svg-effects.md` §6.7](../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
+| East Asian vertical typesetting | No registered generated-SVG control; `writing-mode` is invalid | The main generation route does not author `a:bodyPr@vert` | PPTX-to-SVG import projects `eaVert` into multi-column flow, upright CJK glyphs, and rotated Latin runs, and normalizes `vert`, `wordArtVert`, and `wordArtVertRtl` into upright stacked SVG glyphs | Manual glyph stacking can approximate one visual column but does not create native punctuation-orientation, automatic-reflow, or multi-column behavior; the closed grammar belongs to [`svg-effects.md` §6.7](../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
 | Character spacing | Registered `letter-spacing` | DrawingML character spacing | `Native-normalized` | Unsupported CSS typography, out-of-range DrawingML spacing, and negative tracking that collapses a generated run advance or text-frame extent to a non-positive value are rejected under [`svg-effects.md` §6.7](../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
 | Bulleted paragraph | Recognized leading bullet form (`·•●▪■◆◇◦‣`) | Native DrawingML bullet | `Native-normalized` | Only the registered bullet grammar is promoted |
 | Rotated text | Supported transform on the text object | Rotated text shape | `Native-normalized` | Skewed text and browser-only transforms are unsupported |
 | Text shadow or glow | Supported filter/effect contract | One native outer shadow or glow | `Approximate` | One supported effect graph only; review material effects |
-| WordArt, text warp, or text-on-path | Prepared image asset for decorative lettering, or ordinary `<text>` as the editable fallback | Picture or ordinary text; never newly authored native WordArt | Edit Native PPTX retains `prstTxWarp` in the source `txBody` for text-only edits with the same frame and matching runs. A rebuild that loses the warp reports `native-text-warp-lost`. Other routes require a prepared image or supported fallback. | No generated-SVG WordArt/warp/path attribute is registered; browser rendering does not imply PowerPoint support |
+| WordArt, text warp, or text-on-path | Prepared image asset for decorative lettering, or ordinary `<text>` as the editable fallback | Picture or ordinary text; never newly authored native WordArt | `Bake-required` for authored decorative lettering that needs the exact visual treatment | No generated-SVG WordArt/warp/path attribute is registered; browser rendering does not imply PowerPoint support |
 
 ## 5. PowerPoint picture features
 
@@ -187,7 +186,7 @@ preset selection and authoring behavior are documented in
 | PowerPoint-native table | One `<g data-pptx-replace-with="table">` with child `ppt-master.semantic-table.v2` JSON metadata and a visible fallback | `p:graphicFrame` containing `a:tbl` when native Chart/Table replacement is enabled | Imported supported tables factor repeated cell/paragraph/run formatting into defaults and named cell styles; export expands it in memory | Metadata must form the registered rectangular schema; pseudo-markers (`data-pptx-table`), unversioned payloads, cell-attribution mismatches, and unmet `Native-ready=yes` declarations fail; requires `--native-charts-and-tables` |
 | Merged table cells | Canonical native-table merge metadata | Native horizontal/vertical merge semantics | `Native-stable` within the closed schema | Overlapping, ambiguous, or non-rectangular merges are rejected |
 | Table cell formatting | Registered native-table cell formatting fields | Native cell fill, border, text, and alignment | `Native-normalized` | Fields outside the closed schema are not guessed; imported non-empty run effects block instead of normalizing into an effect-free cell |
-| Unsupported native table feature | SVG fallback or direct source preservation | Visible fallback remains, or source OOXML stays on a direct route | Explicit fallback / `Direct preservation` | Do not extend JSON ad hoc |
+| Unsupported native table feature | SVG fallback | Editable shapes from the visible fallback | Explicit fallback | Do not extend JSON ad hoc |
 
 PowerPoint-native Chart/Table objects are opt-in. Default export keeps the SVG fallback as independently editable DrawingML shapes for visual stability; native export instead provides the object's data-source and table/chart-specific editing model, and may normalize appearance.
 
@@ -203,7 +202,7 @@ Imported chart groups classify their visible fallback with `data-pptx-fallback-k
 | Chart title, legend, axes, labels, and series formatting | Registered native-chart metadata | Native chart properties | `Native-normalized` | Exact fields and supported families remain normative in `native-data-interface.md` |
 | Chart caption, source, or footnote | Ordinary companion SVG text outside the replacement marker, or companion text fields (`caption`, `source`, `notes`, `footnotes`) inside the chart JSON | Editable slide text boxes beside the chart | `Native-stable` as text | Keep general slide prose outside the chart; use companion fields for chart-owned labels, captions, sources, and notes |
 | Edited SVG fallback with stale replacement metadata | Updated visible SVG plus stale `data-pptx-fallback-sha256` on an SVG-first marker (JSON-first `data-pptx-native-authority="json"` markers instead treat inline JSON as authoritative over their derived preview) | Default export keeps the visible SVG; SVG-first native replacement fails closed until JSON is resynchronized and re-stamped | Explicit safety behavior | The compiler never discards a newer SVG-first visual edit silently |
-| Unsupported 3D or deferred chart family | SVG-drawn chart, baked asset, or direct source preservation | No guessed native chart | Fallback / `Direct preservation` | Unsupported aliases must fail native validation |
+| Unsupported 3D or deferred chart family | SVG-drawn chart or baked asset | No guessed native chart | Explicit fallback | Unsupported aliases must fail native validation |
 
 The exhaustive chart/table schemas and supported family list intentionally remain in the [Native Data Interface replacement contract](../skills/ppt-master/references/native-data-interface.md#2-powerpoint-native-chart--table-replacement-markers-opt-in).
 
@@ -243,16 +242,16 @@ owner.
 |---|---|---|---|---|
 | Speaker notes | `notes/<slide>.md` sidecar | Notes Slide part and relationship | `Sidecar/package` | Notes are not SVG text and do not affect page geometry |
 | Slide transition | CLI options or `animations.json` | `p:transition` | `Sidecar/package`; PPTX import reconstructs exact current-registry transitions into `animations.json` | Unknown effects or inexact carriers fail or remain diagnosed; no silent `fade` fallback |
-| Object animation (entrance / emphasis / motion path / exit) | `animations.json` targeting stable top-level SVG group IDs; `effects[]` may assign several rows to one anchor | Root `p:timing` animation tree | `Sidecar/package`; PPTX import reconstructs exact-duration current-registry rows into the sidecar | Target and optional trigger shape must map uniquely; advanced/build/media timing remains diagnosed/direct-preserve |
+| Object animation (entrance / emphasis / motion path / exit) | `animations.json` targeting stable top-level SVG group IDs; `effects[]` may assign several rows to one anchor | Root `p:timing` animation tree | `Sidecar/package`; PPTX import reconstructs exact-duration current-registry rows into the sidecar | Target and optional trigger shape must map uniquely; advanced/build/media timing is diagnosed, not reconstructed |
 | Narration audio | `audio/` asset plus recorded-narration export option | Media relationship, audio carrier, and timing | `Sidecar/package` | Asset, slide association, and timing must validate |
 | Automatic slide advance | Explicit transition timing or narration-derived duration | `advTm`/advance behavior | `Sidecar/package` | Click-driven animation is incompatible with recorded narration |
 | Whole-object hyperlink | Standard SVG `<a href="...">` around one visual element or group | `p:cNvPr/a:hlinkClick` on each clickable leaf plus one shared relationship | `Native-stable` for supported external and same-deck targets; PPTX import reconstructs the anchor | Add an explicit background shape when gaps inside a multi-object card/button must be clickable |
 | Inline-text hyperlink | `<a href="..."><tspan>visible text or an inline-formula marker</tspan></a>` inside ordinary SVG text | `a:rPr/a:hlinkClick` in the same DrawingML paragraph or Office Math leaf runs | `Native-stable` for supported external and same-deck targets | The anchor owns no positional attributes; nested links fail |
 | Same-deck slide jump | Either supported carrier with exact 1-based `href="#slide-N"` | Internal slide relationship plus `ppaction://hlinksldjump` | Reconstructed against the final presentation roster | Missing, out-of-range, orphaned, or ambiguous slide targets fail closed |
 | Imported shape click plus inner run links | Importer-only `data-pptx-shape-hyperlink="..."` on the logical `<g>`, with standard inline anchors retained inside | Restores both `p:cNvPr/a:hlinkClick` and the run-level clicks | Lossless transport for this source-only overlap | Authors never write this metadata; checker/export accept it only when the group contains a real inline anchor, because standard SVG forbids nested `<a>` |
-| Other action setting | No SVG authoring mapping | Not created | `Direct preservation` only where an owning native route leaves source OOXML unchanged | Mouse-over, custom-show, navigation-command, program/macro/OLE/file, and arbitrary `ppaction://` actions are outside the hyperlink contract; an action-button preset supplies visual geometry only |
-| Comment or review thread | No SVG or generation-side mapping | Not authored | `Direct preservation` only when explicitly owned by another route | Do not convert review metadata into visible slide content automatically |
-| Relationship not owned by a mapped feature | No generic SVG escape hatch | Not generated | `Direct preservation` where applicable | Arbitrary relationship injection is unsupported |
+| Other action setting | No SVG authoring mapping | Not created | `Unsupported` | Mouse-over, custom-show, navigation-command, program/macro/OLE/file, and arbitrary `ppaction://` actions are outside the hyperlink contract; an action-button preset supplies visual geometry only |
+| Comment or review thread | No SVG or generation-side mapping | Not authored | `Unsupported` | Do not convert review metadata into visible slide content automatically |
+| Relationship not owned by a mapped feature | No generic SVG escape hatch | Not generated | `Unsupported` | Arbitrary relationship injection is unsupported |
 
 For one target group, the fully compatible legacy object represents one
 effect row, while a non-empty `effects[]` represents several; the two forms are
@@ -270,12 +269,12 @@ See [Animations & Transitions](./animations.md) (technical source: [`references/
 
 | PowerPoint feature | Main-route status | Supported alternative | Boundary |
 |---|---|---|---|
-| SmartArt / DiagramML | No native SVG compiler mapping | Reconstruct meaning with shapes, or preserve through a native/template route | A screenshot or fallback must be explicit |
-| OLE or embedded Office object | Unsupported in the SVG route | Direct preservation or a rendered preview | Do not manufacture package relationships from SVG metadata |
-| Video | Unsupported as an SVG-authored media object | Direct preservation or an explicit poster carrying an ordinary supported hyperlink | A `media` placeholder does not create video |
-| 3D model | Unsupported | Direct preservation or baked preview | No browser-SVG approximation is treated as native 3D |
-| Macro / VBA | Unsupported | Preserve only through a macro-aware direct workflow | The normal generated `.pptx` route does not synthesize VBA |
-| Arbitrary Office extension XML | Unsupported | Direct preservation by Edit Native PPTX when the owning source object stays unchanged | The SVG compiler has no generic OOXML passthrough |
+| SmartArt / DiagramML | No native SVG compiler mapping | Reconstruct meaning with shapes | A screenshot or fallback must be explicit |
+| OLE or embedded Office object | Unsupported in the SVG route | Rendered preview | Do not manufacture package relationships from SVG metadata |
+| Video | Unsupported as an SVG-authored media object | Explicit poster carrying an ordinary supported hyperlink | A `media` placeholder does not create video |
+| 3D model | Unsupported | Baked preview | No browser-SVG approximation is treated as native 3D |
+| Macro / VBA | Unsupported | None | Generated `.pptx` files do not synthesize VBA |
+| Arbitrary Office extension XML | Unsupported | None | The SVG compiler has no generic OOXML passthrough |
 
 ## 12. Reverse mapping: PPTX to project SVG
 
@@ -298,7 +297,7 @@ The importer reconstructs supported PowerPoint semantics into the same project v
 | Supported exact-duration object-animation sequence | Canonical `animations.json` group rows with effect/options, order, trigger, duration, relative delay, and optional `trigger_shape` |
 | Unsupported graphic frame or SmartArt | Explicit preview, placeholder, or unsupported status |
 
-This is semantic projection, not a syntax round trip. An ordinary visual import does not infer reusable topology from slide appearance. Use Edit Native PPTX when the original PPTX structure must be preserved while editing.
+This is semantic projection, not a syntax round trip. An ordinary visual import does not infer reusable topology from slide appearance or provide an editable copy of the original package.
 
 ### Import operating modes and error-recovery boundary
 
@@ -330,7 +329,7 @@ The four layers have deliberately different jobs:
 | Prompt, template, and examples | Generate only the canonical representation for each PowerPoint feature |
 | `svg_quality_checker.py` | Reject invalid/unsupported mappings; warn but allow registered compatible spellings or fidelity risks |
 | `svg_to_pptx.py` and package read-back | Normalize compatible input, compile DrawingML, and reject any result that would be ambiguous, structurally inconsistent, or invalid |
-| `pptx_to_svg.py` | In default tolerant mode, preserve the usable deck and report source-owned degradation at the narrowest safe boundary; in `--strict` mode, stop at the first unsupported or malformed source construct |
+| `pptx_to_svg.py` | In default tolerant mode, convert usable parts to SVG and report the narrowest degradation; in `--strict` mode, stop at the first unsupported or malformed source construct |
 
 A generated-SVG warning is not permission to guess. It is reserved for a deterministic supported mapping whose spelling or fidelity deserves attention. Missing mappings, invalid units, malformed metadata, broken structure contracts, and potentially repair-triggering generated DrawingML remain errors. Import diagnostics describe explicit loss or normalization of source-owned content; they never authorize the importer to invent unsupported semantics.
 

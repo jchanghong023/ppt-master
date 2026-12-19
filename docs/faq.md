@@ -406,45 +406,18 @@ For post-generation fixes, simply tell the AI: "Page 3 has a layout issue — th
 
 ## Q: I have an existing PPT and want to build on it — which route should I use?
 
-Think of "using an existing PPT" as two questions: **keep its content or not**, and **keep its design (layout + visuals) or not**. The four combinations map to three processing paths plus the option to keep the original unchanged:
+An existing PPTX can be a source for a new editable deck. Choose according to what the new deck must keep:
 
-| Intent | Route | What stays fixed |
+| Intent | Generation profile | What stays fixed |
 |---|---|---|
-| Keep content + redo layout | **Generate PPTX + beautify profile** | Page count, page order, per-slide wording, chart/table data |
-| Replace content + keep design | **Edit Native PPTX** | Native source design; unchanged pages stay byte-for-byte, while selected pages may be edited, reordered, repeated, or omitted |
-| Keep only content, redo design and pagination | **Generate PPTX** | Source facts; story structure and page count may change |
-| Keep content + keep design | No generation needed | Use the original file |
+| Keep content and pagination; redo visuals | **Beautify** | Page count, page order, per-slide wording, chart/table data |
+| Rethink the story as well as the design | **Ordinary Generate** | Source facts; story structure and page count may change |
 
 Use the **beautify profile** when the source deck's page split is part of the requested output: text stays verbatim, page count and order are preserved 1:1, and layout / hierarchy / whitespace are redone. The source palette and fonts are the recommended, preselected defaults; an explicit request or final confirmation can override visual fields, but Beautify never departs from the source identity silently. Say "make this deck look better" / "re-layout this, keep the wording". See the [beautify profile](../skills/ppt-master/workflows/profiles/beautify-pptx.md).
 
 Use the **main pipeline** when the source PPT is just material: extract it to Markdown with `ppt_to_md`, read PPTX intake facts from `analysis/`, then let Strategist re-architect the outline freely (merge / split / reorder pages). Say "build a better deck from this one's content" or "turn this into a 10-page executive briefing".
 
-The one-line test between beautify and ordinary Generate applies when the visible design will be regenerated: **is the source's page split information to preserve, or just the previous author's structure to improve?** Preserve → beautify; improve → ordinary Generate. Beautify is strictly 1:1. If the native design must survive instead, use Edit Native PPTX; its `page_plan.json` may select, reorder, repeat, or omit existing pages without redesigning them.
-
-If your request is ambiguous, for example "make this PPT more professional" or "optimize this deck", the AI should ask one clarification before routing: **keep the original page count/order and each slide's wording, or treat the PPT as source material and restructure it into a new story?**
-
----
-
-## Q: I already have a finished `.pptx` — can I reuse its design and just fill in new content?
-
-Yes — this is the **Edit Native PPTX** route, separate from Generate. Give the AI your existing `.pptx` plus your material (or a topic) and ask it to "fill this deck with the new content" or "fill this back into the template". It imports the deck into a source-preserving round-trip workspace under `projects/`, treats the source pages as a native slide library, and lets you choose, reorder, repeat, or omit pages before editing selected content.
-
-Unchanged output pages are referenced and restored byte-for-byte. On an edited page, unchanged objects restore in their native form and only changed objects are rebuilt. The ordered `pages` roster in `page_plan.json` uses `source_slide` plus an optional copied `svg` filename to select, reorder, repeat, or omit source pages. Notes, narration, timings, and transitions are overlays on the preserved slide. Pick pages whose structure already fits your content. If you need a new structure, use ordinary Generate; it can use a PPTX as source material, but not as a template workspace. Full steps: [Edit Native PPTX workflow](../skills/ppt-master/workflows/edit-native-pptx.md).
-
----
-
-## Q: Content landed in unexpected places — how do I see what PPT Master detected in my `.pptx`?
-
-Edit Native PPTX writes an inventory before editing begins. Read it to see which pages and objects were recognized:
-
-```bash
-python3 skills/ppt-master/scripts/pptx_to_svg.py <deck.pptx> \
-  -o projects/<slug> --inheritance-mode both --roundtrip
-```
-
-`authoring-svg-flat/authoring_summary.json` lists the source page roster and per-page text, image, vector, placeholder, and source-reference counts. Open only the selected compact SVG pages you need to inspect or edit.
-
-If an object you expected to edit is missing, report the source slide and object alongside the inventory.
+Both profiles regenerate the visible slides. To reuse a design contract for new content, select an [existing compatible template workspace](./templates-guide.md), not a raw `.pptx`. To keep the existing slides and only replace content or add narration, edit the file in PowerPoint.
 
 ---
 

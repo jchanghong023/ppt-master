@@ -113,7 +113,7 @@ That depth is **a direction of travel, not a static checklist.** PPT Master's no
 
 In practice, it runs as a workflow ("skill") inside any agent-capable AI tool: ask in chat — "make a deck from this PDF" — and it handles analysis, design, and export locally into a natively editable `.pptx`. No coding required; you do three things — install Python, open an AI tool, drop in your material.
 
-Generate a new deck from source documents with free design or an [existing template workspace](./docs/templates-guide.md). To keep the design of an existing `.pptx`, use Edit Native PPTX to fill it with new content or add native transitions, animations, and narration. How to use each route → [Getting Started](./docs/getting-started.md).
+Generate a new deck from source documents, including existing `.pptx` files, with free design or an [existing template workspace](./docs/templates-guide.md). Generated decks can include native transitions, animations, and narration. To change an existing file without regenerating its slides, use PowerPoint. See [Getting Started](./docs/getting-started.md).
 
 On top of that native depth, this form comes with three promises:
 
@@ -296,7 +296,7 @@ pip install -r requirements.txt
 
 **First, open the project folder in your agent:** the goal is to point the AI at the `ppt-master` directory you unzipped / cloned in the previous step. In an IDE-type tool, use **File → Open Folder** — the AI chat panel is usually in the sidebar; in a CLI agent, `cd ppt-master` first, then launch it. Everything from here on happens in the chat.
 
-**Provide source materials (recommended):** Place your PDF, DOCX, images, or other files in the `projects/` directory, then tell the AI chat panel which files to use. The quickest way to get the path: right-click the file in your file manager or IDE sidebar → **Copy Path** (or **Copy Relative Path**) and paste it directly into the chat.
+**Provide source materials (recommended):** Place your PDF, DOCX, PPTX, images, or other files in the `projects/` directory. Invoke PPT Master explicitly using your host's skill command (for example, `/ppt-master` in Claude Code when installed as a local skill), or ask the agent to read `skills/ppt-master/SKILL.md` when working from the repository. Include the source paths; right-click a file and choose **Copy Path** (or **Copy Relative Path**) to get one.
 
 ```
 You: Please create a PPT from projects/q3-report/sources/report.pdf
@@ -331,7 +331,7 @@ Whatever you state explicitly is followed; whatever you leave unspecified the ag
 
 > **Output:** the deck lands in `exports/<name>_<timestamp>.pptx` as natively editable DrawingML; the default flow also writes self-contained page previews to `svg_final/`. Charts and tables ship as editable shapes by default; pass `--native-charts-and-tables` for data-backed PowerPoint Chart / Table objects with **Edit Data**, saved as a separate `_native_charts_tables.pptx`. Formulas compile to editable OMML for PowerPoint 2010+. Backups, notes, animation and narration switches, and the non-PowerPoint boundaries → [FAQ](./docs/faq.md).
 
-> **Already have a `.pptx` you want to reuse?** Give the AI the deck and material and ask it to "fill this deck with the new content" — Edit Native PPTX keeps the design and unchanged pages byte-for-byte, edits chosen pages, supports selection/reordering, and can add notes or narration. See the [FAQ](./docs/faq.md) and [workflow](./skills/ppt-master/workflows/edit-native-pptx.md).
+> **Already have a `.pptx`?** Use it as source material for a new deck, or ask to "beautify this deck without changing the wording" to keep the slide count, order, and wording while rebuilding the visuals. See the [FAQ](./docs/faq.md).
 
 > **Something went wrong?** If the AI loses context, ask it to read `skills/ppt-master/SKILL.md`; for everything else, check the **[FAQ](./docs/faq.md)** — it covers model selection, layout issues, export problems, and more. Continuously updated from real user reports.
 

@@ -22,7 +22,6 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 from xml.etree import ElementTree as ET
-from xml.parsers import expat
 from xml.sax.saxutils import escape, quoteattr
 
 from pptx import Presentation
@@ -38,20 +37,12 @@ from pptx_embedded_fonts import (
     embedded_font_typefaces,
 )
 from pptx_transitions import (
-    AdvanceUpdate,
-    DEFAULT_TRANSITION_DURATION,
-    EnterUpdate,
     MorphPairExpectation,
     NATIVE_TRANSITIONS,
-    apply_slide_motion_xml,
     create_transition_xml,
-    merged_mce_bindings,
     normalize_transition_effect_request,
-    parse_xml_with_mce_bindings,
-    read_slide_transition_xml,
     serialize_source_xml,
     set_directory_use_timings,
-    transition_carriers,
     validate_generated_transition_xml,
     validate_pptx_morph_pairs,
     validate_pptx_transition_package,
@@ -65,7 +56,6 @@ from pptx_animations import (
     normalize_animation_effect,
     normalize_animation_effect_request,
     normalize_animation_trigger,
-    object_animation_fingerprint,
     pick_animation_effect,
     validate_generated_animation_xml,
     validate_pptx_animation_package,
@@ -75,8 +65,6 @@ from pptx_opc_validation import (
     resolve_internal_opc_target as _resolve_internal_opc_target,
     verify_internal_relationships,
 )
-from pptx_workspace import WorkspaceResourceSpec
-from pptx_ooxml.clone import clone_presentation_slides
 from pptx_ooxml.package import PackagePartRegistry, prune_unreferenced_directory_parts
 from language_tags import language_uses_rtl, office_language_tag
 from hyperlink_contract import (
@@ -140,13 +128,11 @@ from .narration import (
     narration_lead_in_seconds,
     next_shape_id,
     probe_audio_duration,
-    remove_narration,
 )
 from .slide_xml import (
     create_slide_xml_with_svg, create_slide_rels_xml,
 )
 from .template_structure import (
-    NativeStructureContract,
     OOXML_UINT32_MAX,
     TEMPLATE_PLACEHOLDER_TYPES,
     TemplateElementSpec,
@@ -154,8 +140,6 @@ from .template_structure import (
     TemplateStructureError,
     flat_structure_metadata_errors,
     is_proxy_placeholder,
-    match_native_placeholders,
-    parse_preserve_slides,
     parse_template_slides,
     template_placeholder_bindings,
 )
@@ -232,25 +216,6 @@ class PptxStructureContext:
             raise RuntimeError(
                 f"Missing slide master relationship for generated slide {slide_num}"
             ) from exc
-
-
-@dataclass(frozen=True)
-class RoundtripSlidePatch:
-    """One authoring slide overlay applied onto its preserved source part."""
-
-    source_ref_ids: frozenset[str]
-    edited_ref_ids: frozenset[str]
-    deleted_ref_ids: frozenset[str]
-    visual_changed: bool
-    authoring_visual_changed: bool
-    motion_changed: bool
-    transition_changed: bool
-    transition_replaced: bool
-    animation_changed: bool
-    notes_changed: bool
-    advance_changed: bool = False
-    # Shared with this page's authoring-report document.
-    warnings: list[dict[str, Any]] | None = None
 
 
 @dataclass(frozen=True)
@@ -605,94 +570,11 @@ def _set_shape_name(elem: ET.Element, name: str) -> None:
     )
 
 
-def _roundtrip_morph_shape_ids(svg_path: Path, group_ids: set[str]) -> dict[tuple[str, str], int]:
-    """Resolve preserved endpoints from imported identity, never SVG id spelling."""
-    if not group_ids:
-        return {}
-    root = ET.parse(svg_path).getroot()
-    result: dict[tuple[str, str], int] = {}
-    for group_id in sorted(group_ids):
-        groups = [node for node in root if node.tag == '{http://www.w3.org/2000/svg}g'
-                  and node.get('id') == group_id]
-        shape_id = groups[0].get('data-pptx-shape-id', '') if len(groups) == 1 else ''
-        if (not shape_id.isdecimal()
-                or groups[0].get('data-pptx-shape-scope') != 'slide'):
-            raise TemplateStructureError(
-                f'Morph target "{svg_path.stem}/{group_id}" has no unique imported '
-                'Slide-local shape identity; edit this endpoint page as well, or '
-                'pair groups on two edited pages'
-            )
-        result[(svg_path.stem, group_id)] = int(shape_id)
-    return result
-
-
-_XML_START_TAG_RE = re.compile(r'''<(?:"[^"]*"|'[^']*'|[^'">])*>''')
-_XML_ATTRIBUTE_RE = re.compile(r'''\s+([^\s=/>]+)\s*=\s*(["'])(.*?)\2''', re.DOTALL)
-
-
-def _patch_morph_name_bytes(
-    source: bytes,
-    assignments: dict[str, tuple[str, str]],
-    slide_number: int,
-) -> bytes:
-    """Replace only cNvPr name values, retaining all other source XML bytes."""
-    parser = expat.ParserCreate(namespace_separator='}')
-    offsets: dict[str, list[tuple[int, str | None]]] = {}
-    encoding = 'utf-8'
-
-    def declaration(_version: str, declared_encoding: str | None, _standalone: int) -> None:
-        nonlocal encoding
-        encoding = declared_encoding or encoding
-
-    def start(name: str, attributes: dict[str, str]) -> None:
-        shape_id = attributes.get('id')
-        if name == f'{PML_NS}}}cNvPr' and shape_id in assignments:
-            offsets.setdefault(shape_id, []).append((parser.CurrentByteIndex, attributes.get('name')))
-
-    parser.XmlDeclHandler = declaration
-    parser.StartElementHandler = start
-    parser.Parse(source, True)
-    # Byte offsets come from Expat; encode individual spans without a BOM.
-    if source.startswith((b'\xff\xfe', b'<\x00')):
-        encoding = 'utf-16-le'
-    elif source.startswith((b'\xfe\xff', b'\x00<')):
-        encoding = 'utf-16-be'
-    replacements: list[tuple[int, int, bytes]] = []
-    for shape_id, (name, group_id) in assignments.items():
-        locations = offsets.get(shape_id, [])
-        error = (
-            f'Morph target "{group_id}" on slide {slide_number} cannot patch '
-            f'cNvPr@name for source shape {shape_id} without rewriting XML; '
-            'edit this endpoint page as well, or pair groups on two edited pages'
-        )
-        if len(locations) != 1:
-            raise TemplateStructureError(error)
-        offset, existing_name = locations[0]
-        if existing_name == name:
-            continue
-        tag = _XML_START_TAG_RE.match(source[offset:].decode(encoding))
-        attribute = next(
-            (match for match in _XML_ATTRIBUTE_RE.finditer(tag.group()) if match[1] == 'name'),
-            None,
-        ) if tag is not None else None
-        if attribute is None:
-            raise TemplateStructureError(error)
-        start_offset = offset + len(tag.group()[:attribute.start(3)].encode(encoding))
-        end_offset = offset + len(tag.group()[:attribute.end(3)].encode(encoding))
-        escaped = escape(name, {'"': '&quot;', "'": '&apos;'})
-        replacements.append((start_offset, end_offset, escaped.encode(encoding, errors='xmlcharrefreplace')))
-    for start_offset, end_offset, value in sorted(replacements, reverse=True):
-        source = source[:start_offset] + value + source[end_offset:]
-    return source
-
-
 def _apply_morph_shape_names(
     extract_dir: Path,
     pairs: tuple[MorphPair, ...],
     slide_numbers: dict[str, int],
     shape_ids: dict[tuple[str, str], int],
-    *,
-    preserved_slides: set[int],
 ) -> dict[int, dict[str, str]]:
     """Write forced-Morph names after all structure transformations finish."""
     assignments: dict[int, dict[str, tuple[str, str]]] = {}
@@ -707,8 +589,7 @@ def _apply_morph_shape_names(
             if resolved_id is None:
                 raise TemplateStructureError(
                     f'Morph target "{slide_name}/{group_id}" has no exported '
-                    'Slide-local shape identity; edit this endpoint page as well, '
-                    'or pair groups on two edited pages'
+                    'Slide-local shape identity'
                 )
             shape_id = str(resolved_id)
             slide_assignments = assignments.setdefault(slide_number, {})
@@ -764,12 +645,7 @@ def _apply_morph_shape_names(
                 )
             _set_shape_name(shape, shape_name)
             trace_names.setdefault(slide_number, {})[group_id] = shape_name
-        if slide_number in preserved_slides:
-            slide_path.write_bytes(_patch_morph_name_bytes(
-                slide_path.read_bytes(), slide_assignments, slide_number,
-            ))
-        else:
-            _write_xml_tree(slide_path, tree)
+        _write_xml_tree(slide_path, tree)
     return trace_names
 
 
@@ -1025,598 +901,6 @@ def _write_xml_tree(path: Path, tree: ET.ElementTree) -> None:
     tree.write(path, encoding="utf-8", xml_declaration=True)
 
 
-def _slide_ref_shape_ids(values: frozenset[str]) -> set[str]:
-    """Return Slide-local ids from authoring source references."""
-    result: set[str] = set()
-    for value in values:
-        if value.startswith("slide:") and len(value) > len("slide:"):
-            result.add(value.split(":", 1)[1])
-    return result
-
-
-def _roundtrip_synthetic_shape_id(source_order: tuple[int, ...]) -> str:
-    """Return the importer's stable identity for a shape with no native id."""
-    return "missing-" + "-".join(str(value) for value in source_order)
-
-
-def _direct_shape_id(element: ET.Element) -> str | None:
-    """Return one shape's own cNvPr id without descending into child shapes."""
-    if element.tag == f"{{{MC_NS}}}AlternateContent":
-        return _shape_id(element)
-    for child in element:
-        c_nv_pr = child.find(f"{{{PML_NS}}}cNvPr")
-        if c_nv_pr is not None:
-            return c_nv_pr.get("id")
-    return None
-
-
-def _roundtrip_shape_id_closure(
-    element: ET.Element,
-    source_order: tuple[int, ...],
-) -> set[str]:
-    """Return native and synthetic identities in one source shape subtree."""
-    identity = _direct_shape_id(element) or _roundtrip_synthetic_shape_id(
-        source_order
-    )
-    identities = _shape_ids_in_element(element) | {identity}
-    if element.tag != f"{{{PML_NS}}}grpSp":
-        return identities
-    child_order = 0
-    for child in element:
-        if child.tag not in _TOP_LEVEL_SHAPE_TAGS:
-            continue
-        child_order += 1
-        identities.update(
-            _roundtrip_shape_id_closure(
-                child,
-                (*source_order, child_order),
-            )
-        )
-    return identities
-
-
-def _index_roundtrip_source_shape(
-    element: ET.Element,
-    source_order: tuple[int, ...],
-    shapes: dict[str, ET.Element],
-    key_by_element: dict[int, str],
-) -> None:
-    """Index one native source shape subtree by stable round-trip identity."""
-    shape_id = _direct_shape_id(element) or _roundtrip_synthetic_shape_id(
-        source_order
-    )
-    if shape_id in shapes:
-        raise TemplateStructureError(
-            f"Round-trip source slide repeats shape id {shape_id}"
-        )
-    shapes[shape_id] = element
-    key_by_element[id(element)] = shape_id
-    if element.tag != f"{{{PML_NS}}}grpSp":
-        return
-    child_order = 0
-    for child in element:
-        if child.tag not in _TOP_LEVEL_SHAPE_TAGS:
-            continue
-        child_order += 1
-        _index_roundtrip_source_shape(
-            child,
-            (*source_order, child_order),
-            shapes,
-            key_by_element,
-        )
-
-
-def _roundtrip_source_shape_roster(
-    source_tree: ET.Element,
-) -> tuple[
-    dict[str, ET.Element],
-    dict[str, set[str]],
-    dict[int, str],
-    dict[str, ET.Element],
-]:
-    """Index source top-level shapes without mutating missing native ids."""
-    shapes: dict[str, ET.Element] = {}
-    descendant_ids: dict[str, set[str]] = {}
-    key_by_element: dict[int, str] = {}
-    all_shapes: dict[str, ET.Element] = {}
-    source_order = 0
-    for child in source_tree:
-        if child.tag not in _TOP_LEVEL_SHAPE_TAGS:
-            continue
-        source_order += 1
-        order_path = (source_order,)
-        _index_roundtrip_source_shape(
-            child,
-            order_path,
-            all_shapes,
-            key_by_element,
-        )
-        shape_id = key_by_element[id(child)]
-        shapes[shape_id] = child
-        descendant_ids[shape_id] = _roundtrip_shape_id_closure(
-            child,
-            order_path,
-        )
-    return shapes, descendant_ids, key_by_element, all_shapes
-
-
-def _roundtrip_nested_restore_ids(
-    source_shapes: dict[str, ET.Element],
-    source_key_by_element: dict[int, str],
-    affected_top_ids: set[str],
-    unchanged_ids: set[str],
-    deleted_ids: set[str],
-) -> set[str]:
-    """Return outermost unchanged source shapes inside rebuilt top-level groups."""
-    restore_ids: set[str] = set()
-
-    def visit(element: ET.Element) -> None:
-        shape_id = source_key_by_element[id(element)]
-        if shape_id in unchanged_ids:
-            restore_ids.add(shape_id)
-            return
-        if shape_id in deleted_ids or element.tag != f"{{{PML_NS}}}grpSp":
-            return
-        for child in element:
-            if child.tag in _TOP_LEVEL_SHAPE_TAGS:
-                visit(child)
-
-    for shape_id in affected_top_ids:
-        visit(source_shapes[shape_id])
-    return restore_ids
-
-
-def _restore_roundtrip_nested_source_shapes(
-    generated_nodes: list[ET.Element],
-    source_shapes: dict[str, ET.Element],
-    restore_ids: set[str],
-    traced_ids: dict[str, list[str]],
-) -> list[ET.Element]:
-    """Replace converter-safe nested placeholders with exact source shapes."""
-    locations: dict[str, tuple[ET.Element, ET.Element]] = {}
-
-    def index_children(parent: ET.Element) -> None:
-        for child in parent:
-            if child.tag not in _TOP_LEVEL_SHAPE_TAGS:
-                continue
-            shape_id = _direct_shape_id(child)
-            if shape_id is not None:
-                previous = locations.setdefault(shape_id, (parent, child))
-                if previous[1] is not child:
-                    raise TemplateStructureError(
-                        "Generated round-trip slide repeats nested shape id "
-                        f"{shape_id}"
-                    )
-            if child.tag == f"{{{PML_NS}}}grpSp":
-                index_children(child)
-
-    for node in generated_nodes:
-        if node.tag == f"{{{PML_NS}}}grpSp":
-            index_children(node)
-
-    restored_nodes: list[ET.Element] = []
-    for source_id in sorted(restore_ids, key=_roundtrip_shape_sort_key):
-        candidate_ids = {source_id}
-        candidate_ids.update(traced_ids.get(f"shape-{source_id}", []))
-        matches = {
-            candidate_id: locations[candidate_id]
-            for candidate_id in candidate_ids
-            if candidate_id in locations
-        }
-        if len(matches) != 1:
-            raise TemplateStructureError(
-                "Unchanged nested round-trip source object did not produce "
-                f"exactly one restore placeholder: {source_id}"
-            )
-        parent, placeholder = next(iter(matches.values()))
-        source = source_shapes.get(source_id)
-        if source is None:
-            raise TemplateStructureError(
-                f"Round-trip source shape is missing for nested ref {source_id}"
-            )
-        clone = ET.fromstring(ET.tostring(source, encoding="utf-8"))
-        clone.tail = placeholder.tail
-        position = list(parent).index(placeholder)
-        parent.remove(placeholder)
-        parent.insert(position, clone)
-        restored_nodes.append(clone)
-    return restored_nodes
-
-
-def _roundtrip_shape_sort_key(value: str) -> tuple[int, int | str]:
-    """Sort native numeric ids before stable synthetic ids."""
-    return (0, int(value)) if value.isdigit() else (1, value)
-
-
-def _relationship_key(attrs: dict[str, str]) -> tuple[str, str, str | None]:
-    """Return the identity used to reuse one source relationship."""
-    return (
-        attrs.get("Type", ""),
-        attrs.get("Target", ""),
-        attrs.get("TargetMode"),
-    )
-
-
-def _merge_roundtrip_relationships(
-    source_rels: bytes,
-    generated_rels_path: Path,
-    generated_slide_root: ET.Element,
-    required_generated_ids: set[str],
-) -> None:
-    """Retarget generated references into the preserved source rel roster."""
-    try:
-        source_root = ET.fromstring(source_rels)
-        generated_root = ET.parse(generated_rels_path).getroot()
-    except ET.ParseError as exc:
-        raise TemplateStructureError(
-            "Round-trip slide relationships are not valid XML"
-        ) from exc
-
-    source_by_key: dict[tuple[str, str, str | None], str] = {}
-    used_ids: set[str] = set()
-    for relationship in source_root:
-        attrs = _relationship_attrs(relationship)
-        rel_id = attrs.get("Id")
-        if not rel_id:
-            continue
-        used_ids.add(rel_id)
-        source_by_key.setdefault(_relationship_key(attrs), rel_id)
-    numeric_ids = [
-        int(match.group(1))
-        for rel_id in used_ids
-        if (match := re.fullmatch(r"rId(\d+)", rel_id)) is not None
-    ]
-    next_id = max(numeric_ids, default=0) + 1
-
-    id_map: dict[str, str] = {}
-    added_relationship = False
-    for relationship in generated_root:
-        attrs = _relationship_attrs(relationship)
-        generated_id = attrs.get("Id")
-        if not generated_id:
-            raise TemplateStructureError(
-                "Generated round-trip relationship has no Id"
-            )
-        if generated_id not in required_generated_ids:
-            continue
-        existing_id = source_by_key.get(_relationship_key(attrs))
-        if existing_id is not None:
-            id_map[generated_id] = existing_id
-            continue
-
-        assigned_id = generated_id
-        if assigned_id in used_ids:
-            while f"rId{next_id}" in used_ids:
-                next_id += 1
-            assigned_id = f"rId{next_id}"
-            next_id += 1
-        clone = ET.fromstring(ET.tostring(relationship, encoding="utf-8"))
-        clone.set("Id", assigned_id)
-        source_root.append(clone)
-        added_relationship = True
-        used_ids.add(assigned_id)
-        source_by_key[_relationship_key(attrs)] = assigned_id
-        id_map[generated_id] = assigned_id
-
-    missing_relationships = required_generated_ids - set(id_map)
-    if missing_relationships:
-        raise TemplateStructureError(
-            "Generated round-trip slide references missing relationship(s): "
-            + ", ".join(sorted(missing_relationships))
-        )
-
-    for node in generated_slide_root.iter():
-        for attr_name, value in list(node.attrib.items()):
-            if attr_name in _REL_ATTRS and value in id_map:
-                node.set(attr_name, id_map[value])
-    if added_relationship:
-        _write_xml_tree(generated_rels_path, ET.ElementTree(source_root))
-    else:
-        generated_rels_path.write_bytes(source_rels)
-
-
-def _replace_roundtrip_motion(
-    source_root: ET.Element,
-    generated_root: ET.Element,
-    *,
-    transition_changed: bool,
-    transition_replaced: bool,
-    animation_changed: bool,
-    advance_changed: bool = True,
-) -> None:
-    """Replace only explicitly changed transition and animation state."""
-    if transition_changed and transition_replaced:
-        if not advance_changed:
-            _replace_roundtrip_transition_advance(generated_root, source_root)
-        generated_carriers = transition_carriers(generated_root)
-        if len(generated_carriers) > 1:
-            raise TemplateStructureError(
-                "Generated round-trip slide has multiple transition carriers"
-            )
-        for carrier in transition_carriers(source_root):
-            source_root.remove(carrier)
-        if generated_carriers:
-            children = list(source_root)
-            insert_at = next(
-                (
-                    index
-                    for index, child in enumerate(children)
-                    if child.tag in {
-                        f"{{{PML_NS}}}timing",
-                        f"{{{PML_NS}}}extLst",
-                    }
-                ),
-                len(children),
-            )
-            source_root.insert(insert_at, generated_carriers[0])
-    elif transition_changed:
-        _replace_roundtrip_transition_advance(source_root, generated_root)
-
-    if animation_changed:
-        timing_tag = f"{{{PML_NS}}}timing"
-        existing_timing = source_root.find(timing_tag)
-        generated_timing = generated_root.find(timing_tag)
-        if existing_timing is not None:
-            source_root.remove(existing_timing)
-        if generated_timing is None:
-            return
-        children = list(source_root)
-        insert_at = next(
-            (
-                index
-                for index, child in enumerate(children)
-                if child.tag == f"{{{PML_NS}}}extLst"
-            ),
-            len(children),
-        )
-        source_root.insert(insert_at, generated_timing)
-
-
-def _replace_roundtrip_transition_advance(
-    source_root: ET.Element,
-    generated_root: ET.Element,
-) -> None:
-    """Copy only advance attributes while preserving the source visual effect."""
-    source_carriers = transition_carriers(source_root)
-    generated_carriers = transition_carriers(generated_root)
-    if len(source_carriers) > 1 or len(generated_carriers) > 1:
-        raise TemplateStructureError(
-            "Round-trip transition advance patch requires at most one carrier"
-        )
-
-    transition_tag = f"{{{PML_NS}}}transition"
-
-    def _elements(carrier: ET.Element) -> list[ET.Element]:
-        if carrier.tag == transition_tag:
-            return [carrier]
-        return list(carrier.iter(transition_tag))
-
-    generated_transitions = (
-        _elements(generated_carriers[0]) if generated_carriers else []
-    )
-    advance_values = {
-        (transition.get("advClick"), transition.get("advTm"))
-        for transition in generated_transitions
-    }
-    if len(advance_values) > 1:
-        raise TemplateStructureError(
-            "Generated transition branches disagree on advance attributes"
-        )
-    advance_click, advance_after = (
-        next(iter(advance_values)) if advance_values else (None, None)
-    )
-
-    if not source_carriers:
-        if advance_click is not None or advance_after is not None:
-            clone = ET.Element(transition_tag)
-            if advance_click is not None:
-                clone.set("advClick", advance_click)
-            if advance_after is not None:
-                clone.set("advTm", advance_after)
-            children = list(source_root)
-            insert_at = next(
-                (
-                    index
-                    for index, child in enumerate(children)
-                    if child.tag in {
-                        f"{{{PML_NS}}}timing",
-                        f"{{{PML_NS}}}extLst",
-                    }
-                ),
-                len(children),
-            )
-            source_root.insert(insert_at, clone)
-        return
-
-    source_transitions = _elements(source_carriers[0])
-    if not source_transitions:
-        raise TemplateStructureError(
-            "Source logical transition carrier contains no p:transition"
-        )
-    for transition in source_transitions:
-        for attribute, value in (
-            ("advClick", advance_click),
-            ("advTm", advance_after),
-        ):
-            if value is None:
-                transition.attrib.pop(attribute, None)
-            else:
-                transition.set(attribute, value)
-
-
-_RAW_ALTERNATE_CONTENT_RE = re.compile(
-    rb"<mc:AlternateContent\b[^>]*>.*?</mc:AlternateContent\s*>",
-    re.DOTALL,
-)
-_RAW_DIRECT_TRANSITION_RE = re.compile(
-    rb"<p:transition\b(?:[^>]*/>|[^>]*>.*?</p:transition\s*>)",
-    re.DOTALL,
-)
-_RAW_TIMING_RE = re.compile(
-    rb"<p:timing\b(?:[^>]*/>|[^>]*>.*?</p:timing\s*>)",
-    re.DOTALL,
-)
-
-
-def _raw_transition_carrier_span(xml_data: bytes) -> tuple[int, int] | None:
-    """Locate one raw root transition carrier in PowerPoint slide XML."""
-    alternate_spans = [
-        match.span()
-        for match in _RAW_ALTERNATE_CONTENT_RE.finditer(xml_data)
-    ]
-    carriers = [
-        span
-        for span in alternate_spans
-        if _RAW_DIRECT_TRANSITION_RE.search(xml_data[span[0]:span[1]])
-    ]
-    for match in _RAW_DIRECT_TRANSITION_RE.finditer(xml_data):
-        if any(start <= match.start() < end for start, end in alternate_spans):
-            continue
-        carriers.append(match.span())
-    if len(carriers) > 1:
-        raise TemplateStructureError(
-            "Round-trip slide has multiple raw transition carriers"
-        )
-    return carriers[0] if carriers else None
-
-
-def _preserve_roundtrip_transition_markup(
-    serialized_slide: bytes,
-    source_slide: bytes,
-) -> bytes:
-    """Restore an unchanged source transition carrier byte-for-byte."""
-    source_span = _raw_transition_carrier_span(source_slide)
-    serialized_span = _raw_transition_carrier_span(serialized_slide)
-    if source_span is None:
-        if serialized_span is not None:
-            raise TemplateStructureError(
-                "Round-trip serialization introduced a transition carrier"
-            )
-        return serialized_slide
-    if serialized_span is None:
-        raise TemplateStructureError(
-            "Round-trip serialization removed the preserved transition carrier"
-        )
-    return (
-        serialized_slide[:serialized_span[0]]
-        + source_slide[source_span[0]:source_span[1]]
-        + serialized_slide[serialized_span[1]:]
-    )
-
-
-def _raw_timing_span(xml_data: bytes) -> tuple[int, int] | None:
-    """Locate one raw logical object-animation timing carrier in slide XML."""
-    alternate_spans = [
-        match.span()
-        for match in _RAW_ALTERNATE_CONTENT_RE.finditer(xml_data)
-    ]
-    timings = [
-        span
-        for span in alternate_spans
-        if _RAW_TIMING_RE.search(xml_data[span[0]:span[1]])
-    ]
-    for match in _RAW_TIMING_RE.finditer(xml_data):
-        if any(start <= match.start() < end for start, end in alternate_spans):
-            continue
-        timings.append(match.span())
-    if len(timings) > 1:
-        raise TemplateStructureError(
-            "Round-trip slide has multiple raw object-animation timing carriers"
-        )
-    return timings[0] if timings else None
-
-
-def _preserve_roundtrip_timing_markup(
-    serialized_slide: bytes,
-    source_slide: bytes,
-) -> bytes:
-    """Restore unchanged source object-animation timing byte-for-byte."""
-    source_span = _raw_timing_span(source_slide)
-    serialized_span = _raw_timing_span(serialized_slide)
-    if source_span is None:
-        if serialized_span is not None:
-            raise TemplateStructureError(
-                "Round-trip serialization introduced object-animation timing"
-            )
-        return serialized_slide
-    if serialized_span is None:
-        raise TemplateStructureError(
-            "Round-trip serialization removed preserved object-animation timing"
-        )
-    return (
-        serialized_slide[:serialized_span[0]]
-        + source_slide[source_span[0]:source_span[1]]
-        + serialized_slide[serialized_span[1]:]
-    )
-
-
-def _apply_roundtrip_transition_overlay(
-    slide_path: Path,
-    *,
-    effect: str | None,
-    effect_options: dict[str, object],
-    duration: float,
-    auto_advance: float | None,
-    replace_transition: bool,
-    advance_changed: bool = True,
-) -> bool:
-    """Patch only transition/advance state while preserving source timing."""
-    source_bytes = slide_path.read_bytes()
-    source_xml = source_bytes.decode("utf-8")
-    source_animation = object_animation_fingerprint(source_xml)
-    if not replace_transition:
-        enter = EnterUpdate(policy="preserve", duration=duration)
-    elif effect is None:
-        enter = EnterUpdate(
-            policy="none",
-            effect=None,
-            duration=(duration or DEFAULT_TRANSITION_DURATION),
-        )
-    else:
-        enter = EnterUpdate(
-            policy="replace",
-            effect=effect,
-            duration=duration,
-            effect_options=effect_options,
-        )
-    advance = (
-        AdvanceUpdate(mode="preserve")
-        if not advance_changed else (
-            AdvanceUpdate(mode="click")
-            if auto_advance is None
-            else AdvanceUpdate(mode="both", after=auto_advance)
-        )
-    )
-    updated_xml, uses_timings = apply_slide_motion_xml(
-        source_xml,
-        enter=enter,
-        advance=advance,
-    )
-    if object_animation_fingerprint(updated_xml) != source_animation:
-        raise RuntimeError(
-            "Round-trip transition overlay changed source object animations"
-        )
-    if replace_transition:
-        original = read_slide_transition_xml(source_xml)
-        validate_generated_transition_xml(
-            updated_xml,
-            effect=effect,
-            effect_options=effect_options,
-            duration=duration,
-            advance_on_click=True if advance_changed else original.advance_on_click,
-            advance_after=auto_advance if advance_changed else (
-                original.advance_after_ms / 1000 if original.advance_after_ms is not None else None
-            ),
-        )
-    slide_path.write_bytes(
-        _preserve_roundtrip_timing_markup(
-            updated_xml.encode("utf-8"),
-            source_bytes,
-        )
-    )
-    return uses_timings
-
-
 def _shape_ids_in_element(element: ET.Element) -> set[str]:
     """Return every non-visual DrawingML id owned by one shape subtree."""
     return {
@@ -1626,7 +910,7 @@ def _shape_ids_in_element(element: ET.Element) -> set[str]:
     }
 
 
-def _rewrite_roundtrip_timing_shape_ids(
+def _rewrite_timing_shape_ids(
     slide_root: ET.Element,
     id_map: dict[str, str],
 ) -> None:
@@ -1642,549 +926,15 @@ def _rewrite_roundtrip_timing_shape_ids(
             node.set("spid", id_map[old_id])
 
 
-def _renumber_roundtrip_generated_shapes(
-    generated_shapes: list[ET.Element],
-    retained_source_nodes: list[ET.Element],
-    slide_root: ET.Element,
-    *,
-    rewrite_timing: bool,
-) -> dict[str, str]:
-    """Keep generated additions disjoint from retained source shape ids."""
-    used_ids = {
-        value
-        for element in retained_source_nodes
-        for value in _shape_ids_in_element(element)
-    }
-    all_ids = set(used_ids)
-    for element in generated_shapes:
-        all_ids.update(_shape_ids_in_element(element))
-    numeric_ids = [int(value) for value in all_ids if value.isdigit()]
-    next_id = max(numeric_ids, default=1) + 1
-    id_map: dict[str, str] = {}
-    for element in generated_shapes:
-        for node in element.iter(f"{{{PML_NS}}}cNvPr"):
-            old_id = node.get("id")
-            if not old_id:
-                continue
-            if old_id in used_ids:
-                while str(next_id) in all_ids:
-                    next_id += 1
-                new_id = str(next_id)
-                next_id += 1
-                node.set("id", new_id)
-                id_map[old_id] = new_id
-                all_ids.add(new_id)
-                used_ids.add(new_id)
-            else:
-                used_ids.add(old_id)
-
-    if not id_map:
-        return {}
-    for element in generated_shapes:
-        for connector_tag in ("stCxn", "endCxn"):
-            for connector in element.iter(f"{{{DML_NS}}}{connector_tag}"):
-                old_id = connector.get("id")
-                if old_id in id_map:
-                    connector.set("id", id_map[old_id])
-    if rewrite_timing:
-        _rewrite_roundtrip_timing_shape_ids(slide_root, id_map)
-    return id_map
-
-
-def _apply_roundtrip_slide_overlay(
-    source_slide: bytes,
-    source_rels: bytes,
-    generated_slide_path: Path,
-    generated_rels_path: Path,
-    patch: RoundtripSlidePatch,
-    conversion_trace: dict[str, Any] | None,
-) -> dict[int, int]:
-    """Overlay authored Slide objects onto the exact source slide package part."""
-    try:
-        source_root = ET.fromstring(source_slide)
-        generated_root, generated_bindings = parse_xml_with_mce_bindings(generated_slide_path)
-    except ET.ParseError as exc:
-        raise TemplateStructureError(
-            "Round-trip source or generated slide is not valid XML"
-        ) from exc
-    source_tree = source_root.find(
-        f".//{{{PML_NS}}}cSld/{{{PML_NS}}}spTree"
-    )
-    generated_sp_tree = generated_root.find(
-        f".//{{{PML_NS}}}cSld/{{{PML_NS}}}spTree"
-    )
-    if source_tree is None or generated_sp_tree is None:
-        raise TemplateStructureError(
-            "Round-trip slide overlay requires source and generated p:spTree"
-        )
-
-    (
-        source_shapes,
-        source_descendant_ids,
-        source_key_by_element,
-        all_source_shapes,
-    ) = _roundtrip_source_shape_roster(source_tree)
-
-    generated_order: list[str] = []
-    generated_shapes: dict[str, ET.Element] = {}
-    generated_top_id_by_descendant: dict[str, str] = {}
-    for child in generated_sp_tree:
-        if child.tag not in _TOP_LEVEL_SHAPE_TAGS:
-            continue
-        shape_id = _shape_id(child)
-        if not shape_id:
-            raise TemplateStructureError(
-                "Generated round-trip slide contains a top-level shape without id"
-            )
-        if shape_id in generated_shapes:
-            raise TemplateStructureError(
-                f"Generated round-trip slide repeats top-level shape id {shape_id}"
-            )
-        generated_order.append(shape_id)
-        generated_shapes[shape_id] = child
-        for descendant_id in _shape_ids_in_element(child):
-            previous = generated_top_id_by_descendant.setdefault(
-                descendant_id,
-                shape_id,
-            )
-            if previous != shape_id:
-                raise TemplateStructureError(
-                    "Generated round-trip slide repeats a shape id across "
-                    f"top-level objects: {descendant_id}"
-                )
-
-    source_ref_ids = _slide_ref_shape_ids(patch.source_ref_ids)
-    edited_ids = _slide_ref_shape_ids(patch.edited_ref_ids)
-    deleted_ids = _slide_ref_shape_ids(patch.deleted_ref_ids)
-    unchanged_ids = source_ref_ids - edited_ids - deleted_ids
-    affected_top_ids = {
-        shape_id
-        for shape_id, descendant_ids in source_descendant_ids.items()
-        if descendant_ids & (edited_ids | deleted_ids)
-    }
-    nested_restore_ids = _roundtrip_nested_restore_ids(
-        source_shapes,
-        source_key_by_element,
-        affected_top_ids,
-        unchanged_ids,
-        deleted_ids,
-    )
-    authored_top_ids = {
-        shape_id
-        for shape_id in source_shapes
-        if shape_id in source_ref_ids or shape_id in affected_top_ids
-    }
-    deleted_top_ids = authored_top_ids & deleted_ids
-    traced_ids = _trace_native_shape_ids(conversion_trace)
-    generated_by_source_id: dict[str, ET.Element] = {}
-    source_id_by_generated_top_id: dict[str, str] = {}
-    for source_id in authored_top_ids - deleted_top_ids:
-        candidate_ids = [source_id]
-        candidate_ids.extend(traced_ids.get(f"shape-{source_id}", []))
-        generated_top_ids = {
-            generated_top_id_by_descendant[candidate_id]
-            for candidate_id in candidate_ids
-            if candidate_id in generated_top_id_by_descendant
-        }
-        if len(generated_top_ids) > 1:
-            raise TemplateStructureError(
-                "Generated round-trip source object maps to multiple top-level "
-                f"shapes: {source_id}"
-            )
-        if not generated_top_ids:
-            continue
-        generated_top_id = next(iter(generated_top_ids))
-        previous_source_id = source_id_by_generated_top_id.setdefault(
-            generated_top_id,
-            source_id,
-        )
-        if previous_source_id != source_id:
-            raise TemplateStructureError(
-                "Generated round-trip top-level shape maps to multiple source "
-                f"objects: {previous_source_id}, {source_id}"
-            )
-        generated_by_source_id[source_id] = generated_shapes[generated_top_id]
-
-    authored_order = [
-        source_id_by_generated_top_id[generated_top_id]
-        for generated_top_id in generated_order
-        if generated_top_id in source_id_by_generated_top_id
-    ]
-    if len(authored_order) != len(set(authored_order)):
-        raise TemplateStructureError(
-            "Generated round-trip slide has an ambiguous authored shape order"
-        )
-    missing_authored = (
-        authored_top_ids - deleted_top_ids - set(authored_order)
-    )
-    if missing_authored:
-        raise TemplateStructureError(
-            "Edited round-trip source object did not produce a DrawingML shape: "
-            + ", ".join(sorted(missing_authored, key=_roundtrip_shape_sort_key))
-        )
-
-    selected_by_id: dict[str, tuple[ET.Element, bool]] = {}
-    for shape_id in authored_order:
-        if shape_id in affected_top_ids:
-            selected_by_id[shape_id] = (
-                generated_by_source_id[shape_id],
-                True,
-            )
-        else:
-            selected_by_id[shape_id] = (source_shapes[shape_id], False)
-    # New objects keep their SVG paint position: each one follows the nearest
-    # preceding authored object, and leading ones precede the first slot.
-    extra_generated: dict[str | None, list[ET.Element]] = {}
-    preceding_authored_id: str | None = None
-    for shape_id in generated_order:
-        if shape_id in source_id_by_generated_top_id:
-            preceding_authored_id = source_id_by_generated_top_id[shape_id]
-        else:
-            extra_generated.setdefault(preceding_authored_id, []).append(
-                generated_shapes[shape_id]
-            )
-
-    authored_iterator = iter(authored_order)
-    merged_children: list[tuple[ET.Element, bool]] = []
-    final_authored_slot = 0
-    anchor_slots: dict[str | None, int] = {}
-    for child in list(source_tree):
-        shape_id = (
-            source_key_by_element.get(id(child))
-            if child.tag in _TOP_LEVEL_SHAPE_TAGS
-            else None
-        )
-        if shape_id not in authored_top_ids:
-            merged_children.append((child, False))
-            continue
-        anchor_slots.setdefault(None, len(merged_children))
-        next_shape_id = next(authored_iterator, None)
-        if next_shape_id is not None:
-            merged_children.append(selected_by_id[next_shape_id])
-            anchor_slots[next_shape_id] = len(merged_children)
-        final_authored_slot = len(merged_children)
-    if next(authored_iterator, None) is not None:
-        raise TemplateStructureError(
-            "Generated authored shape roster exceeds the source overlay slots"
-        )
-    if not authored_top_ids:
-        anchor_slots[None] = next(
-            (
-                index
-                for index, (element, _generated) in enumerate(merged_children)
-                if element.tag in _TOP_LEVEL_SHAPE_TAGS
-            ),
-            len(merged_children),
-        )
-    if authored_order:
-        # Trailing additions stay after every source authored slot, so unlisted
-        # source shapes past the last filled slot keep painting below them.
-        anchor_slots[authored_order[-1]] = final_authored_slot
-    # Anchors ascend in authored order; splice from the back to keep indexes valid.
-    for anchor, elements in reversed(list(extra_generated.items())):
-        insert_at = anchor_slots[anchor]
-        merged_children[insert_at:insert_at] = [
-            (element, True) for element in elements
-        ]
-
-    generated_nodes = [
-        element for element, generated in merged_children if generated
-    ]
-    retained_source_nodes = [
-        element for element, generated in merged_children if not generated
-    ]
-    required_generated_relationship_ids = {
-        relationship_id
-        for element in generated_nodes
-        for relationship_id in _relationship_ids_in_shape(element)
-    }
-    if patch.transition_changed:
-        for carrier in transition_carriers(generated_root):
-            required_generated_relationship_ids.update(
-                _relationship_ids_in_shape(carrier)
-            )
-    if patch.animation_changed:
-        motion_node = generated_root.find(f"{{{PML_NS}}}timing")
-        if motion_node is not None:
-            required_generated_relationship_ids.update(
-                _relationship_ids_in_shape(motion_node)
-            )
-    _merge_roundtrip_relationships(
-        source_rels,
-        generated_rels_path,
-        generated_root,
-        required_generated_relationship_ids,
-    )
-    restored_nested_nodes = _restore_roundtrip_nested_source_shapes(
-        generated_nodes,
-        all_source_shapes,
-        nested_restore_ids,
-        traced_ids,
-    )
-    # Keep source attachments in their original id space while generated shapes
-    # and their attachments are renumbered. Restored nested connectors are source
-    # objects too, even though their outer group was rebuilt.
-    source_connections = [
-        (connector, properties, connection, connection.get("id"))
-        for element in [*retained_source_nodes, *restored_nested_nodes]
-        for connector in element.iter(f"{{{PML_NS}}}cxnSp")
-        for properties in connector.iter(f"{{{PML_NS}}}cNvCxnSpPr")
-        for connection in properties
-        if connection.tag in {f"{{{DML_NS}}}stCxn", f"{{{DML_NS}}}endCxn"}
-    ]
-    if patch.transition_changed or patch.animation_changed:
-        _replace_roundtrip_motion(
-            source_root,
-            generated_root,
-            transition_changed=patch.transition_changed,
-            transition_replaced=patch.transition_replaced,
-            animation_changed=patch.animation_changed,
-            advance_changed=patch.advance_changed,
-        )
-    restored_shape_id_map = {
-        generated_top_id: source_id
-        for generated_top_id, source_id in source_id_by_generated_top_id.items()
-        if source_id not in affected_top_ids
-        and generated_top_id != source_id
-    }
-    if patch.animation_changed:
-        _rewrite_roundtrip_timing_shape_ids(
-            source_root,
-            restored_shape_id_map,
-        )
-    renumbered_shape_id_map = _renumber_roundtrip_generated_shapes(
-        generated_nodes,
-        retained_source_nodes,
-        source_root,
-        rewrite_timing=patch.animation_changed,
-    )
-
-    for child in list(source_tree):
-        source_tree.remove(child)
-    for child, _generated in merged_children:
-        source_tree.append(child)
-
-    visible_shape_ids = {
-        value
-        for element in source_tree
-        for value in _shape_ids_in_element(element)
-    }
-    final_shapes = {
-        _direct_shape_id(element): element
-        for element in source_tree.iter()
-        if element.tag in _TOP_LEVEL_SHAPE_TAGS
-    }
-    for connector, properties, connection, source_target in source_connections:
-        target = source_target
-        if source_target in edited_ids:
-            candidates = {
-                renumbered_shape_id_map.get(candidate, candidate)
-                for candidate in traced_ids.get(f"shape-{source_target}", [])
-            } & visible_shape_ids
-            if len(candidates) > 1:
-                connector_id = _direct_shape_id(connector)
-                endpoint = connection.tag.rsplit("}", 1)[-1]
-                message = (
-                    f"{generated_slide_path.name}: connector {connector_id} {endpoint} "
-                    f"endpoint {source_target} maps to multiple edited objects; "
-                    "removed this attachment and preserved connector geometry. "
-                    "Reconnect this end to the intended object in PowerPoint, or keep "
-                    "one endpoint object in the authoring SVG before exporting again."
-                )
-                if patch.warnings is not None:
-                    patch.warnings.append({
-                        "code": "roundtrip-connector-attachment-detached",
-                        "connector_id": connector_id,
-                        "endpoint": endpoint,
-                        "source_target_id": source_target,
-                        "candidate_ids": sorted(candidates, key=_roundtrip_shape_sort_key),
-                        "message": message,
-                    })
-                print(f"[ROUNDTRIP][WARNING] {message}", file=sys.stderr)
-                target = None
-            elif candidates:
-                target = next(iter(candidates))
-                generated_endpoint = final_shapes[target]
-                source_endpoint = all_source_shapes.get(source_target)
-                if source_endpoint is not None and generated_endpoint.tag != source_endpoint.tag:
-                    # A top-level picture may acquire an animation wrapper. Its
-                    # connection sites still belong to the picture inside it.
-                    leaves = list(generated_endpoint.iter(source_endpoint.tag))
-                    if len(leaves) == 1:
-                        target = _direct_shape_id(leaves[0])
-        if source_target in deleted_ids or target not in visible_shape_ids:
-            properties.remove(connection)
-        elif target != connection.get("id"):
-            connection.set("id", target)
-    if not patch.animation_changed:
-        missing_timing_targets = _timing_shape_ids(source_root) - visible_shape_ids
-        if missing_timing_targets:
-            raise TemplateStructureError(
-                "Edited slide removed source animation target(s); update "
-                "animations.json explicitly: "
-                + ", ".join(sorted(missing_timing_targets, key=int))
-            )
-    serialized_slide = serialize_source_xml(
-        source_root,
-        source_slide,
-        additional_bindings=merged_mce_bindings(source_root, generated_bindings),
-    )
-    if not patch.transition_changed:
-        serialized_slide = _preserve_roundtrip_transition_markup(
-            serialized_slide,
-            source_slide,
-        )
-    if not patch.animation_changed:
-        serialized_slide = _preserve_roundtrip_timing_markup(
-            serialized_slide,
-            source_slide,
-        )
-    generated_slide_path.write_bytes(serialized_slide)
-    combined_id_map = {
-        **restored_shape_id_map,
-        **renumbered_shape_id_map,
-    }
-    return {
-        int(old_id): int(new_id)
-        for old_id, new_id in combined_id_map.items()
-        if old_id.isdigit() and new_id.isdigit()
-    }
-
-
-def _remove_relationships_by_type(rels_path: Path, rel_type: str) -> int:
-    """Remove every relationship of one type and return the removed count."""
-    tree = ET.parse(rels_path)
-    root = tree.getroot()
-    removed = 0
-    for relationship in list(root):
-        if _relationship_attrs(relationship).get("Type") != rel_type:
-            continue
-        root.remove(relationship)
-        removed += 1
-    if removed:
-        _write_xml_tree(rels_path, tree)
-    return removed
-
-
-def _part_has_relationship_references(extract_dir: Path, part_name: str) -> bool:
-    """Return whether any relationships file in the package still targets a part."""
-    for rels_path in (extract_dir / 'ppt').rglob('*.rels'):
-        source_part = _part_name_for_relationships_path(rels_path)
-        for attrs in _read_relationships(rels_path).values():
-            if attrs.get('TargetMode') == 'External':
-                continue
-            target = attrs.get('Target')
-            if target and _resolve_package_target(source_part, target) == part_name:
-                return True
-    return False
-
-
-def _unused_part_path(directory: Path, filename: str) -> Path:
-    """Allocate a part name without overwriting any existing package member."""
-    requested = Path(filename)
-    occupied = {path.name.casefold() for path in directory.iterdir()}
-    candidate = directory / requested.name
-    suffix = 1
-    while candidate.name.casefold() in occupied:
-        candidate = directory / f"{requested.stem}_{suffix}{requested.suffix}"
-        suffix += 1
-    return candidate
-
-
-def _remove_all_notes_parts(extract_dir: Path) -> None:
-    """Remove notes slides, masters, their relationships, and type overrides."""
-    content_types_path = extract_dir / '[Content_Types].xml'
-    content_tree = ET.parse(content_types_path)
-    content_root = content_tree.getroot()
-    notes_content_types = {
-        'application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml',
-        _NOTES_MASTER_CONTENT_TYPE,
-    }
-    notes_parts = {
-        _canonical_opc_part_path(node.get('PartName', '').lstrip('/'))
-        for node in content_root
-        if node.get('ContentType') in notes_content_types
-    } - {None}
-    notes_files = [
-        path for path in extract_dir.rglob('*')
-        if path.is_file() and (
-            _canonical_opc_part_path(path.relative_to(extract_dir).as_posix()) in notes_parts
-            or path.relative_to(extract_dir).as_posix().startswith((
-                'ppt/notesSlides/', 'ppt/notesMasters/',
-            ))
-        )
-    ]
-    notes_parts.update(
-        _canonical_opc_part_path(path.relative_to(extract_dir).as_posix())
-        for path in notes_files
-    )
-    for rels_path in extract_dir.rglob('*.rels'):
-        tree = ET.parse(rels_path)
-        root = tree.getroot()
-        removed = False
-        rels_name = rels_path.relative_to(extract_dir).as_posix()
-        for relationship in list(root):
-            if (
-                relationship.get('Type') in {NOTES_SLIDE_REL_TYPE, _NOTES_MASTER_REL_TYPE}
-                or (
-                    relationship.get('TargetMode', '').lower() != 'external'
-                    and _resolve_internal_opc_target(
-                        rels_name, relationship.get('Target', ''),
-                    ) in notes_parts
-                )
-            ):
-                root.remove(relationship)
-                removed = True
-        if removed:
-            _write_xml_tree(rels_path, tree)
-    presentation = extract_dir / 'ppt/presentation.xml'
-    tree = ET.parse(presentation)
-    notes_masters = tree.getroot().find(f'{{{PML_NS}}}notesMasterIdLst')
-    if notes_masters is not None:
-        tree.getroot().remove(notes_masters)
-        _write_xml_tree(presentation, tree)
-    for path in notes_files:
-        rels_path = _relationships_path_for_part(extract_dir, path.relative_to(extract_dir).as_posix())
-        rels_path.unlink(missing_ok=True)
-        path.unlink(missing_ok=True)
-    removed = False
-    for node in list(content_root):
-        if _canonical_opc_part_path(node.get('PartName', '').lstrip('/')) in notes_parts:
-            content_root.remove(node)
-            removed = True
-    if removed:
-        _write_xml_tree(content_types_path, content_tree)
-
-
 def _apply_slide_notes(
     extract_dir: Path,
     rels_path: Path,
     slide_num: int,
     notes_content: str,
     primary_language: str | None,
-    *,
     enable_notes: bool,
 ) -> _NotesMasterReference | None:
-    """Replace one slide's notes relationship and return its notes master."""
-    existing_target = _find_relationship_target(rels_path, NOTES_SLIDE_REL_TYPE)
-    source_part = _part_name_for_relationships_path(rels_path)
-    existing_part = (
-        _resolve_package_target(source_part, existing_target) if existing_target else None
-    )
-    exclusive = existing_part is not None
-    if exclusive:
-        for other_rels in rels_path.parent.glob('*.rels'):
-            if other_rels == rels_path:
-                continue
-            other_part = _part_name_for_relationships_path(other_rels)
-            if any(
-                attrs.get('Type') == NOTES_SLIDE_REL_TYPE
-                and _resolve_package_target(other_part, attrs.get('Target', '')) == existing_part
-                for attrs in _read_relationships(other_rels).values()
-            ):
-                exclusive = False
-                break
-    _remove_relationships_by_type(rels_path, NOTES_SLIDE_REL_TYPE)
+    """Write generated speaker notes and return their notes master."""
     if not enable_notes:
         return None
     notes_text = markdown_to_plain_text(notes_content) if notes_content else ''
@@ -2194,10 +944,7 @@ def _apply_slide_notes(
     notes_master = _ensure_notes_master(extract_dir, primary_language)
     notes_slides_dir = extract_dir / 'ppt' / 'notesSlides'
     notes_slides_dir.mkdir(exist_ok=True)
-    notes_xml_path = (
-        extract_dir / existing_part if exclusive
-        else _unused_part_path(notes_slides_dir, f'notesSlide{slide_num}.xml')
-    )
+    notes_xml_path = notes_slides_dir / f'notesSlide{slide_num}.xml'
     notes_part = notes_xml_path.relative_to(extract_dir).as_posix()
     notes_xml_path.write_text(
         create_notes_slide_xml(slide_num, notes_text, primary_language),
@@ -2216,68 +963,9 @@ def _apply_slide_notes(
     _ensure_relationship(
         rels_path,
         NOTES_SLIDE_REL_TYPE,
-        posixpath.relpath(notes_part, posixpath.dirname(source_part)),
+        f'../notesSlides/{notes_xml_path.name}',
     )
     return notes_master
-
-
-def _roundtrip_resource_payloads(
-    resource_root: Path | None,
-    resources: tuple[WorkspaceResourceSpec, ...],
-) -> dict[str, bytes]:
-    """Read changed, validated round-trip resources by package part."""
-    changed = [resource for resource in resources if resource.changed]
-    if not changed:
-        return {}
-    if resource_root is None:
-        raise TemplateStructureError(
-            "Round-trip resource reinjection requires an explicit project root"
-        )
-    workspace = resource_root.resolve()
-    payloads: dict[str, bytes] = {}
-    for resource in changed:
-        source = (workspace / resource.workspace_path).resolve()
-        try:
-            source.relative_to(workspace)
-        except ValueError as exc:
-            raise TemplateStructureError(
-                "Round-trip resource resolves outside the project: "
-                f"{resource.workspace_path.as_posix()}"
-            ) from exc
-        if not source.is_file():
-            raise TemplateStructureError(
-                "Materialized round-trip resource is missing: "
-                f"{resource.workspace_path.as_posix()}"
-            )
-        payload = source.read_bytes()
-        current_sha256 = hashlib.sha256(payload).hexdigest()
-        if current_sha256 != resource.current_sha256:
-            raise TemplateStructureError(
-                "Round-trip resource changed after validation: "
-                f"{resource.workspace_path.as_posix()}"
-            )
-        payloads[resource.package_part] = payload
-    return payloads
-
-
-def _reinject_roundtrip_resources(
-    extract_dir: Path,
-    resource_root: Path | None,
-    resources: tuple[WorkspaceResourceSpec, ...],
-) -> int:
-    """Write changed resource bytes back to their exact source package parts."""
-    payloads = _roundtrip_resource_payloads(resource_root, resources)
-    written = 0
-    for package_part, payload in payloads.items():
-        target = extract_dir.joinpath(*PurePosixPath(package_part).parts)
-        if not target.is_file():
-            raise TemplateStructureError(
-                "Round-trip source package part is missing: "
-                f"{package_part}"
-            )
-        target.write_bytes(payload)
-        written += 1
-    return written
 
 
 COVER_LAYOUT_NAME = "Cover"
@@ -3316,7 +2004,7 @@ def _unwrap_placeholder_carrier(
         state.shapes[carrier_id] = carrier
     if wrapper_id and carrier_id:
         # An animation that names the slot group now targets its carrier.
-        _rewrite_roundtrip_timing_shape_ids(state.root, {wrapper_id: carrier_id})
+        _rewrite_timing_shape_ids(state.root, {wrapper_id: carrier_id})
     return carrier
 
 
@@ -4478,76 +3166,6 @@ def _apply_explicit_layout_structure(
     )
 
 
-def _apply_preserved_structure(
-    extract_dir: Path,
-    specs: list[TemplateSlideSpec],
-    contract: NativeStructureContract,
-    conversion_traces: list[dict[str, Any]] | None,
-    *,
-    verbose: bool = False,
-) -> None:
-    """Drop preview-only inherited layers and bind content to source placeholders."""
-    states = _template_runtime_slides(extract_dir, specs, conversion_traces)
-    removed_preview_shapes = 0
-    removed_preview_backgrounds = 0
-    placeholder_count = 0
-    for state in states:
-        removed_background = False
-        for item in state.spec.elements:
-            if item.layer not in {"master", "layout"}:
-                continue
-            shape = _template_shape_for_item(state, item)
-            if shape is not None:
-                _remove_template_shape(state, shape)
-                removed_preview_shapes += 1
-                continue
-            if removed_background:
-                raise TemplateStructureError(
-                    f"{state.spec.svg_path.name}: multiple inherited preview "
-                    "backgrounds resolved to one slide background"
-                )
-            common_slide = state.root.find(f"{{{PML_NS}}}cSld")
-            background = (
-                common_slide.find(f"{{{PML_NS}}}bg")
-                if common_slide is not None
-                else None
-            )
-            if common_slide is None or background is None:
-                raise TemplateStructureError(
-                    f"{state.spec.svg_path.name}: inherited preview background "
-                    "did not produce a removable slide background"
-                )
-            common_slide.remove(background)
-            removed_background = True
-            removed_preview_backgrounds += 1
-
-        layout = contract.layout(state.spec.layout_key)
-        for item, source_placeholder in match_native_placeholders(state.spec, layout):
-            shape = _template_shape_for_item(state, item)
-            if shape is None:
-                raise TemplateStructureError(
-                    f"{state.spec.svg_path.name}: placeholder {item.element_id!r} "
-                    "cannot resolve to a slide background"
-                )
-            _patch_slide_placeholder(
-                shape,
-                item,
-                source_placeholder.idx,
-                source_placeholder.placeholder_type,
-            )
-            placeholder_count += 1
-        _write_xml_tree(state.slide_path, state.tree)
-
-    if verbose:
-        print(
-            "  Preserved structure: "
-            f"{len({spec.layout_key for spec in specs})} source layout(s), "
-            f"{removed_preview_shapes} preview shape(s) removed, "
-            f"{removed_preview_backgrounds} preview background(s) removed, "
-            f"{placeholder_count} source placeholder binding(s)"
-        )
-
-
 def _promote_common_chrome_shapes_to_masters(
     extract_dir: Path,
     structure: PptxStructureContext,
@@ -4988,8 +3606,6 @@ def _remove_trailing_layout_definition_slides(
 
 def _prune_unreferenced_definition_payload_parts(
     extract_dir: Path,
-    *,
-    preserved_parts: frozenset[str] = frozenset(),
 ) -> int:
     """Remove generated native/media payload left by deleted carrier slides.
 
@@ -5035,8 +3651,6 @@ def _prune_unreferenced_definition_payload_parts(
             if "/_rels/" in part_name:
                 continue
             if not part_name.startswith(candidate_prefixes):
-                continue
-            if part_name in preserved_parts:
                 continue
             canonical = _canonical_opc_part_path(part_name)
             if canonical is not None and canonical not in referenced_parts:
@@ -5382,23 +3996,6 @@ def _add_content_type_override(content_types: str, part_name: str, content_type:
                 return content_types
     entry = f'  <Override PartName="{normalized}" ContentType="{content_type}"/>'
     return content_types.replace('</Types>', entry + '\n</Types>')
-
-
-def _content_type_contract(payload: bytes) -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...] | None:
-    """Return the semantic Default/Override roster for exact-byte restoration."""
-    try:
-        root = ET.fromstring(payload)
-    except ET.ParseError:
-        return None
-    entries = [
-        (
-            child.tag.rsplit('}', 1)[-1],
-            tuple(sorted(child.attrib.items())),
-        )
-        for child in root
-        if child.tag.rsplit('}', 1)[-1] in {'Default', 'Override'}
-    ]
-    return tuple(sorted(entries))
 
 
 _IMAGE_CONTENT_TYPES = {
@@ -6443,117 +5040,6 @@ def _stamp_docprops(
         app_path.write_text(app, encoding='utf-8')
 
 
-def _create_preserved_base_pptx(
-    contract: NativeStructureContract,
-    specs: list[TemplateSlideSpec],
-    output_path: Path,
-    slide_size_emu: tuple[int, int],
-    *,
-    roundtrip_page_sources: tuple[int, ...] | None = None,
-    package_overrides: dict[str, bytes] | None = None,
-    slide_patches: dict[int, RoundtripSlidePatch] | None = None,
-) -> bool:
-    """Create the preserve base and report whether source Slides were retained."""
-    if roundtrip_page_sources is not None:
-        if len(roundtrip_page_sources) != len(specs):
-            raise TemplateStructureError(
-                "Round-trip page plan length does not match the SVG roster"
-            )
-        if contract.slide_size_emu != slide_size_emu:
-            raise TemplateStructureError(
-                "Generated SVG canvas does not match the preserved source template size"
-            )
-        for spec, source_index in zip(specs, roundtrip_page_sources):
-            source_slide = contract.slide(source_index)
-            if spec.layout_key != source_slide.layout_key:
-                raise TemplateStructureError(
-                    f"{spec.svg_path.name} declares layout {spec.layout_key!r}, "
-                    f"but source slide {source_index} uses "
-                    f"{source_slide.layout_key!r}"
-                )
-        try:
-            clone_presentation_slides(
-                contract.source_template,
-                roundtrip_page_sources,
-                output_path,
-                package_overrides=package_overrides,
-                discarded_shape_links={
-                    index: _slide_ref_shape_ids(patch.edited_ref_ids | patch.deleted_ref_ids)
-                    for index, patch in (slide_patches or {}).items()
-                },
-            )
-        except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
-            raise TemplateStructureError(
-                f"Round-trip page-plan cloning failed: {exc}"
-            ) from exc
-        return True
-
-    source_roster_matches = (
-        len(specs) == len(contract.slides)
-        and all(
-            spec.slide_num == source_slide.index
-            and spec.layout_key == source_slide.layout_key
-            for spec, source_slide in zip(specs, contract.slides)
-        )
-    )
-    if source_roster_matches:
-        shutil.copy2(contract.source_template, output_path)
-        return True
-
-    presentation = Presentation(str(contract.source_template))
-    actual_size = (int(presentation.slide_width), int(presentation.slide_height))
-    if actual_size != contract.slide_size_emu:
-        raise TemplateStructureError(
-            f"{contract.source_template.name} slide size does not match "
-            f"{contract.contract_path.name}"
-        )
-    if actual_size != slide_size_emu:
-        raise TemplateStructureError(
-            "Generated SVG canvas does not match the preserved source template size"
-        )
-
-    layouts_by_part = {
-        str(layout.part.partname).lstrip("/"): layout
-        for master in presentation.slide_masters
-        for layout in master.slide_layouts
-    }
-    slide_ids = presentation.slides._sldIdLst
-    for slide_id in list(slide_ids):
-        presentation.part.drop_rel(slide_id.rId)
-        slide_ids.remove(slide_id)
-
-    for spec in specs:
-        layout_contract = contract.layout(spec.layout_key)
-        layout = layouts_by_part.get(layout_contract.package_part)
-        if layout is None:
-            raise TemplateStructureError(
-                f"Preserved source package did not load layout part "
-                f"{layout_contract.package_part!r}"
-            )
-        presentation.slides.add_slide(layout)
-    presentation.save(str(output_path))
-    return False
-
-
-def _clear_preserved_slide_collections(extract_dir: Path) -> None:
-    """Remove source slide-order metadata that cannot apply to generated pages."""
-    presentation_path = extract_dir / "ppt" / "presentation.xml"
-    tree = ET.parse(presentation_path)
-    root = tree.getroot()
-    custom_shows = root.find(f"{{{PML_NS}}}custShowLst")
-    if custom_shows is not None:
-        root.remove(custom_shows)
-    for extension_list in root.findall(f".//{{{PML_NS}}}extLst"):
-        for extension in list(extension_list):
-            if any(
-                child.tag.rsplit("}", 1)[-1] == "sectionLst"
-                for child in extension.iter()
-                if isinstance(child.tag, str)
-            ):
-                extension_list.remove(extension)
-    _write_xml_tree(presentation_path, tree)
-
-
 def _validate_source_theme_xml(payload: bytes) -> None:
     """Validate one imported Theme part before package installation."""
     try:
@@ -6767,11 +5253,6 @@ def create_pptx_with_native_svg(
     structure_name: str | None = None,
     pptx_structure: str = "structured",
     use_layout_placeholder_frames: bool = False,
-    native_structure_contract: NativeStructureContract | None = None,
-    roundtrip_passthrough_slides: set[int] | None = None,
-    roundtrip_slide_patches: dict[int, RoundtripSlidePatch] | None = None,
-    roundtrip_resources: tuple[WorkspaceResourceSpec, ...] = (),
-    roundtrip_page_sources: tuple[int, ...] | None = None,
     theme_font_spec: ThemeFontSpec | None = None,
     master_text_style_spec: MasterTextStyleSpec | None = None,
     theme_color_spec: ThemeColorSpec | None = None,
@@ -6860,36 +5341,24 @@ def create_pptx_with_native_svg(
             family-wide structurally marked leading chrome; marker-free legacy
             SVGs retain filename/id fallback;
             ``structured`` consumes explicit SVG master/layout/placeholder
-            metadata; ``preserve`` reuses an imported source PPTX package;
+            metadata;
             ``flat`` keeps generated content Slide-local and builds one clean
             project-owned Master/Blank-Layout shell.
         use_layout_placeholder_frames: In structured template-review decks, size
             each Slide placeholder carrier to its reusable Layout bounds instead
             of the tight SVG content frame. Default off for generated decks.
-        native_structure_contract: Validated source package contract for
-            ``preserve`` mode.
-        roundtrip_passthrough_slides: Source slide indices whose SVG, notes,
-            and motion sidecars are unchanged and may retain their original
-            slide XML and relationships byte-for-byte.
-        roundtrip_slide_patches: Authoring metadata for rebuilt slides that
-            overlay edited objects onto their preserved source slide parts.
-        roundtrip_resources: Semantic workspace payloads copied back to their
-            exact source package parts after slide conversion.
-        roundtrip_page_sources: Optional output-order tuple of one-based source
-            slide indices. Presence activates deck-level source slide cloning.
         theme_font_spec: Locked project major/minor fonts for flat/structured
             release-theme inheritance. Direct diagnostic flat callers may omit it.
         master_text_style_spec: Required declared or inferred title/body anchors
             for structured and release flat slide-master text styles. Direct
             diagnostic flat callers may omit it; other routes ignore this value.
         theme_color_spec: Locked project color scheme for context-aware
-            flat/structured theme inheritance. Preserve mode ignores this value.
-        source_theme_xml: Complete validated source theme used only by an
-            explicit PPTX-import diagnostic round-trip.
+            flat/structured theme inheritance.
+        source_theme_xml: Validated theme for SVG export from a diagnostic import.
         source_theme_xml_by_master: Exact validated source themes keyed by
             structured mirror Master identity.
         source_embedded_fonts: Validated source font-list metadata and font
-            parts used only by an explicit PPTX-import diagnostic round-trip.
+            parts for SVG export from a diagnostic import.
         primary_language: Canonical BCP-47 deck content language. ``None``
             preserves legacy per-run language detection.
         structured_baseline: Obsolete compatibility argument; must remain false.
@@ -6910,64 +5379,6 @@ def create_pptx_with_native_svg(
     if primary_language is not None:
         primary_language = office_language_tag(primary_language)
     public_svg_files = list(svg_files)
-    passthrough_slides = set(roundtrip_passthrough_slides or set())
-    slide_patches = dict(roundtrip_slide_patches or {})
-    overlay_slides = set(slide_patches)
-    page_plan_export = roundtrip_page_sources is not None
-    roundtrip_export = bool(
-        passthrough_slides
-        or overlay_slides
-        or roundtrip_resources
-        or page_plan_export
-    )
-    source_motion_slides = passthrough_slides | {
-        index
-        for index, patch in slide_patches.items()
-        if not patch.animation_changed
-    }
-    invalid_passthrough = sorted(
-        index
-        for index in passthrough_slides
-        if index < 1 or index > len(public_svg_files)
-    )
-    if invalid_passthrough:
-        raise ValueError(
-            "Round-trip passthrough slide indices are outside the SVG roster: "
-            + ", ".join(str(index) for index in invalid_passthrough)
-        )
-    invalid_overlays = sorted(
-        index
-        for index in overlay_slides
-        if index < 1 or index > len(public_svg_files)
-    )
-    if invalid_overlays:
-        raise ValueError(
-            "Round-trip overlay slide indices are outside the SVG roster: "
-            + ", ".join(str(index) for index in invalid_overlays)
-        )
-    overlap = sorted(passthrough_slides & overlay_slides)
-    if overlap:
-        raise ValueError(
-            "Round-trip slides cannot be both passthrough and overlay: "
-            + ", ".join(str(index) for index in overlap)
-        )
-    if passthrough_slides and pptx_structure != "preserve":
-        raise ValueError(
-            "Round-trip slide passthrough is available only in preserve mode"
-        )
-    if (overlay_slides or roundtrip_resources) and pptx_structure != "preserve":
-        raise ValueError(
-            "Round-trip overlays and resource reinjection require preserve mode"
-        )
-    if page_plan_export:
-        if pptx_structure != "preserve":
-            raise ValueError(
-                "Round-trip page plans are available only in preserve mode"
-            )
-        if len(roundtrip_page_sources) != len(public_svg_files):
-            raise ValueError(
-                "Round-trip page-plan source roster differs from the SVG roster"
-            )
     definition_svg_files = list(layout_definition_files or [])
     public_slide_names = [path.stem for path in public_svg_files]
     morph_pairs = resolve_morph_pairs(
@@ -6996,7 +5407,6 @@ def create_pptx_with_native_svg(
             [],
         ).append(pair)
     morph_shape_ids: dict[tuple[str, str], int] = {}
-    morph_preserved_slides: set[int] = set()
     if definition_svg_files and pptx_structure != "structured":
         raise ValueError(
             "unselected Layout prototypes require pptx_structure='structured'"
@@ -7028,7 +5438,7 @@ def create_pptx_with_native_svg(
         return False
 
     use_compat_mode = False
-    if pptx_structure not in {"baseline", "structured", "preserve", "flat"}:
+    if pptx_structure not in {"baseline", "structured", "flat"}:
         raise ValueError(f"Unsupported pptx_structure: {pptx_structure}")
     requested_canvas_format = canvas_format
     canvas, detected_canvas_format = resolve_svg_canvas(
@@ -7065,15 +5475,6 @@ def create_pptx_with_native_svg(
     if use_native_shapes and pptx_structure == "structured":
         template_specs = parse_template_slides(svg_files)
         public_template_specs = template_specs[:public_slide_count]
-    elif use_native_shapes and pptx_structure == "preserve":
-        if native_structure_contract is None:
-            raise TemplateStructureError(
-                "Preserve export requires a validated native structure contract"
-            )
-        template_specs = parse_preserve_slides(svg_files)
-        for spec in template_specs:
-            native_structure_contract.layout(spec.layout_key)
-        public_template_specs = template_specs
     else:
         template_specs = None
         public_template_specs = None
@@ -7183,14 +5584,12 @@ def create_pptx_with_native_svg(
                 else transition
             )
             print(f"  Transition effect: {trans_name}")
-        # Round-trip counts include inherited notes from the finished package.
-        if not roundtrip_export:
-            if enable_notes and notes:
-                print(f"  Speaker notes: {len(notes)} page(s)")
-            elif enable_notes:
-                print(f"  Speaker notes: Enabled (no notes files found)")
-            else:
-                print(f"  Speaker notes: Disabled")
+        if enable_notes and notes:
+            print(f"  Speaker notes: {len(notes)} page(s)")
+        elif enable_notes:
+            print(f"  Speaker notes: Enabled (no notes files found)")
+        else:
+            print(f"  Speaker notes: Disabled")
         print()
 
     animation_cli_overrides = animation_cli_overrides or {}
@@ -7199,97 +5598,30 @@ def create_pptx_with_native_svg(
 
     try:
         base_pptx = temp_dir / 'base.pptx'
-        preserved_source_slides = False
-        page_plan_package_overrides = (
-            _roundtrip_resource_payloads(resource_root, roundtrip_resources)
-            if page_plan_export
-            else None
-        )
-        late_roundtrip_resources = (
-            () if page_plan_export else roundtrip_resources
-        )
-        if (
-            use_native_shapes
-            and pptx_structure == "preserve"
-            and native_structure_contract is not None
-            and template_specs is not None
-        ):
-            preserved_source_slides = _create_preserved_base_pptx(
-                native_structure_contract,
-                template_specs,
-                base_pptx,
-                (width_emu, height_emu),
-                roundtrip_page_sources=roundtrip_page_sources,
-                package_overrides=page_plan_package_overrides,
-                slide_patches=slide_patches,
-            )
-        else:
-            # Create the standard base PPTX with python-pptx.
-            prs = Presentation()
-            prs.slide_width = width_emu
-            prs.slide_height = height_emu
-            _set_slide_size_type(prs, width_emu, height_emu)
+        # Create the standard base PPTX with python-pptx.
+        prs = Presentation()
+        prs.slide_width = width_emu
+        prs.slide_height = height_emu
+        _set_slide_size_type(prs, width_emu, height_emu)
 
-            blank_layout = prs.slide_layouts[6]
-            for _ in svg_files:
-                prs.slides.add_slide(blank_layout)
-            prs.save(str(base_pptx))
+        blank_layout = prs.slide_layouts[6]
+        for _ in svg_files:
+            prs.slides.add_slide(blank_layout)
+        prs.save(str(base_pptx))
 
         # Extract PPTX
         extract_dir = temp_dir / 'pptx_content'
         with zipfile.ZipFile(base_pptx, 'r') as zf:
             zf.extractall(extract_dir)
-        source_content_types_bytes = (
-            (extract_dir / '[Content_Types].xml').read_bytes()
-            if roundtrip_export
-            else None
-        )
-        roundtrip_source_parts = (
-            frozenset(
-                path.relative_to(extract_dir).as_posix()
-                for path in extract_dir.rglob('*')
-                if path.is_file()
-            )
-            if roundtrip_export
-            else frozenset()
-        )
-        if (
-            use_native_shapes
-            and pptx_structure == "preserve"
-            and not preserved_source_slides
-        ):
-            _clear_preserved_slide_collections(extract_dir)
-        if (
-            passthrough_slides
-            or overlay_slides
-            or roundtrip_resources
-            or page_plan_export
-        ) and not preserved_source_slides:
-            raise TemplateStructureError(
-                "Round-trip export requires the original source package roster"
-            )
-        active_theme_font_spec = (
-            theme_font_spec
-            if use_native_shapes
-            and pptx_structure in {"baseline", "flat", "structured"}
-            else None
-        )
+        active_theme_font_spec = theme_font_spec
         if active_theme_font_spec is not None:
             apply_theme_font_spec(extract_dir, active_theme_font_spec)
-        active_theme_color_spec = (
-            theme_color_spec
-            if use_native_shapes
-            and pptx_structure in {"baseline", "flat", "structured"}
-            else None
-        )
+        active_theme_color_spec = theme_color_spec
         if active_theme_color_spec is not None:
             apply_theme_color_spec(extract_dir, active_theme_color_spec)
-        if (
-            source_theme_xml is not None
-            and native_structure_contract is None
-        ):
+        if source_theme_xml is not None:
             _install_source_theme_xml(extract_dir, source_theme_xml)
-        if source_embedded_fonts is not None and not roundtrip_export:
+        if source_embedded_fonts is not None:
             installed_typefaces = _install_source_embedded_fonts(
                 extract_dir,
                 source_embedded_fonts,
@@ -7333,7 +5665,6 @@ def create_pptx_with_native_svg(
         notes_master_parts_used: set[str] = set()
         notes_master_theme_parts_created: set[str] = set()
         narration_slides_created: set[int] = set()
-        replaced_narration_parts: set[str] = set()
         audio_exts_used: set[str] = set()
         package_uses_timings = False
         mixed_animation_offset = 0
@@ -7364,7 +5695,7 @@ def create_pptx_with_native_svg(
         conversion_trace: list[dict[str, Any]] | None = [] if conversion_trace_path else None
         structure_trace: list[dict[str, Any]] | None = (
             []
-            if use_native_shapes and pptx_structure in {"baseline", "structured", "preserve"}
+            if use_native_shapes and pptx_structure in {"baseline", "structured"}
             else None
         )
 
@@ -7390,181 +5721,6 @@ def create_pptx_with_native_svg(
                     extract_dir / 'ppt' / 'slides' / '_rels'
                     / f'slide{slide_num}.xml.rels'
                 )
-                slide_patch = slide_patches.get(slide_num)
-                source_slide_bytes: bytes | None = None
-                source_rels_bytes: bytes | None = None
-                if slide_patch is not None:
-                    if is_layout_definition:
-                        raise TemplateStructureError(
-                            "Internal Layout definitions cannot use round-trip overlays"
-                        )
-                    try:
-                        source_slide_bytes = slide_xml_path.read_bytes()
-                        source_rels_bytes = rels_path.read_bytes()
-                    except OSError as exc:
-                        raise TemplateStructureError(
-                            f"Cannot read source slide {slide_num} for overlay: {exc}"
-                        ) from exc
-                if slide_num in passthrough_slides:
-                    if is_layout_definition:
-                        raise TemplateStructureError(
-                            "Internal Layout definitions cannot use source-slide passthrough"
-                        )
-                    morph_shape_ids.update(_roundtrip_morph_shape_ids(
-                        svg_path, morph_group_overrides_by_slide.get(svg_path.stem, set()),
-                    ))
-                    morph_preserved_slides.add(slide_num)
-                    if verbose:
-                        print(
-                            f"  {progress_label} {svg_path.name} "
-                            "(Source slide passthrough)"
-                        )
-                    success_count += 1
-                    continue
-                if (
-                    slide_patch is not None
-                    and not slide_patch.visual_changed
-                    and slide_patch.motion_changed
-                ):
-                    overlay_slide_cfg = _slide_config(
-                        animation_config,
-                        svg_path.stem,
-                    )
-                    overlay_groups = overlay_slide_cfg.get("groups", {})
-                    if not isinstance(overlay_groups, dict):
-                        raise ValueError(
-                            "animations.json slide groups must be an object"
-                        )
-                    (
-                        overlay_transition,
-                        overlay_transition_options,
-                        overlay_transition_duration,
-                        overlay_auto_advance,
-                        overlay_transition_sound,
-                    ) = _slide_transition_settings(
-                        default_transition_cfg,
-                        overlay_slide_cfg,
-                        transition,
-                        transition_effect_options,
-                        transition_duration,
-                        auto_advance,
-                        transition_sound,
-                        animation_cli_overrides,
-                    )
-                    (
-                        overlay_animation,
-                        _overlay_animation_duration,
-                        _overlay_animation_stagger,
-                        _overlay_animation_trigger,
-                        _overlay_animation_cfg,
-                    ) = _slide_animation_settings(
-                        overlay_slide_cfg,
-                        default_animation_cfg,
-                        animation,
-                        animation_duration,
-                        animation_stagger,
-                        animation_trigger,
-                        animation_cli_overrides,
-                    )
-                    animation_override_requested = any(
-                        animation_cli_overrides.get(key, False)
-                        for key in (
-                            "animation",
-                            "animation_duration",
-                            "animation_stagger",
-                            "animation_trigger",
-                        )
-                    )
-                    direct_transition_overlay = (
-                        overlay_animation is None
-                        and not slide_patch.animation_changed
-                        and not overlay_groups
-                        and not animation_override_requested
-                        and overlay_transition_sound is None
-                        and not morph_group_overrides_by_slide.get(
-                            svg_path.stem
-                        )
-                        and not (
-                            narration_audio
-                            and narration_audio.get(svg_path.stem) is not None
-                        )
-                        and not use_narration_timings
-                    )
-                    if direct_transition_overlay:
-                        if _apply_roundtrip_transition_overlay(
-                            slide_xml_path,
-                            effect=overlay_transition,
-                            effect_options=overlay_transition_options,
-                            duration=overlay_transition_duration,
-                            auto_advance=overlay_auto_advance,
-                            replace_transition=slide_patch.transition_replaced,
-                            advance_changed=slide_patch.advance_changed,
-                        ):
-                            package_uses_timings = True
-                        if slide_patch.notes_changed:
-                            notes_content = (
-                                notes.get(svg_path.stem, '') if notes else ''
-                            )
-                            notes_master = _apply_slide_notes(
-                                extract_dir,
-                                rels_path,
-                                slide_num,
-                                notes_content,
-                                primary_language,
-                                enable_notes=enable_notes,
-                            )
-                            if notes_master is not None:
-                                notes_slides_created.add(slide_num)
-                                notes_master_parts_used.add(
-                                    notes_master.package_part
-                                )
-                                if notes_master.created_theme_part is not None:
-                                    notes_master_theme_parts_created.add(
-                                        notes_master.created_theme_part
-                                    )
-                        if verbose:
-                            print(
-                                f"  {progress_label} {svg_path.name} "
-                                "(Source slide motion overlay)"
-                            )
-                        success_count += 1
-                        continue
-                if (
-                    slide_patch is not None
-                    and not slide_patch.visual_changed
-                    and not slide_patch.motion_changed
-                    and (slide_patch.notes_changed or morph_group_overrides_by_slide.get(svg_path.stem))
-                ):
-                    morph_shape_ids.update(_roundtrip_morph_shape_ids(
-                        svg_path, morph_group_overrides_by_slide.get(svg_path.stem, set()),
-                    ))
-                    morph_preserved_slides.add(slide_num)
-                    notes_master = None
-                    if slide_patch.notes_changed:
-                        notes_content = notes.get(svg_path.stem, '') if notes else ''
-                        notes_master = _apply_slide_notes(
-                            extract_dir,
-                            rels_path,
-                            slide_num,
-                            notes_content,
-                            primary_language,
-                            enable_notes=enable_notes,
-                        )
-                    if notes_master is not None:
-                        notes_slides_created.add(slide_num)
-                        notes_master_parts_used.add(notes_master.package_part)
-                        if notes_master.created_theme_part is not None:
-                            notes_master_theme_parts_created.add(
-                                notes_master.created_theme_part
-                            )
-                    if verbose:
-                        print(
-                            f"  {progress_label} {svg_path.name} "
-                            "(Source slide notes / identity overlay)"
-                        )
-                    success_count += 1
-                    continue
-
                 # ---- Native shapes mode ----
                 if use_native_shapes:
                     slide_cfg = (
@@ -7714,12 +5870,7 @@ def create_pptx_with_native_svg(
                             theme_font_spec=active_theme_font_spec,
                             theme_color_spec=active_theme_color_spec,
                             primary_language=primary_language,
-                            # A round-trip overlay keeps the source p:bg, so a
-                            # new full-canvas rect must stay a shape to survive.
-                            promote_background=(
-                                pptx_structure != "structured"
-                                and slide_patch is None
-                            ),
+                            promote_background=pptx_structure != "structured",
                             dangerous_nonconforming_export=(
                                 dangerous_nonconforming_export
                             ),
@@ -8004,65 +6155,11 @@ def create_pptx_with_native_svg(
                     with open(rels_path, 'w', encoding='utf-8') as f:
                         f.write(rels_xml)
 
-                if slide_patch is not None:
-                    if source_slide_bytes is None or source_rels_bytes is None:
-                        raise TemplateStructureError(
-                            f"Round-trip slide {slide_num} source snapshot is missing"
-                        )
-                    trace_sink = (
-                        conversion_trace
-                        if conversion_trace is not None
-                        else structure_trace
-                    )
-                    slide_conversion_trace = next(
-                        (
-                            entry
-                            for entry in reversed(trace_sink or [])
-                            if entry.get("slide_num") == slide_num
-                        ),
-                        None,
-                    )
-                    overlay_shape_id_map = _apply_roundtrip_slide_overlay(
-                        source_slide_bytes,
-                        source_rels_bytes,
-                        slide_xml_path,
-                        rels_path,
-                        slide_patch,
-                        slide_conversion_trace,
-                    )
-                    for target in expected_animation_targets:
-                        for field in ("shape_id", "trigger_shape_id"):
-                            shape_id = target.get(field)
-                            if (
-                                isinstance(shape_id, int)
-                                and not isinstance(shape_id, bool)
-                                and shape_id in overlay_shape_id_map
-                            ):
-                                target[field] = overlay_shape_id_map[shape_id]
-                    for morph_key, shape_id in tuple(
-                        morph_shape_ids.items()
-                    ):
-                        if (
-                            morph_key[0] == svg_path.stem
-                            and shape_id in overlay_shape_id_map
-                        ):
-                            morph_shape_ids[morph_key] = (
-                                overlay_shape_id_map[shape_id]
-                            )
-
                 resolved_advance_after = slide_auto_advance
                 resolved_advance_on_click = True
-                if slide_patch is not None and not slide_patch.advance_changed:
-                    source_motion = read_slide_transition_xml(source_slide_bytes)
-                    resolved_advance_on_click = source_motion.advance_on_click
-                    resolved_advance_after = (
-                        source_motion.advance_after_ms / 1000
-                        if source_motion.advance_after_ms is not None else None
-                    )
 
-                # --- Process notes (shared between native and legacy mode) ---
-                notes_changed = slide_patch is None or slide_patch.notes_changed
-                if not is_layout_definition and notes_changed:
+                # --- Speaker notes ---
+                if not is_layout_definition:
                     notes_content = (
                         notes.get(svg_path.stem, '') if notes else ''
                     )
@@ -8090,42 +6187,14 @@ def create_pptx_with_native_svg(
                     else None
                 )
                 if audio_path:
-                    slide_xml_path = extract_dir / 'ppt' / 'slides' / f'slide{slide_num}.xml'
-                    rels_path = extract_dir / 'ppt' / 'slides' / '_rels' / f'slide{slide_num}.xml.rels'
-
                     ext = audio_path.suffix.lower()
-                    slide_xml, removed_rids = remove_narration(slide_xml_path.read_text(encoding='utf-8'))
-                    source_relationships = _read_relationships(rels_path)
-                    for rel_id in removed_rids:
-                        relationship = source_relationships.get(rel_id, {})
-                        if relationship.get('Target') and relationship.get('TargetMode') != 'External':
-                            replaced_narration_parts.add(_resolve_package_target(
-                                f'ppt/slides/slide{slide_num}.xml', relationship['Target'],
-                            ))
-                        _remove_relationship(rels_path, rel_id)
-                    requested_media = media_dir / f'narration{slide_num}{ext}'
-                    if (
-                        requested_media.exists()
-                        and requested_media.relative_to(extract_dir).as_posix()
-                        in replaced_narration_parts
-                        and not _part_has_relationship_references(
-                            extract_dir,
-                            requested_media.relative_to(extract_dir).as_posix(),
-                        )
-                    ):
-                        # The earlier PPT Master narration for this slide was
-                        # just unlinked; reuse its name instead of growing a
-                        # `_1`, `_1_1`, ... suffix with every re-recording.
-                        requested_media.unlink()
-                    media_name = _unused_part_path(media_dir, f'narration{slide_num}{ext}').name
+                    slide_xml = slide_xml_path.read_text(encoding='utf-8')
+                    media_name = f'narration{slide_num}{ext}'
                     shutil.copy2(audio_path, media_dir / media_name)
                     audio_exts_used.add(ext)
 
                     poster_name = 'narration_poster.png'
                     poster_path = media_dir / poster_name
-                    if poster_path.exists() and poster_path.read_bytes() != AUDIO_MARKER_PNG_BYTES:
-                        poster_path = _unused_part_path(media_dir, poster_name)
-                        poster_name = poster_path.name
                     if not poster_path.exists():
                         poster_path.write_bytes(AUDIO_MARKER_PNG_BYTES)
                     has_any_image = True
@@ -8189,66 +6258,46 @@ def create_pptx_with_native_svg(
                     narration_slides_created.add(slide_num)
 
                 final_slide_xml = slide_xml_path.read_text(encoding='utf-8')
-                preserved_source_transition = (
-                    slide_patch is not None
-                    and not slide_patch.transition_replaced
-                )
-                preserved_source_animation = (
-                    slide_patch is not None and not slide_patch.animation_changed
-                )
-                resolved_motion = None
-                resolved_animation = None
-                if not preserved_source_transition:
-                    try:
-                        resolved_motion = validate_generated_transition_xml(
-                            final_slide_xml,
-                            effect=slide_transition,
-                            effect_options=slide_transition_effect_options,
-                            duration=slide_transition_duration,
-                            advance_on_click=resolved_advance_on_click,
-                            advance_after=resolved_advance_after,
-                            sound=expected_transition_sound,
-                        )
-                    except ValueError as exc:
-                        raise RuntimeError(
-                            f'Slide {slide_num} transition validation failed: {exc}'
-                        ) from exc
-                if not preserved_source_animation:
-                    try:
-                        resolved_animation = validate_generated_animation_xml(
-                            final_slide_xml,
-                            expected_animation_targets,
-                            duration=expected_animation_duration,
-                            trigger=expected_animation_trigger,
-                        )
-                    except ValueError as exc:
-                        raise RuntimeError(
-                            f'Slide {slide_num} animation validation failed: {exc}'
-                        ) from exc
-                    if audio_path and use_narration_timings and any(
-                        row.trigger == 'on-click' or row.trigger_shape_id is not None
-                        or after_effect_requires_click(row.after_effect)
-                        for row in resolved_animation.rows
-                    ):
-                        raise ValueError(
-                            f'{svg_stem}: recorded narration cannot use on-click animations '
-                            'or next-click after-effects. Choose automatic playback.'
-                        )
+                try:
+                    resolved_motion = validate_generated_transition_xml(
+                        final_slide_xml,
+                        effect=slide_transition,
+                        effect_options=slide_transition_effect_options,
+                        duration=slide_transition_duration,
+                        advance_on_click=resolved_advance_on_click,
+                        advance_after=resolved_advance_after,
+                        sound=expected_transition_sound,
+                    )
+                except ValueError as exc:
+                    raise RuntimeError(
+                        f'Slide {slide_num} transition validation failed: {exc}'
+                    ) from exc
+                try:
+                    resolved_animation = validate_generated_animation_xml(
+                        final_slide_xml,
+                        expected_animation_targets,
+                        duration=expected_animation_duration,
+                        trigger=expected_animation_trigger,
+                    )
+                except ValueError as exc:
+                    raise RuntimeError(
+                        f'Slide {slide_num} animation validation failed: {exc}'
+                    ) from exc
+                if audio_path and use_narration_timings and any(
+                    row.trigger == 'on-click' or row.trigger_shape_id is not None
+                    or after_effect_requires_click(row.after_effect)
+                    for row in resolved_animation.rows
+                ):
+                    raise ValueError(
+                        f'{svg_stem}: recorded narration cannot use on-click animations '
+                        'or next-click after-effects. Choose automatic playback.'
+                    )
 
                 if conversion_trace is not None:
-                    motion_summary = (
-                        {"source_preserved": True}
-                        if resolved_motion is None
-                        else asdict(resolved_motion)
-                    )
                     for trace_entry in reversed(conversion_trace):
                         if trace_entry.get('slide_num') == slide_num:
-                            trace_entry['motion'] = motion_summary
-                            trace_entry['animation'] = (
-                                {"source_preserved": True}
-                                if resolved_animation is None
-                                else asdict(resolved_animation)
-                            )
+                            trace_entry['motion'] = asdict(resolved_motion)
+                            trace_entry['animation'] = asdict(resolved_animation)
                             break
 
                 if verbose:
@@ -8393,49 +6442,6 @@ def create_pptx_with_native_svg(
 
         if (
             use_native_shapes
-            and pptx_structure == "preserve"
-            and success_count == len(svg_files)
-        ):
-            _convert_page_number_texts_to_fields(
-                extract_dir,
-                len(svg_files),
-                conversion_trace if conversion_trace is not None else structure_trace,
-                context="Preserve",
-                verbose=verbose,
-            )
-            if template_specs is None or native_structure_contract is None:
-                raise TemplateStructureError(
-                    "Preserved structure metadata was not parsed before export"
-                )
-            rebuilt_specs = [
-                spec
-                for spec in template_specs
-                if spec.slide_num not in passthrough_slides | overlay_slides
-            ]
-            if rebuilt_specs:
-                _apply_preserved_structure(
-                    extract_dir,
-                    rebuilt_specs,
-                    native_structure_contract,
-                    conversion_trace if conversion_trace is not None else structure_trace,
-                    verbose=verbose,
-                )
-
-        if roundtrip_export:
-            pruned_roundtrip_payloads = (
-                _prune_unreferenced_definition_payload_parts(
-                    extract_dir,
-                    preserved_parts=roundtrip_source_parts - replaced_narration_parts,
-                )
-            )
-            if verbose and pruned_roundtrip_payloads:
-                print(
-                    "  Round-trip overlay: pruned "
-                    f"{pruned_roundtrip_payloads} unused payload part(s)"
-                )
-
-        if (
-            use_native_shapes
             and pptx_structure == "structured"
             and definition_svg_files
             and success_count == total_slide_count
@@ -8466,7 +6472,6 @@ def create_pptx_with_native_svg(
             morph_pairs,
             public_slide_numbers,
             morph_shape_ids,
-            preserved_slides=morph_preserved_slides,
         )
         if template_shape_roster_expectations is not None:
             for slide_number in morph_trace_names:
@@ -8551,35 +6556,16 @@ def create_pptx_with_native_svg(
             with open(content_types_path, 'w', encoding='utf-8') as f:
                 f.write(content_types)
 
-        if source_content_types_bytes is not None:
-            current_content_types = content_types_path.read_bytes()
-            if (
-                _content_type_contract(current_content_types)
-                == _content_type_contract(source_content_types_bytes)
-            ):
-                content_types_path.write_bytes(source_content_types_bytes)
-
-        if roundtrip_export:
-            edited_slide_parts = {
-                f"ppt/slides/slide{index}.xml" for index, patch in slide_patches.items()
-                if patch.visual_changed
-            }
-        else:
-            # Generated slides own every relationship they carry; a shape
-            # promoted to a Master/Layout part leaves its slide entry behind.
-            edited_slide_parts = {
-                path.relative_to(extract_dir).as_posix()
-                for path in (extract_dir / 'ppt' / 'slides').glob('slide*.xml')
-            }
-        if page_plan_export or edited_slide_parts:
-            pruned_page_plan_parts = prune_unreferenced_directory_parts(
-                extract_dir, edited_slide_parts=edited_slide_parts,
-            )
-            if verbose and pruned_page_plan_parts:
-                print(
-                    "  Package: pruned "
-                    f"{pruned_page_plan_parts} unreachable part(s)"
-                )
+        # Remove orphan Slide relationships left by shapes promoted to Master/Layout parts.
+        edited_slide_parts = {
+            path.relative_to(extract_dir).as_posix()
+            for path in (extract_dir / 'ppt' / 'slides').glob('slide*.xml')
+        }
+        pruned_parts = prune_unreferenced_directory_parts(
+            extract_dir, edited_slide_parts=edited_slide_parts,
+        )
+        if verbose and pruned_parts:
+            print(f'  Package: pruned {pruned_parts} unreachable part(s)')
 
         if package_uses_timings or kiosk:
             set_directory_use_timings(
@@ -8587,20 +6573,6 @@ def create_pptx_with_native_svg(
                 enabled=True if package_uses_timings else None,
                 kiosk=kiosk,
             )
-
-        reinjected_resources = _reinject_roundtrip_resources(
-            extract_dir,
-            resource_root,
-            late_roundtrip_resources,
-        )
-        if verbose and reinjected_resources:
-            print(
-                "  Round-trip resources: reinjected "
-                f"{reinjected_resources} source package part(s)"
-            )
-
-        if not enable_notes:
-            _remove_all_notes_parts(extract_dir)
 
         rels_problems = verify_internal_relationships(extract_dir)
         if rels_problems:
@@ -8610,7 +6582,7 @@ def create_pptx_with_native_svg(
                 'PowerPoint will report the file as corrupt:\n' + details
             )
 
-        if primary_language is not None and not roundtrip_export:
+        if primary_language is not None:
             _apply_template_text_language(extract_dir, primary_language)
 
         # Replace the python-pptx base-template metadata (stale "Steve Canny"
@@ -8620,13 +6592,12 @@ def create_pptx_with_native_svg(
         effective_doc_metadata = dict(doc_metadata or {})
         if primary_language is not None:
             effective_doc_metadata['language'] = primary_language
-        if not roundtrip_export or doc_metadata:
-            _stamp_docprops(
-                extract_dir,
-                public_slide_count,
-                pres_format,
-                effective_doc_metadata,
-            )
+        _stamp_docprops(
+            extract_dir,
+            public_slide_count,
+            pres_format,
+            effective_doc_metadata,
+        )
 
         # Repackage PPTX to a temporary file first. The public output path is
         # replaced only after every slide and relationship has succeeded.
@@ -8663,13 +6634,12 @@ def create_pptx_with_native_svg(
             transitions = validate_pptx_transition_package(
                 temp_output_path,
                 require_use_timings=package_uses_timings,
-                check_sound_payloads=not roundtrip_export,
             )
         except ValueError as exc:
             raise RuntimeError(
                 f'PPTX transition package validation failed: {exc}'
             ) from exc
-        if kiosk and len(transitions) > 1 and not roundtrip_export:
+        if kiosk and len(transitions) > 1:
             for part, summary in transitions.items():
                 if summary.advance_after_ms is not None:
                     continue
@@ -8693,23 +6663,12 @@ def create_pptx_with_native_svg(
             validate_pptx_animation_package(
                 temp_output_path,
                 require_supported_effects=True,
-                skip_slide_numbers=source_motion_slides,
-                check_sound_payloads=not roundtrip_export,
             )
         except ValueError as exc:
             raise RuntimeError(
                 f'PPTX animation package validation failed: {exc}'
             ) from exc
-        if pptx_structure == 'preserve':
-            try:
-                os.replace(temp_output_path, output_path)
-            except OSError as exc:
-                raise TemplateStructureError(
-                    f"Cannot atomically publish round-trip output {output_path}: {exc}. "
-                    "Choose a different output path on a writable local filesystem."
-                ) from exc
-        else:
-            shutil.move(str(temp_output_path), str(output_path))
+        shutil.move(str(temp_output_path), str(output_path))
         permission_warnings = _relax_output_permissions(output_path)
 
         if conversion_trace_path and conversion_trace is not None:
@@ -8738,12 +6697,6 @@ def create_pptx_with_native_svg(
         if verbose:
             print()
             print(f"[Done] Saved: {output_path}")
-            if roundtrip_export:
-                from pptx_to_svg.notes_import import import_speaker_notes
-                from pptx_to_svg.ooxml_loader import OoxmlPackage
-
-                with OoxmlPackage(output_path) as package:
-                    print(f"  Speaker notes: {len(import_speaker_notes(package))} page(s)")
             for warning in permission_warnings:
                 print(f"  [warn] {warning}")
             if conversion_trace_path and conversion_trace is not None:

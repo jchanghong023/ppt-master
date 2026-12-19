@@ -24,7 +24,7 @@ from pptx_embedded_fonts import (  # noqa: E402
     capture_embedded_fonts,
     write_embedded_font_bundle,
 )
-from pptx_workspace import conversion_report_path  # noqa: E402
+from pptx_to_svg.converter import conversion_report_path  # noqa: E402
 from svg_to_pptx import create_pptx_with_native_svg  # noqa: E402
 from svg_to_pptx.pptx_package.cli import _load_diagnostic_import_source  # noqa: E402
 

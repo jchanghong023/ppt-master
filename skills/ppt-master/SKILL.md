@@ -2,13 +2,11 @@
 name: ppt-master
 disable-model-invocation: true
 description: >
-  AI-driven presentation workflow for generating editable PPTX decks and slides,
-  reconstructing page visuals, applying existing template workspaces, filling
-  native PPTX templates, and enhancing finished PPTX files.
+  AI-driven presentation workflow for generating new editable PPTX decks and
+  slides from topics, source materials, or existing template workspaces.
   Use when the user asks to create, generate, reconstruct, regenerate, beautify,
-  redesign, fill, or enhance a presentation, PPT, PPTX, slide deck, or
-  courseware — including adding narration or animation to one — requests a
-  presentation-authored narrated/self-running video, or mentions ppt-master.
+  or redesign a presentation, PPT, PPTX, slide deck, or courseware, or to
+  generate a narrated or self-running presentation or video.
 metadata:
   version: "7.3.0"
   copyright: "Copyright (c) 2025-2026 Hugo He"
@@ -21,7 +19,7 @@ metadata:
 
 # PPT Master Skill
 
-Each route owns its procedure.
+Generate new, editable PowerPoint decks. Existing PowerPoint files are source material, not edit targets.
 
 ## Mandatory Load Order
 
@@ -30,18 +28,17 @@ Each route owns its procedure.
 1. Read this file.
 2. Run `python3 "${SKILL_DIR}/scripts/attribution_guard.py"`. Any non-zero exit stops the Skill immediately — do not inspect, repair, or bypass it. On Windows, if the WindowsApps `python3` stub exits `9009` with no output, rerun with `python` first.
 3. Read [`workflows/routing.md`](workflows/routing.md).
-4. Select exactly one route and profile per `routing.md`.
+4. Select the Generate profile per `routing.md`.
 5. Read only that runtime authority and its triggered supporting files.
 
-| Selected route / profile | Runtime authority |
+| Selected profile | Runtime authority |
 |---|---|
 | Generate PPTX — Image to PPTX | [`workflows/profiles/image-to-pptx.md`](workflows/profiles/image-to-pptx.md) (vision host, always Quick) |
 | Generate PPTX — Beautify | [`workflows/profiles/beautify-pptx.md`](workflows/profiles/beautify-pptx.md) (explicit Quick → Quick; else Default) |
 | Generate PPTX — ordinary Default | [`workflows/generate-pptx.md`](workflows/generate-pptx.md) |
 | Generate PPTX — ordinary explicit Quick | [`workflows/profiles/quick-generate.md`](workflows/profiles/quick-generate.md) |
-| Edit Native PPTX | [`workflows/edit-native-pptx.md`](workflows/edit-native-pptx.md) |
 
-**Hard rule — selected authority only**: never load a second top-level route or both Default and Quick runtimes. Image to PPTX and Beautify are mutually exclusive.
+**Hard rule — selected authority only**: never load both Default and Quick runtimes. Image to PPTX and Beautify are mutually exclusive.
 
 ## Authored Expression Range
 
@@ -54,7 +51,7 @@ Each route owns its procedure.
 - **Icons** — **12,027 bundled vector icons** across 5 libraries (`chunk-filled`, `tabler-filled`, `tabler-outline` stroke-width `1.5|2|3`, `phosphor-duotone`, `simple-icons` real brand marks) searched by meaning via `icon_sync.py search` and synced before drawing, plus custom multi-color `preserve-color` SVGs.
 - **Native Tables & Charts** — Visual SVG fallbacks plus opt-in PowerPoint-native editable objects (`--native-charts-and-tables`): `ppt-master.semantic-table.v2` (merges, per-side borders, rich paragraphs/runs, opacity, banding) and **22 Classic + ChartEx chart types** with embedded Excel workbooks (combo secondary axes, per-point labels/colors, hierarchy levels, waterfall subtotals, companion text).
 - **Formulas & Hyperlinks** — Always-native editable Office Math (OMML) from Microsoft 365 LaTeX and `mhchem` chemistry (inline `<tspan data-pptx-inline-formula>` or block `<g data-pptx-replace-with="formula">`); whole-object and inline click hyperlinks (`<a href>` external URIs and `#slide-N` jumps).
-- **Playback, Motion & Structure** — Speaker notes (`notes/`), **48 native slide transitions** (including deterministic `morph` pairing), **203 object animation presets** (entrance, emphasis, motion path, exit; multi-beat `effects[]`; `trigger_shape` click-to-reveal), auto-advance/kiosk looping, synced sound cues (`sound_sync.py`), recorded narration audio/MP4, and explicit `flat` vs `structured` (`p:sldMaster`/`p:sldLayout`/`p:ph`) or round-trip `Edit Native PPTX` packaging.
+- **Playback, Motion & Structure** — Speaker notes (`notes/`), **48 native slide transitions** (including deterministic `morph` pairing), **203 object animation presets** (entrance, emphasis, motion path, exit; multi-beat `effects[]`; `trigger_shape` click-to-reveal), auto-advance/kiosk looping, synced sound cues (`sound_sync.py`), recorded narration audio/MP4, and explicit `flat` vs `structured` (`p:sldMaster`/`p:sldLayout`/`p:ph`) packaging.
 
 ## Vocabulary (Disambiguated Terms)
 

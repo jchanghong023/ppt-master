@@ -482,7 +482,7 @@ def _validate_gradient_rotation(
             "gradient-rotation-normalized",
             message,
             "render the gradient in the shape-local SVG box and preserve "
-            "the exact DrawingML gradient for unchanged round-trip",
+            "the original fill metadata for reconstruction",
         )
 
 
@@ -686,7 +686,7 @@ def _resolve_patt_fill(elem: ET.Element, palette: ColorPalette | None,
     geom = _pattern_foreground(prst, fg_hex, fg_alpha)
     if geom is None:
         # Unsupported preset → degrade to solid fg color so the shape at
-        # least carries the right tone. Round-trip will lose the texture.
+        # least carries the right tone, without the unsupported texture.
         attrs: dict[str, str] = {"fill": fg_hex}
         if fg_alpha < 1.0:
             attrs["fill-opacity"] = format_ooxml_alpha(fg_alpha)

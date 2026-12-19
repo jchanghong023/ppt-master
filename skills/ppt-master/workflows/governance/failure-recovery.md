@@ -1,10 +1,10 @@
 ---
-description: Cross-route stop/continue governance with a concrete recovery matrix and resume map for Generate PPTX.
+description: Stop/continue governance, recovery matrix, and resume map for Generate PPTX.
 ---
 
 # Failure Recovery Governance
 
-Global stop/continue rules for both routes plus concrete Generate PPTX handling. §2 applies across routes; §1 and §3 apply only to Generate PPTX. Owning route and stage documents may add narrower handling but never weaken these rules or duplicate the matrix.
+Stop/continue rules for Default and Quick. Runtime and stage documents may add narrower handling but never weaken these rules or duplicate the matrix.
 
 **Hard rule**: a failed required artifact blocks the next gate. A failed convenience surface falls back to the canonical channel and does not block the route.
 

@@ -207,8 +207,7 @@ class QualityDiagnosticsTests(unittest.TestCase):
         self._write(body)
         second = self._write(body, "02.svg")
         original = second.read_bytes()
-        for flag in ("--roundtrip", "--template-mode"):
-            self._run("--fix-mechanical", flag)
+        self._run("--fix-mechanical", "--template-mode")
         self._run("--fix-mechanical", "--json-output", expected=2)
         self._run("--fix-mechanical", "--json-output", str(self.page))
         self._run("--fix-mechanical", "--typo", expected=2)

@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
@@ -211,18 +210,11 @@ class IconContractTests(unittest.TestCase):
         ):
             with self.subTest(fragment=fragment):
                 self.write_icon(fragment)
-                results = [
-                    SVGQualityChecker().check_file(str(self.slide)),
-                    SVGQualityChecker()._check_roundtrip_file(
-                        self.slide, SimpleNamespace(source_refs={}), ET.fromstring(self.page('')), {}, {},
-                        output_index=1, source_slide=1,
-                    ),
-                ]
-                for result in results:
-                    self.assertFalse(result['passed'])
-                    self.assertTrue(any(
-                        str(self.icon) in error and hint in error for error in result['errors']
-                    ), result['errors'])
+                result = SVGQualityChecker().check_file(str(self.slide))
+                self.assertFalse(result['passed'])
+                self.assertTrue(any(
+                    str(self.icon) in error and hint in error for error in result['errors']
+                ), result['errors'])
                 with self.assertRaisesRegex(SvgNativeConversionError, hint):
                     convert_svg_to_slide_shapes(self.slide, resource_root=self.project)
                 with self.assertRaisesRegex(ValueError, hint):

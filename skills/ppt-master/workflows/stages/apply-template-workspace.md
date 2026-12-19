@@ -21,11 +21,11 @@ Spec naming and kind declaration follow [`templates/README.md`](../../templates/
 | `library` | The normalized root matches a registered entry at `templates/<kind_dir>/<id>/` or `templates/local/<kind_dir>/<id>/` |
 | `explicit` | The user supplied an exact root not registered at that canonical index-derived root |
 
-Discovery follows [`routing.md`](../routing.md) §6; labels affect provenance only, never validation, precedence, or installation.
+Discovery follows [`routing.md`](../routing.md) §5; labels affect provenance only, never validation, precedence, or installation.
 
 **Selection cardinality**: at most one root per kind; all four kinds may coexist. A multi-kind explicit root contributes all its specs atomically and combines only with non-overlapping kinds; reject duplicate kinds before validation.
 
-**Hard rule — raw source boundary**: a raw PPTX is not a template workspace. To fill an existing PPTX with new content and keep its design, use [`edit-native-pptx`](../edit-native-pptx.md).
+**Hard rule — raw source boundary**: a raw PPTX is source material, not an installable template workspace.
 
 **Current-contract gate**: reject a flat-root, semantic-legacy, or incomplete structured package under [`pptx-structure-interface.md`](../../references/pptx-structure-interface.md) §3.
 

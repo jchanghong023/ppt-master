@@ -362,7 +362,7 @@ def _normalize_office_media(filename: str, img_bytes: bytes) -> tuple[str, bytes
     """Convert Office-only vector image formats to browser-renderable PNG.
 
     PPTX can contain EMF/WMF assets that PowerPoint renders natively but SVG
-    viewers generally do not. Keep the original asset in the manifest layer;
+    viewers generally do not. Keep the original as an extracted asset;
     the SVG view uses a PNG preview when the local system can make one.
     """
     suffix = Path(filename).suffix.lower()

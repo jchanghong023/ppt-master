@@ -2215,7 +2215,7 @@ def _apply_chart_metadata(
                 palette._diagnose(
                     "chart-legend-entry-font-size-omitted",
                     "Legend entry font-size overrides are outside the native chart JSON contract",
-                    "keep source entry typography on unchanged or data-only round-trip edits",
+                    "use the legend-wide text style for reconstructed entries",
                 )
 
     if include_plot_labels:

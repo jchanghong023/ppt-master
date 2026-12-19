@@ -23,11 +23,9 @@ Dependencies:
 
 The output directory is an authoring bundle: editable SVGs plus one
 model-readable `authoring_summary.json` and one tool-only
-`authoring_manifest.json` provenance sidecar. A flat authoring bundle at
-``authoring-svg-flat/`` is the sole editable source for
-``svg_to_pptx.py --roundtrip``. Directory runs prepare and stage the
-complete batch before publishing it, so a failed page leaves the existing
-destination set unchanged.
+`authoring_manifest.json` provenance sidecar. Directory runs prepare and
+stage the complete batch before publishing it, so a failed page leaves
+the existing destination set unchanged.
 """
 
 from __future__ import annotations
@@ -51,15 +49,6 @@ from xml.etree import ElementTree as ET
 
 from compact_svg_coordinates import compact_svg_tree
 from console_encoding import configure_utf8_stdio
-from hyperlink_contract import ADOPTED_SOURCE_LINK_ATTR, SOURCE_HREF_ATTR
-from native_payloads import (
-    CUSTOM_GEOMETRY_ATTRIBUTE,
-    CUSTOM_GEOMETRY_REF_ATTRIBUTE,
-    NATIVE_RECORD_REF_ATTRIBUTE,
-    SHAPE_STYLE_ATTRIBUTE,
-    SHAPE_STYLE_REF_ATTRIBUTE,
-    TXBODY_REF_ATTRIBUTE,
-)
 from pptx_shapes import (
     NATIVE_FALLBACK_SHA256_ATTR,
     resolve_preset_preview_hash,
@@ -76,14 +65,9 @@ from svg_authoring_contract import (
     canonical_authoring_errors,
     normalize_compact_authoring_tree,
 )
-from svg_to_pptx.drawingml.context import ConvertContext, IDENTITY_MATRIX
+from svg_to_pptx.drawingml.context import ConvertContext
 from svg_to_pptx.drawingml.utils import (
-    INHERITABLE_ATTRS,
     is_stroked_zero_axis_shape,
-    matrix_multiply,
-    parse_inline_style,
-    parse_opacity,
-    parse_transform_matrix,
     project_definition_index,
     project_gradient_errors,
 )
@@ -98,7 +82,7 @@ AUTHORING_SCHEMA = "ppt-master.svg-authoring-ir.v1"
 AUTHORING_SUMMARY_SCHEMA = "ppt-master.svg-authoring-summary.v1"
 SOURCE_REF_ATTRIBUTE = "data-pptx-source-ref"
 SOURCE_PROXY_ATTRIBUTE = "data-pptx-source-proxy"
-SOURCE_PROXY_KIND = "native-restore"
+SOURCE_PROXY_KIND = "preview"
 EXTERNAL_LINKED_IMAGE_PROXY_ATTRIBUTE = (
     "data-pptx-external-linked-image-proxy"
 )
@@ -161,30 +145,11 @@ AUTHORING_OMITTED_SOURCE_ATTRIBUTES = {
     "data-pptx-geometry-sha256",
     "data-pptx-preview-sha256",
     NATIVE_FALLBACK_SHA256_ATTR,
-    "data-pptx-roundtrip-object",
     "data-pptx-shape-id",
     "data-pptx-shape-name",
     "data-pptx-shape-scope",
     "data-pptx-shape-style",
 }
-
-ADOPT_OBJECT_STRIPPED_ATTRIBUTES = frozenset(
-    AUTHORING_OMITTED_SOURCE_ATTRIBUTES
-    | {
-        SOURCE_REF_ATTRIBUTE,
-        SOURCE_PROXY_ATTRIBUTE,
-        NATIVE_RECORD_REF_ATTRIBUTE,
-        TXBODY_REF_ATTRIBUTE,
-        SHAPE_STYLE_ATTRIBUTE,
-        SHAPE_STYLE_REF_ATTRIBUTE,
-        CUSTOM_GEOMETRY_ATTRIBUTE,
-        CUSTOM_GEOMETRY_REF_ATTRIBUTE,
-        "data-pptx-encoding",
-        "data-pptx-ooxml-sha256",
-        "data-pptx-part",
-        "data-pptx-text-sha256",
-    }
-)
 
 _TSPAN_INHERITED_ATTRIBUTES = frozenset({
     "fill",
@@ -198,7 +163,6 @@ _TSPAN_INHERITED_ATTRIBUTES = frozenset({
     "text-anchor",
     "text-decoration",
 })
-_ADOPT_INHERITED_ATTRIBUTES = tuple(INHERITABLE_ATTRS)
 
 # Compact native-shape intent is intentionally not in the removal set:
 # data-pptx-object, data-pptx-prst, and data-pptx-frame remain useful while
@@ -211,20 +175,11 @@ def _local_name(name: object) -> str:
     return name.rsplit("}", 1)[-1] if isinstance(name, str) else ""
 
 
-def semantic_shape_text_component(
-    shape: ET.Element,
-    *,
-    included_text_ids: set[int] | None = None,
-) -> ET.Element | None:
-    """Validate text compiled into one semantic shape, excluding native restores."""
-    def included(element: ET.Element) -> bool:
-        return (
-            element.tag.replace(f'{{{SVG_NS}}}', '') == 'text'
-            and (included_text_ids is None or id(element) in included_text_ids)
-        )
-
-    texts = [child for child in shape if included(child)]
-    nested_texts = [child for child in shape.iter() if included(child)]
+def semantic_shape_text_component(shape: ET.Element) -> ET.Element | None:
+    """Validate text compiled into one semantic shape."""
+    text_tags = {"text", f"{{{SVG_NS}}}text"}
+    texts = [child for child in shape if child.tag in text_tags]
+    nested_texts = [child for child in shape.iter() if child.tag in text_tags]
     if nested_texts != texts:
         raise ValueError('Semantic shape text must be one direct SVG text component')
     if not texts:
@@ -371,7 +326,6 @@ def semantic_shape_foreign_children(shape: ET.Element) -> list[ET.Element]:
 class SourceReference:
     source_ref: str
     source_path: tuple[int, ...]
-    initial_authoring_subtree_sha256: str | None = None
     representation: str = "inline"
     proxy_asset: Path | None = None
     proxy_asset_sha256: str | None = None
@@ -379,7 +333,6 @@ class SourceReference:
     def as_dict(self, output_dir: Path) -> dict[str, object]:
         payload: dict[str, object] = {
             "source_path": list(self.source_path),
-            "initial_authoring_subtree_sha256": self.initial_authoring_subtree_sha256,
             "representation": self.representation,
         }
         if self.representation == "source-proxy":
@@ -390,56 +343,6 @@ class SourceReference:
             payload["proxy_asset"] = _portable_path(self.proxy_asset, output_dir)
             payload["proxy_asset_sha256"] = self.proxy_asset_sha256
         return payload
-
-
-def _semantic_text(value: str | None) -> str | None:
-    if value is None or not value.strip():
-        return None
-    return value
-
-
-def _stable_tag_name(tag: object) -> str:
-    if isinstance(tag, str):
-        return tag
-    if tag is ET.Comment:
-        return "#comment"
-    if tag is ET.ProcessingInstruction:
-        return "#processing-instruction"
-    raise ValueError(f"Unsupported XML node type in source object: {tag!r}")
-
-
-def semantic_subtree_sha256(
-    element: ET.Element,
-    *,
-    ignored_attributes: frozenset[str] = frozenset(),
-) -> str:
-    """Hash parsed SVG semantics without attribute order or indentation noise."""
-    digest = hashlib.sha256()
-
-    def visit(item: ET.Element) -> None:
-        digest.update(_stable_tag_name(item.tag).encode("utf-8"))
-        for name, value in sorted(item.attrib.items()):
-            if name in ignored_attributes:
-                continue
-            digest.update(b"\0a")
-            digest.update(name.encode("utf-8"))
-            digest.update(b"\0")
-            digest.update(value.encode("utf-8"))
-        text = _semantic_text(item.text)
-        if text is not None:
-            digest.update(b"\0t")
-            digest.update(text.encode("utf-8"))
-        for child in item:
-            digest.update(b"\0c")
-            visit(child)
-            tail = _semantic_text(child.tail)
-            if tail is not None:
-                digest.update(b"\0l")
-                digest.update(tail.encode("utf-8"))
-        digest.update(b"\0e")
-
-    visit(element)
-    return digest.hexdigest()
 
 
 def _iter_element_paths(
@@ -497,11 +400,8 @@ def _stamp_source_references(root: ET.Element) -> list[SourceReference]:
     return references
 
 
-def _index_initial_authoring_references(
-    root: ET.Element,
-    references: list[SourceReference],
-) -> None:
-    by_ref = {reference.source_ref: reference for reference in references}
+def _validate_authoring_references(root: ET.Element, references: list[SourceReference]) -> None:
+    expected = {reference.source_ref for reference in references}
     seen: set[str] = set()
     for element in root.iter():
         source_ref = element.get(SOURCE_REF_ATTRIBUTE)
@@ -509,16 +409,11 @@ def _index_initial_authoring_references(
             continue
         if source_ref in seen:
             raise ValueError(f"Duplicate authoring source reference: {source_ref}")
-        reference = by_ref.get(source_ref)
-        if reference is None:
+        if source_ref not in expected:
             raise ValueError(f"Unknown authoring source reference: {source_ref}")
         seen.add(source_ref)
-        reference.initial_authoring_subtree_sha256 = semantic_subtree_sha256(
-            element,
-            ignored_attributes=frozenset({SOURCE_REF_ATTRIBUTE}),
-        )
 
-    missing = sorted(set(by_ref) - seen)
+    missing = sorted(expected - seen)
     if missing:
         raise ValueError(
             "Authoring projection dropped source-referenced object(s): "
@@ -620,7 +515,6 @@ class ProjectionReport:
     projected_bytes: int
     stats: ProjectionStats
     source_sha256: str
-    initial_authoring_sha256: str
     source_references: list[SourceReference]
 
     def as_dict(self) -> dict[str, object]:
@@ -634,7 +528,6 @@ class ProjectionReport:
             "bytes_saved": saved,
             "reduction_percent": round(reduction, 2),
             "source_sha256": self.source_sha256,
-            "initial_authoring_sha256": self.initial_authoring_sha256,
             "source_ref_count": len(self.source_references),
             "removed": self.stats.as_dict(),
         }
@@ -1519,11 +1412,8 @@ def _externalize_large_source_objects(
     def visit(parent: ET.Element, inside_source_ref: bool) -> None:
         for child in list(parent):
             source_ref = child.get(SOURCE_REF_ATTRIBUTE)
-            forced_proxy = child.get(SOURCE_PROXY_ATTRIBUTE) == SOURCE_PROXY_KIND
-            if source_ref and (not inside_source_ref or forced_proxy):
+            if source_ref and not inside_source_ref:
                 candidates.append((parent, child))
-                if forced_proxy:
-                    continue
             visit(child, inside_source_ref or bool(source_ref))
 
     visit(root, False)
@@ -1535,16 +1425,10 @@ def _externalize_large_source_objects(
         }:
             continue
         original_bytes = len(_serialize_svg(element))
-        forced_source_proxy = (
-            element.get(SOURCE_PROXY_ATTRIBUTE) == SOURCE_PROXY_KIND
-        )
         if (
-            not forced_source_proxy
-            and (
-                original_bytes < SOURCE_PROXY_MIN_BYTES
-                or _contains_authoring_semantics(element)
-                or _prefer_editable_vector_asset(element)
-            )
+            original_bytes < SOURCE_PROXY_MIN_BYTES
+            or _contains_authoring_semantics(element)
+            or _prefer_editable_vector_asset(element)
         ):
             continue
         source_ref = element.get(SOURCE_REF_ATTRIBUTE)
@@ -1655,7 +1539,7 @@ def _render_projection(
             NATIVE_FALLBACK_SHA256_ATTR,
             svg_native_fallback_fingerprint(marker, document_root=root),
         )
-    _index_initial_authoring_references(root, source_references)
+    _validate_authoring_references(root, source_references)
 
     contract_errors = canonical_authoring_errors(root)
     if contract_errors:
@@ -1675,7 +1559,6 @@ def _render_projection(
         projected_bytes=len(projected),
         stats=stats,
         source_sha256=hashlib.sha256(original).hexdigest(),
-        initial_authoring_sha256=hashlib.sha256(projected).hexdigest(),
         source_references=source_references,
     )
     return report, projected, source_proxy_assets
@@ -1700,7 +1583,6 @@ def _authoring_manifest_bytes(
             "source": report.source.relative_to(source_root).as_posix(),
             "authoring": report.output.relative_to(output_dir).as_posix(),
             "source_sha256": report.source_sha256,
-            "initial_authoring_sha256": report.initial_authoring_sha256,
             "source_refs": {
                 reference.source_ref: reference.as_dict(output_dir)
                 for reference in sorted(
@@ -1736,12 +1618,7 @@ def _authoring_document_kind(path: Path) -> str:
     return "generic"
 
 
-def _authoring_summary_document(
-    path: Path,
-    relative_name: str,
-    *,
-    source_slide: int | None = None,
-) -> dict[str, object]:
+def _authoring_summary_document(path: Path, relative_name: str) -> dict[str, object]:
     try:
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError) as exc:
@@ -1763,8 +1640,6 @@ def _authoring_summary_document(
         "file": relative_name,
         "kind": _authoring_document_kind(path),
     }
-    if source_slide is not None:
-        summary["source_slide"] = source_slide
     summary.update({
         "bytes": path.stat().st_size,
         "viewBox": root.get("viewBox"),
@@ -1814,7 +1689,7 @@ def _authoring_summary_document(
 
 def _load_authoring_summary_manifest(
     authoring_dir: Path,
-) -> tuple[dict[str, object], list[str], dict[str, int] | None]:
+) -> tuple[dict[str, object], list[str]]:
     manifest_path = authoring_dir / AUTHORING_MANIFEST_NAME
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -1858,40 +1733,6 @@ def _load_authoring_summary_manifest(
     if len(names) != len(set(names)):
         raise ValueError("Authoring manifest contains duplicate document names")
 
-    from pptx_workspace import ROUNDTRIP_PAGE_PLAN_PATH
-
-    project_path = authoring_dir.parent
-    if (project_path / ROUNDTRIP_PAGE_PLAN_PATH).exists():
-        from authoring_roundtrip import (
-            AuthoringRoundtripError,
-            _load_documents,
-            _load_page_plan,
-        )
-
-        try:
-            _, _, roundtrip_documents, _, _ = _load_documents(
-                project_path,
-                authoring_dir,
-            )
-            pages, _ = _load_page_plan(
-                project_path,
-                authoring_dir,
-                roundtrip_documents,
-            )
-        except AuthoringRoundtripError as exc:
-            raise ValueError(
-                f"Cannot build page-plan-aware authoring summary: {exc}"
-            ) from exc
-        source_slides = {
-            name: document.source_slide
-            for name, document in roundtrip_documents.items()
-        }
-        source_slides.update({
-            page.svg_name: page.source_slide
-            for page in pages
-        })
-        return manifest, sorted(source_slides), source_slides
-
     actual_names = sorted(
         path.relative_to(authoring_dir).as_posix()
         for path in authoring_dir.rglob("*.svg")
@@ -1901,25 +1742,13 @@ def _load_authoring_summary_manifest(
         raise ValueError(
             "Authoring manifest/file roster differs while building summary"
         )
-    return manifest, sorted(names), None
+    return manifest, actual_names
 
 
 def _authoring_summary_bytes(authoring_dir: Path) -> bytes:
-    (
-        manifest,
-        document_names,
-        source_slides,
-    ) = _load_authoring_summary_manifest(authoring_dir)
+    manifest, document_names = _load_authoring_summary_manifest(authoring_dir)
     documents = [
-        _authoring_summary_document(
-            authoring_dir / name,
-            name,
-            source_slide=(
-                source_slides[name]
-                if source_slides is not None
-                else None
-            ),
-        )
+        _authoring_summary_document(authoring_dir / name, name)
         for name in document_names
     ]
     total_icon_assets = {
@@ -1981,15 +1810,7 @@ def _authoring_summary_bytes(authoring_dir: Path) -> bytes:
     if totals["source_proxies"]:
         payload["source_proxy_policy"] = {
             "marker": f'{SOURCE_PROXY_ATTRIBUTE}="{SOURCE_PROXY_KIND}"',
-            "purpose": (
-                "Atomic visual preview of an immutable source-backed "
-                "PowerPoint object"
-            ),
-            "editing": (
-                "Keep unchanged to restore the native object; a Slide-local "
-                "proxy may be removed to delete it; inherited proxies must "
-                "remain; do not edit the proxy or its asset"
-            ),
+            "purpose": "Standalone SVG preview of a complex imported object",
         }
     return (
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
@@ -2018,648 +1839,6 @@ def write_authoring_summary(authoring_dir: Path) -> Path:
         temporary_path.unlink(missing_ok=True)
         raise
     return summary_path
-
-
-def refresh_initial_authoring_manifest(authoring_dir: Path) -> int:
-    """Anchor initial authoring hashes after in-transaction import post-processing.
-
-    Call only at the end of a fresh import transaction (immediately after
-    ``project_svg_batch()`` + ``extract_directory(..., inplace=True)``) so
-    in-transaction defs optimization or decoration extraction does not leave
-    ``initial_authoring_sha256`` or in-document
-    ``initial_authoring_subtree_sha256`` stale. Never call on an existing
-    workspace after user edits.
-    """
-    authoring_dir = Path(authoring_dir).resolve()
-    manifest_path = authoring_dir / AUTHORING_MANIFEST_NAME
-    if not manifest_path.is_file():
-        return 0
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    documents = manifest.get("documents")
-    if not isinstance(documents, list):
-        return 0
-
-    updated_documents = 0
-    for entry in documents:
-        if not isinstance(entry, dict):
-            continue
-        rel_path = entry.get("authoring")
-        if not isinstance(rel_path, str) or not rel_path:
-            continue
-        svg_path = authoring_dir / rel_path
-        if not svg_path.is_file():
-            continue
-        digest = hashlib.sha256(svg_path.read_bytes()).hexdigest()
-        if entry.get("initial_authoring_sha256") == digest:
-            continue
-        entry["initial_authoring_sha256"] = digest
-        source_refs = entry.get("source_refs")
-        if isinstance(source_refs, dict) and source_refs:
-            root = _parse_authoring_svg(svg_path)
-            for element in root.iter():
-                source_ref = element.get(SOURCE_REF_ATTRIBUTE)
-                if source_ref is None:
-                    continue
-                ref_record = source_refs.get(source_ref)
-                if not isinstance(ref_record, dict):
-                    continue
-                ref_record["initial_authoring_subtree_sha256"] = (
-                    semantic_subtree_sha256(
-                        element,
-                        ignored_attributes=frozenset({SOURCE_REF_ATTRIBUTE}),
-                    )
-                )
-        updated_documents += 1
-
-    if not updated_documents:
-        return 0
-
-    payload = (
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
-    ).encode("utf-8")
-    with tempfile.NamedTemporaryFile(
-        prefix=f".{AUTHORING_MANIFEST_NAME}.",
-        suffix=".tmp",
-        dir=authoring_dir,
-        delete=False,
-    ) as handle:
-        temporary_path = Path(handle.name)
-        handle.write(payload)
-    try:
-        temporary_path.chmod(0o644)
-        temporary_path.replace(manifest_path)
-    except OSError:
-        temporary_path.unlink(missing_ok=True)
-        raise
-    return updated_documents
-
-
-def _parse_adopt_source(value: str) -> tuple[str, str]:
-    match = re.fullmatch(r"([^/\\]+\.svg):(.+)", value, flags=re.IGNORECASE)
-    if match is None:
-        raise ValueError(
-            "--adopt-object must use <from.svg>:<element-id>"
-        )
-    source_name, element_id = match.groups()
-    if not element_id.strip() or element_id != element_id.strip():
-        raise ValueError("--adopt-object element id must be non-empty and trimmed")
-    return source_name, element_id
-
-
-def _authoring_page_path(
-    authoring_dir: Path,
-    name: str,
-    *,
-    label: str,
-) -> Path:
-    relative = Path(name)
-    if (
-        "/" in name
-        or "\\" in name
-        or relative.name != name
-        or relative.suffix.lower() != ".svg"
-        or name in {".", ".."}
-    ):
-        raise ValueError(f"{label} must name one SVG directly in {authoring_dir}")
-    path = (authoring_dir / name).resolve()
-    try:
-        path.relative_to(authoring_dir.resolve())
-    except ValueError as exc:
-        raise ValueError(f"{label} escapes the authoring directory: {name!r}") from exc
-    if not path.is_file():
-        raise ValueError(f"{label} does not exist: {path}")
-    return path
-
-
-def _parse_authoring_svg(path: Path) -> ET.Element:
-    parser = ET.XMLParser(
-        target=ET.TreeBuilder(insert_comments=True, insert_pis=True),
-    )
-    try:
-        root = ET.fromstring(path.read_bytes(), parser=parser)
-    except (OSError, ET.ParseError) as exc:
-        raise ValueError(f"Cannot parse authoring SVG {path}: {exc}") from exc
-    if _local_name(root.tag) != "svg":
-        raise ValueError(f"Authoring document root is not <svg>: {path}")
-    return root
-
-
-def _element_chain(
-    root: ET.Element,
-    element: ET.Element,
-) -> tuple[ET.Element, ...]:
-    """Return the root-to-element ancestry chain."""
-    parent_by_child = {
-        child: parent
-        for parent in root.iter()
-        for child in parent
-    }
-    chain = [element]
-    while chain[-1] is not root:
-        parent = parent_by_child.get(chain[-1])
-        if parent is None:
-            raise ValueError("Adopted element is detached from its source SVG")
-        chain.append(parent)
-    return tuple(reversed(chain))
-
-
-def _local_inherited_presentation(element: ET.Element) -> dict[str, str]:
-    """Resolve supported local presentation attributes with CSS precedence."""
-    values = {
-        name: value
-        for name in _ADOPT_INHERITED_ATTRIBUTES
-        if (value := element.get(name)) is not None
-    }
-    values.update({
-        name: value
-        for name, value in parse_inline_style(element.get("style")).items()
-        if name in _ADOPT_INHERITED_ATTRIBUTES
-    })
-    return values
-
-
-def _local_opacity(element: ET.Element) -> str | None:
-    inline = parse_inline_style(element.get("style"))
-    return inline.get("opacity") or element.get("opacity")
-
-
-def _set_explicit_presentation(
-    element: ET.Element,
-    name: str,
-    value: str,
-) -> None:
-    """Write one resolved style as an attribute, removing its inline shadow."""
-    inline = parse_inline_style(element.get("style"))
-    if name in inline:
-        inline.pop(name)
-        if inline:
-            element.set(
-                "style",
-                "; ".join(
-                    f"{property_name}: {property_value}"
-                    for property_name, property_value in inline.items()
-                ),
-            )
-        else:
-            element.attrib.pop("style", None)
-    element.set(name, value)
-
-
-def _format_transform_number(value: float) -> str:
-    if math.isclose(value, 0.0, abs_tol=1e-12):
-        value = 0.0
-    return f"{value:.12g}"
-
-
-def _materialize_adopted_context(
-    source_root: ET.Element,
-    source_element: ET.Element,
-    target_root: ET.Element,
-    adopted: ET.Element,
-) -> tuple[tuple[str, ...], bool]:
-    """Carry source ancestry style and transforms onto an adopted object."""
-    chain = _element_chain(source_root, source_element)
-    effective: dict[str, str] = {}
-    for ancestor in chain:
-        effective.update(_local_inherited_presentation(ancestor))
-    target_defaults = _local_inherited_presentation(target_root)
-    materialized: list[str] = []
-    for name, value in effective.items():
-        if target_defaults.get(name) == value:
-            continue
-        _set_explicit_presentation(adopted, name, value)
-        materialized.append(name)
-
-    source_opacity = 1.0
-    source_has_opacity = False
-    try:
-        for ancestor in chain:
-            raw_opacity = _local_opacity(ancestor)
-            if raw_opacity is None:
-                continue
-            source_has_opacity = True
-            source_opacity *= parse_opacity(
-                raw_opacity,
-                allow_percentage=True,
-            )
-        target_raw_opacity = _local_opacity(target_root)
-        target_opacity = parse_opacity(
-            target_raw_opacity,
-            allow_percentage=True,
-        )
-    except ValueError as exc:
-        raise ValueError(f"Cannot resolve adopted object opacity: {exc}") from exc
-    if (
-        (source_has_opacity or target_raw_opacity is not None)
-        and not math.isclose(source_opacity, target_opacity, abs_tol=1e-12)
-    ):
-        _set_explicit_presentation(
-            adopted,
-            "opacity",
-            _format_transform_number(source_opacity),
-        )
-        materialized.append("opacity")
-
-    ancestor_transform_composed = any(
-        (ancestor.get("transform") or "").strip()
-        for ancestor in chain[:-1]
-    )
-    if ancestor_transform_composed:
-        matrix = IDENTITY_MATRIX
-        try:
-            for ancestor in chain:
-                raw_transform = ancestor.get("transform")
-                if raw_transform:
-                    matrix = matrix_multiply(
-                        matrix,
-                        parse_transform_matrix(raw_transform),
-                    )
-        except ValueError as exc:
-            raise ValueError(
-                f"Cannot compose adopted object ancestor transform: {exc}"
-            ) from exc
-        adopted.set(
-            "transform",
-            "matrix(" + " ".join(
-                _format_transform_number(value)
-                for value in matrix
-            ) + ")",
-        )
-    return tuple(sorted(materialized)), ancestor_transform_composed
-
-
-def _rewrite_adopted_fragment_ids(
-    element: ET.Element,
-    target_ids: set[str],
-) -> dict[str, str]:
-    subtree_ids = [
-        item_id
-        for item in element.iter()
-        if (item_id := item.get("id"))
-    ]
-    duplicates = sorted(
-        item_id
-        for item_id, count in Counter(subtree_ids).items()
-        if count > 1
-    )
-    if duplicates:
-        raise ValueError(
-            "Adopted subtree contains duplicate id(s): "
-            + ", ".join(duplicates[:8])
-        )
-
-    reserved = set(target_ids) | set(subtree_ids)
-    replacements: dict[str, str] = {}
-    for item_id in subtree_ids:
-        if item_id not in target_ids:
-            continue
-        base = f"{item_id}-adopted"
-        candidate = base
-        suffix = 2
-        while candidate in reserved:
-            candidate = f"{base}-{suffix}"
-            suffix += 1
-        replacements[item_id] = candidate
-        reserved.add(candidate)
-
-    if not replacements:
-        return replacements
-
-    def rewrite_url(match: re.Match[str]) -> str:
-        quote, ref_id = match.group(1), match.group(2)
-        return f"url({quote}#{replacements.get(ref_id, ref_id)}{quote})"
-
-    for item in element.iter():
-        item_id = item.get("id")
-        if item_id in replacements:
-            item.set("id", replacements[item_id])
-        for name, value in list(item.attrib.items()):
-            rewritten = _URL_ID_RE.sub(rewrite_url, value)
-            if _local_name(name) == "href" and value.startswith("#"):
-                rewritten = "#" + replacements.get(value[1:], value[1:])
-            if rewritten != value:
-                item.set(name, rewritten)
-    return replacements
-
-
-def _adopted_definition_clones(
-    source_root: ET.Element,
-    source_element: ET.Element,
-) -> list[ET.Element]:
-    """Copy the transitive source definitions referenced by one adopted object."""
-    context_elements = [source_element]
-    for ancestor in _element_chain(source_root, source_element)[:-1]:
-        context = ET.Element(ancestor.tag)
-        for name in (*_ADOPT_INHERITED_ATTRIBUTES, "opacity", "style"):
-            value = ancestor.get(name)
-            if value is not None:
-                context.set(name, value)
-        context_elements.append(context)
-    definitions, selected_owners = _definition_closure(
-        source_root,
-        context_elements,
-    )
-    return [
-        copy.deepcopy(child)
-        for definitions_root in definitions
-        for child in definitions_root
-        if id(child) in selected_owners
-    ]
-
-
-def _append_adopted_definitions(
-    target_root: ET.Element,
-    definitions: list[ET.Element],
-) -> None:
-    if not definitions:
-        return
-    target_defs = next(
-        (
-            child
-            for child in target_root
-            if _local_name(child.tag) == "defs"
-        ),
-        None,
-    )
-    if target_defs is None:
-        target_defs = ET.Element(f"{{{SVG_NS}}}defs")
-        target_root.insert(0, target_defs)
-    target_defs.extend(definitions)
-
-
-def _authoring_source_document_ids(
-    authoring_dir: Path,
-    manifest: dict[str, object],
-    authoring_name: str,
-) -> set[str]:
-    """Return ids hidden behind source refs in one authoring document."""
-    documents = manifest.get("documents")
-    if not isinstance(documents, list):
-        return set()
-    document = next(
-        (
-            item
-            for item in documents
-            if isinstance(item, dict)
-            and item.get("authoring") == authoring_name
-        ),
-        None,
-    )
-    source_root_value = manifest.get("source_root")
-    source_name = document.get("source") if document is not None else None
-    if not isinstance(source_root_value, str) or not isinstance(source_name, str):
-        return set()
-    source_dir = (authoring_dir / source_root_value).resolve()
-    source_path = _authoring_page_path(
-        source_dir,
-        source_name,
-        label="--adopt-object target source",
-    )
-    source_root = _parse_authoring_svg(source_path)
-    return {
-        item_id
-        for item in source_root.iter()
-        if (item_id := item.get("id"))
-    }
-
-
-def _strip_adopted_transport(element: ET.Element) -> tuple[set[str], int]:
-    stripped: set[str] = set()
-    removed_metadata = 0
-
-    def visit(parent: ET.Element) -> None:
-        nonlocal removed_metadata
-        for child in list(parent):
-            original_part = child.get("data-pptx-part")
-            has_transport = any(
-                name in ADOPT_OBJECT_STRIPPED_ATTRIBUTES
-                for name in child.attrib
-            )
-            is_json_metadata = (
-                _local_name(child.tag) == "metadata"
-                and child.get("type") == "application/json"
-            )
-            if (
-                _local_name(child.tag) == "metadata"
-                and not is_json_metadata
-                and (original_part is not None or has_transport)
-            ):
-                stripped.update(
-                    name
-                    for name in child.attrib
-                    if name in ADOPT_OBJECT_STRIPPED_ATTRIBUTES
-                )
-                parent.remove(child)
-                removed_metadata += 1
-                continue
-            visit(child)
-
-    visit(element)
-    for item in element.iter():
-        for name in list(item.attrib):
-            if name not in ADOPT_OBJECT_STRIPPED_ATTRIBUTES:
-                continue
-            stripped.add(name)
-            item.attrib.pop(name, None)
-        if item.get(SEMANTIC_OBJECT_ATTRIBUTE) == SEMANTIC_SHAPE_KIND:
-            stripped.add(SEMANTIC_OBJECT_ATTRIBUTE)
-            item.attrib.pop(SEMANTIC_OBJECT_ATTRIBUTE, None)
-    return stripped, removed_metadata
-
-
-def _write_svg_atomically(path: Path, root: ET.Element) -> None:
-    payload = _serialize_svg(root)
-    if not payload.endswith(b"\n"):
-        payload += b"\n"
-    with tempfile.NamedTemporaryFile(
-        prefix=f".{path.name}.",
-        suffix=".tmp",
-        dir=path.parent,
-        delete=False,
-    ) as handle:
-        temporary_path = Path(handle.name)
-        handle.write(payload)
-    try:
-        temporary_path.chmod(path.stat().st_mode)
-        temporary_path.replace(path)
-    except OSError:
-        temporary_path.unlink(missing_ok=True)
-        raise
-
-
-def adopt_authoring_object(
-    authoring_dir: Path,
-    source_spec: str,
-    target_name: str,
-) -> dict[str, object]:
-    """Copy one cross-page object as authored SVG with no source identity."""
-    authoring_dir = authoring_dir.resolve()
-    if not authoring_dir.is_dir():
-        raise ValueError(f"Authoring directory not found: {authoring_dir}")
-    manifest, _, _ = _load_authoring_summary_manifest(authoring_dir)
-    source_name, element_id = _parse_adopt_source(source_spec)
-    source_path = _authoring_page_path(
-        authoring_dir,
-        source_name,
-        label="--adopt-object source",
-    )
-    target_path = _authoring_page_path(
-        authoring_dir,
-        target_name,
-        label="--into target",
-    )
-    if source_path == target_path:
-        raise ValueError("--adopt-object source and --into target must differ")
-
-    source_root = _parse_authoring_svg(source_path)
-    target_root = _parse_authoring_svg(target_path)
-    matches = [
-        item
-        for item in source_root.iter()
-        if item.get("id") == element_id
-    ]
-    if not matches:
-        raise ValueError(f"{source_name} has no element id {element_id!r}")
-    if len(matches) > 1:
-        raise ValueError(f"{source_name} repeats element id {element_id!r}")
-    source_element = matches[0]
-    if any(
-        item.get(SOURCE_PROXY_ATTRIBUTE) == SOURCE_PROXY_KIND
-        for item in source_element.iter()
-    ):
-        raise ValueError(
-            f"Cannot adopt source proxy {source_name}:{element_id}; "
-            "source proxies cannot move between pages"
-        )
-
-    adopted_definitions = _adopted_definition_clones(
-        source_root,
-        source_element,
-    )
-    adopted = copy.deepcopy(source_element)
-    adopted.tail = None
-    from authoring_roundtrip import preserve_adopted_source_links
-
-    preserve_adopted_source_links(authoring_dir, source_name, source_root, source_element, adopted)
-    imported_icons = [
-        item
-        for item in adopted.iter()
-        if _local_name(item.tag) == "use"
-        and (item.get("data-icon") or "").startswith("imported/")
-    ]
-    inlined_icons = 0
-    if imported_icons:
-        from svg_to_pptx.use_expander import (
-            UseExpansionError,
-            expand_use_data_icons,
-        )
-
-        container = ET.Element(f"{{{SVG_NS}}}g")
-        container.append(adopted)
-        try:
-            inlined_icons = expand_use_data_icons(
-                container,
-                authoring_dir.parent / "icons",
-            )
-        except UseExpansionError as exc:
-            raise ValueError(
-                f"Cannot inline source-page vector asset: {exc}"
-            ) from exc
-        adopted = container[0]
-        if adopted.get("id") is None:
-            adopted.set("id", element_id)
-    residual_imports = sorted({
-        icon
-        for item in adopted.iter()
-        if (icon := item.get("data-icon"))
-        and icon.startswith("imported/")
-    })
-    if residual_imports:
-        raise ValueError(
-            "Adopted object retains source-owned imported vector(s): "
-            + ", ".join(residual_imports)
-        )
-
-    inherited_attributes, ancestor_transform_composed = (
-        _materialize_adopted_context(
-            source_root,
-            source_element,
-            target_root,
-            adopted,
-        )
-    )
-    stripped, removed_metadata = _strip_adopted_transport(adopted)
-    target_ids = {
-        item_id
-        for item in target_root.iter()
-        if (item_id := item.get("id"))
-    }
-    target_ids.update(
-        _authoring_source_document_ids(
-            authoring_dir,
-            manifest,
-            target_name,
-        )
-    )
-    adopted_envelope = ET.Element(f"{{{SVG_NS}}}g")
-    adopted_envelope.append(adopted)
-    adopted_envelope.extend(adopted_definitions)
-    replacements = _rewrite_adopted_fragment_ids(
-        adopted_envelope,
-        target_ids,
-    )
-    adopted = adopted_envelope[0]
-    adopted_definitions = list(adopted_envelope)[1:]
-    adopted_id = adopted.get("id")
-    if not adopted_id:
-        raise ValueError("Adopted object lost its required id")
-    _append_adopted_definitions(target_root, adopted_definitions)
-    shape_href = adopted.get("data-pptx-shape-hyperlink")
-    if shape_href and not any(_local_name(item.tag) == "a" for item in adopted.iter()):
-        adopted.attrib.pop("data-pptx-shape-hyperlink")
-        wrapper = ET.Element(f"{{{SVG_NS}}}a", {"href": shape_href})
-        source_href = adopted.attrib.pop(SOURCE_HREF_ATTR, None)
-        if source_href is not None:
-            wrapper.set(SOURCE_HREF_ATTR, source_href)
-        adopted_link = adopted.attrib.pop(ADOPTED_SOURCE_LINK_ATTR, None)
-        if adopted_link is not None:
-            wrapper.set(ADOPTED_SOURCE_LINK_ATTR, adopted_link)
-        wrapper.append(adopted)
-        target_root.append(wrapper)
-    else:
-        target_root.append(adopted)
-
-    original_target = target_path.read_bytes()
-    try:
-        _write_svg_atomically(target_path, target_root)
-        summary_path = write_authoring_summary(authoring_dir)
-    except (OSError, ValueError):
-        with tempfile.NamedTemporaryFile(
-            prefix=f".{target_path.name}.rollback.",
-            suffix=".tmp",
-            dir=target_path.parent,
-            delete=False,
-        ) as handle:
-            rollback_path = Path(handle.name)
-            handle.write(original_target)
-        rollback_path.chmod(target_path.stat().st_mode)
-        rollback_path.replace(target_path)
-        raise
-
-    return {
-        "authoring_dir": str(authoring_dir),
-        "source": f"{source_name}:{element_id}",
-        "target": target_name,
-        "adopted_id": adopted_id,
-        "renamed_ids": dict(sorted(replacements.items())),
-        "copied_definitions": len(adopted_definitions),
-        "inlined_imported_vectors": inlined_icons,
-        "inherited_attributes": list(inherited_attributes),
-        "ancestor_transform_composed": ancestor_transform_composed,
-        "stripped_attributes": sorted(stripped),
-        "removed_native_metadata": removed_metadata,
-        "summary": str(summary_path),
-    }
 
 
 def _nearest_existing_directory(path: Path) -> Path:
@@ -2946,19 +2125,6 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
-        "--adopt-object",
-        metavar="<from.svg>:<element-id>",
-        help=(
-            "Copy one object from another page as authored SVG, strip its "
-            "source/native transport, and refresh the bundle summary"
-        ),
-    )
-    parser.add_argument(
-        "--into",
-        metavar="<target.svg>",
-        help="Target page for --adopt-object",
-    )
-    parser.add_argument(
         "--force",
         action="store_true",
         help=(
@@ -2983,30 +2149,6 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not input_path.exists():
         print(f"Error: input does not exist: {input_path}", file=sys.stderr)
         return 1
-    if args.refresh_summary and args.adopt_object is not None:
-        parser.error("--refresh-summary and --adopt-object are mutually exclusive")
-    if args.adopt_object is not None:
-        if args.into is None:
-            parser.error("--adopt-object requires --into <target.svg>")
-        if args.output_dir is not None:
-            parser.error("--adopt-object does not accept -o/--output-dir")
-        if args.force:
-            parser.error("--adopt-object does not accept --force")
-        if args.projection_kind != "generic":
-            parser.error("--adopt-object does not accept --projection-kind")
-        try:
-            result = adopt_authoring_object(
-                input_path,
-                args.adopt_object,
-                args.into,
-            )
-        except (OSError, ValueError) as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0
-    if args.into is not None:
-        parser.error("--into requires --adopt-object")
     if args.refresh_summary:
         if args.output_dir is not None:
             print(

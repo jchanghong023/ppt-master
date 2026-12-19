@@ -330,7 +330,7 @@ Legacy `.ppt` is not parsed directly. Resave it as `.pptx` or export it to PDF f
 
 Standard enrichment layer for PPTX sources. It complements `ppt_to_md.py` rather
 than replacing it: Markdown remains the normalized content source, while intake
-artifacts provide source facts for Strategist and standalone PPTX workflows.
+artifacts provide PPTX source facts for planning and standalone analysis.
 
 ```bash
 python3 scripts/pptx_intake.py deck.pptx -o projects/demo/analysis
@@ -365,8 +365,9 @@ python3 scripts/pptx_to_svg.py deck.pptx --strict
 | `flat` | One self-contained slide SVG per page under `svg/` |
 
 Every mode also writes a canonical `animations.json`. Its default transition
-is `none`, so slides without a source transition stay transition-free when the
-workspace is exported again.
+is `none`, so a new SVG-based export using the sidecar does not add a
+transition on slides that lacked one. These SVG views and sidecars are
+reconstruction inputs; they cannot be used to edit the original PPTX package.
 
 For Office pictures that carry both a raster compatibility preview on
 `a:blip` and an editable SVG relationship in `asvg:svgBlip`, import resolves
@@ -408,9 +409,8 @@ Source `p:transition` and `p:timing` nodes are never silently implied by the
 static SVG view. Supported page transitions and finite object-animation
 sequences are reconstructed in `animations.json`; source timing outside either
 closed contract emits `transition-not-reconstructed` or
-`animation-not-reconstructed` with the exact source slide. Direct PPTX
-Fill/Enhance workflows remain the source-preserving route for all other timing;
-`--strict` stops on the first unreconstructed node.
+`animation-not-reconstructed` with the exact source slide. `--strict` stops on
+the first unreconstructed node.
 
 ### Page-transition reverse import
 

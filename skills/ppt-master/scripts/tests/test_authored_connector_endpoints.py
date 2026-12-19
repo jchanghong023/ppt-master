@@ -187,24 +187,14 @@ class AuthoredConnectorTests(unittest.TestCase):
         self.assertEqual(props.find("a:xfrm", NS).attrib, {"flipH": "1", "flipV": "1"})
         self.assertEqual(self._bindings(root), [("stCxn", "right", 1), ("endCxn", "left", 3)])
 
-    def test_edited_roundtrip_preserves_numeric_attachments(self) -> None:
+    def test_imported_numeric_attachments_survive_svg_reexport(self) -> None:
         before = self._bindings(self._export(_LINE + _LEFT + _RIGHT))
-        workspace = self.project / "workspace"
-        output = self.project / "edited.pptx"
+        imported = self.project / "imported"
         log = io.StringIO()
         with redirect_stdout(log), redirect_stderr(log):
-            convert_pptx_to_svg(self.deck, workspace, ConvertOptions(roundtrip=True, inheritance_mode="both"))
-            page = workspace / "authoring-svg-flat/slide_01.svg"
-            tree = ET.parse(page)
-            carrier = tree.find(".//*[@data-pptx-object='connector']/*[@data-pptx-part='geometry']")
-            carrier.set("stroke", "#AABBCC")
-            tree.write(page, encoding="utf-8")
-            code = export_main([str(workspace), "--roundtrip", "-o", str(output)])
-        self.assertEqual(code, 0, log.getvalue())
-        with ZipFile(output) as package:
-            root = ET.fromstring(package.read("ppt/slides/slide1.xml"))
-        self.assertEqual(self._bindings(root), before)
-        self.assertIsNotNone(root.find(".//p:cxnSp//a:srgbClr[@val='AABBCC']", NS))
+            convert_pptx_to_svg(self.deck, imported, ConvertOptions(inheritance_mode="flat"))
+            xml, *_ = convert_svg_to_slide_shapes(imported / "svg/slide_01.svg", resource_root=imported)
+        self.assertEqual(self._bindings(ET.fromstring(xml)), before)
 
     def test_invalid_references_fail_checker_and_export(self) -> None:
         for change, message in (

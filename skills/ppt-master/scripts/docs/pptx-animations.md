@@ -17,9 +17,8 @@ defaults to `none`, exactly as before this validation upgrade.
 | Public authoring contract | `references/animations.md` |
 | Customization stage | `workflows/stages/customize-animations.md` |
 
-**Hard rule**: only the generated SVG-to-PPTX route writes object
-animations. Direct-PPTX routes preserve source animations and run structural
-package validation; they do not resolve or author animation effects.
+**Hard rule**: SVG-to-PPTX generation writes object animations; PPTX import
+only reads source timing and can reconstruct supported effects in a sidecar.
 
 ---
 

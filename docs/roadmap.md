@@ -10,9 +10,9 @@
 
 ## Direction
 
-The defining axis is **native depth**: author or preserve more of PowerPoint's own object model, behavior, and reusable structure, release after release — converging with PowerPoint itself. The [positioning charter](./project-positioning.md) states the full thesis; the [PowerPoint ↔ SVG Mapping Guide](./powerpoint-svg-mapping.md) records the current boundary honestly, feature by feature.
+The defining axis is **native depth**: author more of PowerPoint's own object model, behavior, and reusable structure, release after release — converging with PowerPoint itself. The [positioning charter](./project-positioning.md) states the full thesis; the [PowerPoint ↔ SVG Mapping Guide](./powerpoint-svg-mapping.md) records the current boundary honestly, feature by feature.
 
-Today that axis is expressed through two routes: **Generate PPTX** authors new slides through constrained SVG → DrawingML, with free design or an existing compatible template workspace; **Edit Native PPTX** imports an existing deck into a source-preserving round-trip workspace and edits only planned pages or overlays.
+**Generate PPTX** authors new slides through constrained SVG → DrawingML, with free design or an existing compatible template workspace. An existing PPTX can be source material; Beautify keeps its slide count, order, and wording while regenerating the visual design.
 
 ---
 
@@ -27,7 +27,7 @@ A presentation is four layers: what is on the slide, how it is arranged, how it 
 | **Systematized** | Has a dedicated authoring contract; applicable, objectively decidable parts receive validation; actively refined |
 | **Covered** | Works today without a dedicated specification system |
 | **Bounded by design** | Deliberately stops where it stops; the reason is recorded |
-| **Asymmetric by design** | Supported on one side only — typically reading or preserving a source deck, but not authoring |
+| **Asymmetric by design** | Supported on one side only — for example, reading a source feature but not authoring it |
 | **Signal-driven** | Worth doing when real demand shows; not a commitment |
 | **Not planned** | Not being considered right now; the reason is in the row |
 
@@ -38,7 +38,7 @@ A presentation is four layers: what is on the slide, how it is arranged, how it 
 | Text | Systematized | Role anchors deck-wide, bounded per-occurrence adjustment, hierarchy and paragraph rules, natively editable runs |
 | Native WordArt & warped text | Not planned | AI-generated decorative lettering is the preferred visual carrier, with ordinary editable text as the fallback. Native WordArt, text warp, and text-on-path would add a separate authoring and compatibility surface without improving that path, so they are not generated |
 | Vector shapes | Systematized | Primitive / 187 Office-preset atoms (`preset_shape_svg.py` with `deg`/`%` units, `--rotate`, gradient/pattern/dash paints, `--as-clip-path`) → independent composition → Boolean contours (`shape_boolean_svg.py render-spec` with `partition`, `exclude_cutters`, `fills`, `shared`/`$ref`, `--as-clip-path`) → necessary freeform construction ladder, with native conversion rules and aspect-sensitive non-uniform scale guards |
-| Lines & connectors | Asymmetric by design | Native `p:cxnSp` export is implemented, and endpoint attachment is restored on the preserve/mirror round-trip from a source deck. Newly authored connectors stay unconnected. Binding them would first require deciding which lines are real edges and which are decoration — an intent judgment that no geometric threshold settles, and one that is made by the AI wherever it is placed, so moving it upstream to authoring buys no reliability. The result would be some arrows in a diagram following their node and others not |
+| Lines & connectors | Asymmetric by design | Native `p:cxnSp` export supports declared endpoint bindings from compatible template inputs. Newly authored connectors stay unconnected; guessing which lines should move with other objects would make diagrams unreliable |
 | Icons | Systematized | Five bundled SVG libraries (12,027 icons) with per-project sync, on-demand `icon_sync.py search` (filenames, Tabler tags, Simple Icons titles), round stroke cap/join fidelity, and `evenodd` winding normalization; project icons are prepared material. Illustrated semantic cues remain generated slices under `images/` for ordinary image composition and never become icon-library entries |
 | Logo | Bounded by design | A logo is always existing artwork, never designed here: brand workspaces install officially supplied files as prepared assets — bundled brand presets ship official marks with recorded usage rules — and the simple-icons library covers real company / product marks |
 | Images | Systematized | Acquisition, generation, treatment, cropping, non-rectangular `<clipPath>` silhouettes (including `--as-clip-path` from presets/Booleans and partial-clip `a:custGeom` fallback), layout, composition, embedding, provenance |
@@ -47,10 +47,10 @@ A presentation is four layers: what is on the slide, how it is arranged, how it 
 | Diagrams | Systematized | Six relationship atoms — `order`, `link`, `parent`, `membership`, `contrast`, `overlap` |
 | Formulas | Systematized | Standalone block and same-paragraph inline formulas compile every explicitly documented Microsoft 365 LaTeX / mhchem input to editable OMML, with documented native normalizations and fail-closed handling outside the profile. PPTX import rebuilds validator-clean, PPT Master-owned OMML into normalized formula markers with visible SVG previews; arbitrary third-party OMML and original LaTeX spelling recovery remain outside the contract. Non-PowerPoint clients get the SVG preview as a native-shape `mc:Fallback`, never an image. The package target remains PowerPoint 2010+; the executable profile is pinned to the stated Microsoft documentation versions, while repository verification is compiler/OMML/package-level rather than complete Microsoft 365 UI certification. Non-PowerPoint clients remain outside the contract |
 | Narration & animation audio | Systematized | Per-slide narration audio, plus native transition and object sounds drawn from the bundled CC0 catalog |
-| Arbitrary video & background music | Not planned | A one-off, content-specific insert that is faster to place by hand in PowerPoint, and the AI cannot pick the file for you. Background music additionally pulls in narration-mixing decisions that are out of scope. Media already present in a source deck is preserved unchanged through Edit Native PPTX |
+| Arbitrary video & background music | Not planned | A one-off, content-specific insert that is faster to place by hand in PowerPoint, and the AI cannot pick the file for you. Background music additionally pulls in narration-mixing decisions that are out of scope |
 | SmartArt | Asymmetric by design | Source diagram parts are read for their content and structure; generated decks redraw that content through the ordinary shape pipeline. DiagramML is never edited and native SmartArt regeneration is not promised |
-| 3D models, OLE objects | Not planned | Both need the host application or a recent Office build on the opening machine and fall back to a still preview elsewhere — the cross-renderer problem this project avoids by design. Inserting one by hand takes seconds. Objects already present in a source deck are preserved unchanged |
-| Ink & camera feeds (Cameo) | Not planned | Hand-drawn annotation and live camera objects are presenter-session surfaces rather than generated design content, and both depend on recent Office builds. Such parts already present in a source deck pass through source-preserving routes as untouched package structure |
+| 3D models, OLE objects | Not planned | Both need the host application or a recent Office build on the opening machine and fall back to a still preview elsewhere — the cross-renderer problem this project avoids by design. Inserting one by hand takes seconds |
+| Ink & camera feeds (Cameo) | Not planned | Hand-drawn annotation and live camera objects are presenter-session surfaces rather than generated design content, and both depend on recent Office builds |
 
 *Illustration* is deliberately absent from this table. It is a composable result—an image, transparent slice, SVG, or group of shapes—not a seventh carrier. It may combine with any other suitable page carrier; listing it beside *Images* would reintroduce the category confusion this layering removes.
 
@@ -74,7 +74,7 @@ A presentation is four layers: what is on the slide, how it is arranged, how it 
 | Page transitions | Systematized | Includes on-demand transition sounds from a bundled CC0 catalog; PPTX import reconstructs exact current-registry transitions into the canonical sidecar |
 | Object animation | Systematized | Standalone CLI defaults to `none` without a sidecar; ordinary Generate workflows author explicit `animations.json` choreography by default, and PPTX import reconstructs the finite exact-duration current-registry subset into the canonical sidecar |
 | Auto-advance | Covered | Derived from narration lead-in, audio duration, and page-tail padding |
-| Media playback | Covered | Narration audio and animation sounds play natively; media already present in a source deck keeps its playback settings |
+| Media playback | Covered | Narration audio and animation sounds in generated decks play natively |
 | Hyperlinks | Systematized | Whole-object and inline-text links author through standard SVG `<a href>`, export as native external or same-deck click relationships, and reconstruct on supported PPTX import |
 | Actions & navigation | Systematized | Navigation is authored explicitly by wrapping the target in a hyperlink anchor, including same-deck slide jumps. An `actionButton*` preset contributes visual geometry only — appearance alone never implies an action. Mouse-over triggers, custom shows, macro or program execution, and raw `ppaction://` injection stay outside the contract |
 | Zoom (summary / section / slide) | Not planned | An Office-build-dependent navigation object that falls back to a static picture in other renderers — the cross-renderer degradation this project avoids by design. Same-deck jumps are covered by native hyperlink slide targets |
@@ -86,7 +86,7 @@ A presentation is four layers: what is on the slide, how it is arranged, how it 
 | Slide size | Systematized | The canvas contract selects the presentation format; the SVG `viewBox` is the single geometry truth with fail-closed validation, and every page in a deck must agree on one format |
 | Theme | Systematized | Lock-backed Default export derives each deck's `clrScheme`, major/minor fonts, and Master title/body size defaults from its palette and typography contract. Flat Quick keeps converter-default Theme scaffolding. Structured Quick retains installed per-Master source Themes when available and infers Master title/body size defaults from semantic slot carriers; SVG-derived page colors and fonts remain direct values |
 | Font embedding | Bounded by design | Fonts are never embedded in the package; a brand or web face leads only after confirmed availability on the target system, otherwise export uses a safe family and keeps the intended face recorded in the Design Spec |
-| Slide sections | Asymmetric by design | Edit Native PPTX retains existing section metadata when the identity roster leaves presentation structure untouched; a `page_plan.json` roster drops sections. Routes that generate or rebuild a slide roster do not author PowerPoint Sections because page roles and optional Design Spec Parts do not form one required, route-wide section contract. Sections change only how the thumbnail rail organizes a deck and never change page appearance; grouping a long deck by hand in PowerPoint takes about a minute and is done once |
+| Slide sections | Bounded by design | Generated decks do not author PowerPoint Sections. The sections organize the thumbnail pane without changing the slides; use PowerPoint to group a long deck |
 | Master / Layout | Systematized | Real `p:sldMaster` / `p:sldLayout` parts on structured routes |
 | Placeholders | Systematized | Template workspace contracts, with strict/adaptive exporter behavior derived per deck |
 | Date, footer & slide-number fields | Bounded by design | Structured template routes author real date / footer / slide-number placeholders under the placeholder contract. Free-design decks deliberately keep drawn page numbers and footers as ordinary text: a page numeral is often a design element rather than a standard field, telling the two apart is an intent judgment, and inserting a standard field by hand in PowerPoint takes seconds and is done once |
@@ -95,7 +95,7 @@ A presentation is four layers: what is on the slide, how it is arranged, how it 
 | Subtitles | Systematized | Word-timed regrouping across supported providers into shared compact SRT |
 | Document metadata | Covered | Set at export rather than left to the packaging library |
 | Accessibility (alt text, reading order) | Not planned | AI-generated images carry an `alt_text` field and web-scraped images record the page's often-empty `alt` attribute, but shapes, charts, diagrams, and user-supplied images have no description at all — full coverage means authoring descriptions for every non-text object, not connecting existing data. Reading order is not a separate property in PowerPoint: it is the shape order, which carries the page's visual layering and is not set independently of it |
-| Macros & Office extension XML | Asymmetric by design | Never authored — the generated route does not synthesize VBA; existing macro or extension parts persist only where a macro-aware source-preserving workflow keeps the owning package parts unchanged |
+| Macros & Office extension XML | Not planned | Generated decks do not contain synthesized VBA or arbitrary Office extension XML |
 | Comments, revisions, collaboration state | Not planned | Office collaboration surface, outside the authoring product |
 
 ---
@@ -141,11 +141,9 @@ The directions below come up repeatedly and have been evaluated as **not on the 
 
 **Issues**: [#53](https://github.com/hugohe3/ppt-master/issues/53), [#118](https://github.com/hugohe3/ppt-master/issues/118)
 
-The Generate PPTX route is built around full control of newly authored shapes, text, and layout. A structured PPTX can inform a reviewed reusable package in two explicit ways: `standard` / `fidelity` author new complete Slide SVG prototypes and a Master/Layout system from the full source evidence, while `mirror` materializes source Slides with only their reachable Layout/Master chains. Neither path modifies the source PPTX or recovers absent design intent. Generic "open any PPTX and blindly refill every placeholder" remains a different product shape.
+Generate PPTX is built around newly authored shapes, text, and layout. It can apply an existing compatible template workspace; the Strategist derives strict or adaptive reuse from its prototypes and the new content. Opening a raw PPTX and blindly refilling its placeholders is outside this contract.
 
 **The basic need is actually simple**: if you just need "replace Excel data into fixed positions in a PPT template", have the AI write a few lines of `python-pptx`. You don't need this pipeline.
-
-> **Supported boundaries**: Edit Native PPTX (`edit-native-pptx`) imports an existing deck into a round-trip workspace, references unchanged pages byte-for-byte, and edits only planned pages or overlays. Generate can apply an existing compatible template workspace; Strategist derives strict/adaptive exporter behavior from its prototypes and the current content. Unreviewed, schema-free substitution against arbitrary third-party placeholder systems remains out of scope.
 
 ### Make native PowerPoint charts the default
 

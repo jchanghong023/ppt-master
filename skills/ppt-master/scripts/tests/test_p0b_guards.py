@@ -571,7 +571,6 @@ class PseudoMarkerAndNativeDeliveryGuardTests(unittest.TestCase):
                     conversion_trace_path=None,
                     deck_motion={},
                     dangerous_nonconforming_export=False,
-                    authoring_roundtrip=None,
                     native_objects_requested=True,
                 )
 
@@ -708,14 +707,14 @@ class PseudoMarkerAndNativeDeliveryGuardTests(unittest.TestCase):
             self.assertTrue(any("expected exactly 1" in e for e in errs_dup), errs_dup)
             self.assertTrue(any("spark=no" in e for e in errs_dup), errs_dup)
 
-    def test_package_part_counts_handles_roundtrip_hashed_charts_and_rejects_bogus_rels(self) -> None:
+    def test_package_part_counts_resolves_relationship_targets_and_ignores_unused_parts(self) -> None:
         rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
         r_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
         c_ns = "http://schemas.openxmlformats.org/drawingml/2006/chart"
         p_ns = "http://schemas.openxmlformats.org/presentationml/2006/main"
         mc_ns = "http://schemas.openxmlformats.org/markup-compatibility/2006"
         with tempfile.TemporaryDirectory() as tmp:
-            pptx_path = Path(tmp) / "roundtrip.pptx"
+            pptx_path = Path(tmp) / "charts.pptx"
             with zipfile.ZipFile(pptx_path, "w") as zf:
                 for slide_i in (1, 2):
                     zf.writestr(
@@ -728,16 +727,16 @@ class PseudoMarkerAndNativeDeliveryGuardTests(unittest.TestCase):
                         f'<Relationships xmlns="{rel_ns}">'
                         '<Relationship Id="rId2" '
                         'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" '
-                        'Target="../charts/chart1_data_b29937bc27252cdd1af0.xml"/>'
+                        'Target="../charts/customChart.xml"/>'
                         "</Relationships>",
                     )
                 zf.writestr(
-                    "ppt/charts/chart1_data_b29937bc27252cdd1af0.xml",
+                    "ppt/charts/customChart.xml",
                     f'<c:chartSpace xmlns:c="{c_ns}" xmlns:r="{r_ns}">'
                     '<c:externalData r:id="rId1"/></c:chartSpace>',
                 )
                 zf.writestr(
-                    "ppt/charts/_rels/chart1_data_b29937bc27252cdd1af0.xml.rels",
+                    "ppt/charts/_rels/customChart.xml.rels",
                     f'<Relationships xmlns="{rel_ns}">'
                     '<Relationship Id="rId1" '
                     'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" '

@@ -681,14 +681,8 @@ class ShorthandConsumerTests(_ProjectCase):
         with patch.object(finalize_svg, "embed_icons_in_file", inject_file):
             self._assert_publish_refused("move native presets onto the slide")
 
-    def test_roundtrip_and_standalone_finalize_reject_shorthand(self) -> None:
+    def test_standalone_finalize_rejects_shorthand(self) -> None:
         self.slide.write_text(_base_svg(BADGE), encoding="utf-8")
-        result = SVGQualityChecker()._check_roundtrip_file(
-            self.slide, SimpleNamespace(source_refs={}), ET.fromstring(_base_svg("")), {}, {},
-            output_index=1, source_slide=1,
-        )
-        self.assertFalse(result["passed"])
-        self.assertTrue(any("preset_shape_svg.py expand" in e for e in result["errors"]), result["errors"])
         self._assert_publish_refused("preset_shape_svg.py expand")
 
     def test_foreign_metadata_is_ignored_in_slide_and_icon(self) -> None:

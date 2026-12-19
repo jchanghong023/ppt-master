@@ -794,29 +794,6 @@ class SVGQualityCheckerBoundsTests(unittest.TestCase):
                 ]
                 self.assertEqual(bool(collision_errors), expects_collision_error)
 
-        # Roundtrip: editing one text onto an untouched text must report collision,
-        # while two untouched colliding texts must stay quiet.
-        rt_root = _parse_svg(
-            '<g id="a" data-pptx-bounds="100 100 300 120">'
-            '<text id="t1" x="120" y="150" font-size="24">Edited Title</text>'
-            '</g>'
-            '<g id="b" data-pptx-bounds="100 100 300 120">'
-            '<text id="t2" x="130" y="152" font-size="24">Untouched Copy</text>'
-            '</g>'
-        )
-        t1 = next(el for el in rt_root.iter() if el.get('id') == 't1')
-        res_one_edited = _empty_result()
-        checker._check_text_bounds(rt_root, res_one_edited, included_text_ids={id(t1)})
-        self.assertTrue(
-            any('separate colliding text' in err for err in res_one_edited['errors']),
-            res_one_edited,
-        )
-        res_none_edited = _empty_result()
-        checker._check_text_bounds(rt_root, res_none_edited, included_text_ids=set())
-        self.assertFalse(
-            any('separate colliding text' in err for err in res_none_edited['errors']),
-            res_none_edited,
-        )
 
 
 if __name__ == '__main__':

@@ -1,13 +1,7 @@
-"""Write-side OOXML package plumbing for slide cloning and native objects.
-
-Content-type override insertion, relationship-element construction / lookup, and
-part allocation, and collision checks for a complete export package.
-"""
+"""Allocate native object parts and prune unused parts in generated PPTX packages."""
 
 from __future__ import annotations
 
-import posixpath
-import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -15,7 +9,6 @@ from xml.etree import ElementTree as ET
 from .ooxml import (
     CT_NS,
     REL_NS,
-    SLIDE_CONTENT_TYPE,
     _normalize_part,
     _qn,
     _rels_name_for_part,
@@ -41,25 +34,15 @@ class PackagePartRegistry:
         package_root: Path | None = None,
         content_types: dict[str, str] | None = None,
     ) -> None:
-        self.package_root = package_root
         self.parts: dict[str, bytes] = {}
         self.content_types = dict(content_types or {})
-        self.owners: dict[str, str] = {}
-        self.source_names: set[str] = set()
+        self.owners: dict[str, str] = dict.fromkeys(self.content_types, "template content types")
         if package_root is not None:
-            self.reserve_source(
-                (path.relative_to(package_root).as_posix()
-                 for path in package_root.rglob("*") if path.is_file()),
-                "template/source package",
+            self.owners.update(
+                (path.relative_to(package_root).as_posix(), "template package")
+                for path in package_root.rglob("*")
+                if path.is_file()
             )
-        self.reserve_source(self.content_types, "template/source content types")
-
-    def reserve_source(self, names: Iterable[str], owner: str) -> None:
-        """Reserve immutable source names before visiting any new objects."""
-        for name in names:
-            if name not in self.owners:
-                self.owners[name] = owner
-                self.source_names.add(name)
 
     def next_index(
         self, patterns: tuple[str, ...], start: int, occupied: Iterable[str] = (),
@@ -75,33 +58,17 @@ class PackagePartRegistry:
         parts: dict[str, bytes],
         content_types: dict[str, str],
         owner: str,
-        *,
-        source: bool = False,
     ) -> None:
-        """Register an entire object atomically; identical source parts may be reused."""
-        for name in parts.keys() | content_types.keys():
+        """Register a native object's complete part family atomically."""
+        names = parts.keys() | content_types.keys()
+        for name in names:
             previous_owner = self.owners.get(name)
-            existing = self.parts.get(name)
-            if existing is None and self.package_root is not None:
-                path = self.package_root / name
-                if path.is_file():
-                    existing = path.read_bytes()
-            previous_type = self.content_types.get(name)
-            content_type = content_types.get(name)
-            collision = previous_owner is not None and (
-                not source or name not in self.source_names
-                or (existing is not None and existing != parts.get(name))
-            )
-            if collision or (previous_type and content_type and previous_type != content_type):
+            if previous_owner is not None:
                 raise RuntimeError(
                     f"OOXML part collision: {name!r} between {previous_owner!r} and {owner!r}; "
                     "use a distinct part name for each new object"
                 )
-        for name in parts.keys() | content_types.keys():
-            if name not in self.parts:
-                self.owners[name] = owner
-            if source:
-                self.source_names.add(name)
+        self.owners.update(dict.fromkeys(names, owner))
         self.parts.update(parts)
         self.content_types.update(content_types)
 
@@ -183,40 +150,6 @@ def _content_type_root(root: ET.Element) -> ET.Element:
     return root
 
 
-def _add_content_type_override(content_root: ET.Element, part_name: str, content_type: str) -> None:
-    part_name = "/" + part_name.lstrip("/")
-    for override in content_root.findall(_qn(CT_NS, "Override")):
-        if override.attrib.get("PartName") == part_name:
-            return
-    ET.SubElement(
-        content_root,
-        _qn(CT_NS, "Override"),
-        {"PartName": part_name, "ContentType": content_type},
-    )
-
-
-def _add_slide_override(content_root: ET.Element, part_name: str) -> None:
-    _add_content_type_override(content_root, part_name, SLIDE_CONTENT_TYPE)
-
-
-def _empty_relationships_root() -> ET.Element:
-    return ET.Element(_qn(REL_NS, "Relationships"))
-
-
-def _relative_target(from_part: str, to_part: str) -> str:
-    return posixpath.relpath(to_part, posixpath.dirname(from_part))
-
-
-def _max_numeric_rid(root: ET.Element) -> int:
-    max_id = 0
-    for rel in root.findall(_qn(REL_NS, "Relationship")):
-        rel_id = rel.attrib.get("Id", "")
-        match = re.fullmatch(r"rId(\d+)", rel_id)
-        if match:
-            max_id = max(max_id, int(match.group(1)))
-    return max_id
-
-
 def _enqueue_rel_targets(
     entries: dict[str, bytes],
     rels_part: str,
@@ -255,14 +188,7 @@ def _reachable_parts(entries: dict[str, bytes]) -> set[str]:
 
 
 def _prune_unreferenced_parts(entries: dict[str, bytes], content_root: ET.Element) -> None:
-    """Drop parts not reachable from the package root through relationships.
-
-    After cloning only the planned slides, the original slide / notesSlide /
-    chart / embedding parts left in ``entries`` are orphaned — nothing in the
-    rebuilt presentation references them. Reachability GC removes that dead
-    weight so the output deck carries only the selected pages and their assets,
-    and prunes the matching ``[Content_Types].xml`` overrides.
-    """
+    """Drop unreachable parts and their content-type overrides."""
     reachable = _reachable_parts(entries)
     keep = set(reachable)
     keep.update({"[Content_Types].xml", "_rels/.rels"})

@@ -74,6 +74,6 @@ Every new SVG project declares one deterministic route:
 
 **Hard rule — compatible workspace required**: Reject analysis-only packages (`analysis/native_structure.json` / `sources/source.pptx`) that lack a complete current workspace, as well as legacy structured contracts (`pptx_structure.mode: baseline|template|preserve`, `layout_strategy`, `data-pptx-layout-kind`, `distilled` / `utility`, direct atomic placeholders, or incomplete root identities). Generate and its exporter do not upgrade them in place. A project explicitly declaring `mode: flat` is current and needs no conversion.
 
-Apply an existing compatible Layout/Deck via [`apply-template-workspace.md`](../workflows/stages/apply-template-workspace.md). Route a raw PPTX that must retain its native structure through [`routing.md`](../workflows/routing.md) §4.
+Apply an existing compatible Layout/Deck via [`apply-template-workspace.md`](../workflows/stages/apply-template-workspace.md). A raw PPTX is source material, not a template workspace (see [`routing.md`](../workflows/routing.md) §4).
 
 ---

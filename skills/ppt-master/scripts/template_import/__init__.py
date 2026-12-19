@@ -1,1 +1,1 @@
-"""Internal readers for the native PPTX source-structure contract."""
+"""Source-structure contracts for existing templates."""

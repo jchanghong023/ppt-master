@@ -6,7 +6,7 @@
 
 ## Design Philosophy — AI-Directed Workflow, Human-Controlled Draft
 
-PPT Master produces a **high-quality editable PowerPoint draft**, not a sealed final deck. The workflow reasons about the message, designs the pages, and authors or preserves native PowerPoint objects under an explicit route contract. The user reviews the direction and owns the final-mile judgment in PowerPoint. Ordinary Generate should leave refinement of a real deck rather than reconstruction from slide images or a thin editable skin. The **Image to PPTX** [`image-to-pptx`](../skills/ppt-master/workflows/profiles/image-to-pptx.md) profile is the narrow exception: it needs a vision-capable host, always activates Quick, normalizes one or more input images into an ordered page-frame roster, restores ordinary text natively over a text-removed base, reconstructs low-resolution identity or decorative graphics under strict visual locks when needed, and rebuilds scene imagery as registered layers. It still rejects a whole-slide screenshot skin as editable reconstruction.
+PPT Master produces a **high-quality editable PowerPoint draft**, not a sealed final deck. The workflow reasons about the message, designs the pages, and authors native PowerPoint objects. The user reviews the direction and owns the final-mile judgment in PowerPoint. Ordinary Generate should leave refinement of a real deck rather than reconstruction from slide images or a thin editable skin. The **Image to PPTX** [`image-to-pptx`](../skills/ppt-master/workflows/profiles/image-to-pptx.md) profile is the narrow exception: it needs a vision-capable host, always activates Quick, normalizes one or more input images into an ordered page-frame roster, restores ordinary text natively over a text-removed base, reconstructs low-resolution identity or decorative graphics under strict visual locks when needed, and rebuilds scene imagery as registered layers. It still rejects a whole-slide screenshot skin as editable reconstruction.
 
 The workflow supplies presentation-specific reasoning, state, contracts, and quality gates; deterministic tools handle conversion, validation, packaging, and repeatable file operations. **The selected model still sets the quality ceiling**, while the user's taste and judgment guide review and finishing.
 
@@ -67,9 +67,8 @@ whole-slide screenshot skin remains forbidden. Quick bypasses separate
 planning/confirmation and preview finalization; source understanding and
 resource preparation still run as needed, and the early gate on long rosters
 plus one lockless final quality gate remain. Exactly one runtime procedure is loaded.
-Generate can apply built-in or existing compatible workspaces. Edit Native
-PPTX instead imports an existing deck into a source-preserving round-trip
-workspace. The route table below covers both top-level routes.
+Generate can apply built-in or existing compatible workspaces. A source
+PPTX informs a new deck; it is never the artifact edited by this workflow.
 
 ```
 User Input (PDF/DOCX/XLSX/PPTX/URL/Markdown/topic text)
@@ -165,26 +164,16 @@ Minimal semantic markers do not weaken that closure. Free-design, brand/style-on
 | Project-canonical SVG syntax, compatible forms, and mapping boundary | The split authority set selected through [`references/shared-standards.md`](../skills/ppt-master/references/shared-standards.md) |
 | Master/Layout/Slide packaging and native-object mapping | SVG-to-PPTX translation; it may reorganize represented content but does not invent visible content |
 | Animations, transitions, speaker notes, and narration | Dedicated sidecars/assets and PPTX package post-processing |
-| Native-PPTX preservation editing | The Edit Native PPTX round-trip workspace and source-preserving exporter |
 
-This is a page-design closure rule, not a claim that SVG describes the entire PPTX package. Rebuilding the visible slide from its completed SVG is the relevant invariant; reconstructing notes, audio, timing, relationships, or direct native edits from SVG alone is not.
+This is a page-design closure rule, not a claim that SVG describes the entire PPTX package. Rebuilding the visible slide from its completed SVG is the relevant invariant; reconstructing notes, audio, timing, or relationships from SVG alone is not.
 
 `svg_final/` does not change that boundary. In the default pipeline, Step 7 derives visual previews from `svg_output/`: supported bitmap/SVG resources are inlined when processing succeeds, while EMF/WMF stay external for native passthrough; unresolved ordinary images retain their original references, and the current finalizer counts those processing errors without failing the whole run. These files support IDE/browser inspection and manual insertion as SVG pictures. They are not a second PPTX export route and carry no PowerPoint Convert-to-Shape compatibility contract. Editable shapes come only from the project converter translating `svg_output/` into native DrawingML PPTX.
-
-Existing-PPTX requests split by mutation model: Edit Native PPTX uses source-preserving round-trip authoring, while `beautify-pptx` remains a Generate PPTX profile that regenerates every visible page:
-
-| Workflow | Input role | Output mechanics | Why it is separate |
-|---|---|---|---|
-| `edit-native-pptx` | an existing PPTX whose native design must survive; new material and delivery overlays are optional | import with `pptx_to_svg.py --roundtrip`, reference unchanged pages, edit selected compact SVGs, then export with `svg_to_pptx.py --roundtrip` | unchanged pages restore byte-for-byte, unchanged objects on edited pages restore natively, and notes/motion remain overlays |
-| `beautify-pptx` | an existing PPTX whose page count/order/wording must stay 1:1 | extract source facts, regenerate a native deck through the SVG pipeline | changes layout and hierarchy only; it is not direct in-place editing |
 
 ---
 
 ## Route Decision Quick Reference
 
-Executable route selection is authoritative in [`workflows/routing.md`](../skills/ppt-master/workflows/routing.md); this section is a rationale-oriented quick reference, not a second route matrix to maintain.
-
-Use this table before reasoning about implementation details. Most failed runs start with the wrong route, not the wrong command.
+[`workflows/routing.md`](../skills/ppt-master/workflows/routing.md) is authoritative for generation profile and stage selection. This table summarizes the supported request shapes.
 
 | Request shape | Route | Boundary |
 |---|---|---|
@@ -193,14 +182,12 @@ Use this table before reasoning about implementation details. Most failed runs s
 | One or more images contain page frames that must become layered editable slides | Generate PPTX + Image to PPTX (`image-to-pptx`) profile | Needs a vision host and a reference-image path for generated layers; the profile always activates Quick; normalize all represented frames first and map each frame to one slide; restore ordinary text natively (from reviewed OCR when installed); keep the remaining pixels in a merged text-removed base; reference-reconstruct low-resolution logos/icons/decorative graphics only with identity, silhouette, proportions, colors, and wordmarks locked where applicable; charts/tables/data graphics require native objects with verifiable values, exact source assets, or `manual_required`; build scenes as at least a clean base plus subject/foreground layers; non-overlapping padded-bbox objects may share one generation plate before grid slicing or SVG bounding-box cropping; no similar substitute or whole-slide screenshot skin |
 | Explicit quick generation | Generate PPTX + `quick-generate` profile | convert/read sources, research factual gaps, and prepare required resources as needed; explicit user requirements are followed and the current agent decides every remaining content, page, visual, and resource question in active context, skips Strategist/confirmation/spec/lock/finalize, hand-authors SVG, passes one lockless final gate, and exports the final PPTX |
 | PPTX as source material, user allows a new story/page structure | Generate PPTX via `ppt_to_md` + `pptx_intake` | PPTX identity/geometry are facts and candidates, not replica constraints |
-| Raw PPTX template plus new material/topic | Edit Native PPTX (`edit-native-pptx`) | import a round-trip workspace; select, reorder, repeat, or omit pages with `page_plan.json`; edit only planned pages |
-| Existing PPTX, preserve page count/order/wording 1:1, improve layout | Generate PPTX + `beautify-pptx` profile | content and pagination stay locked; explicit Quick intent uses Quick, otherwise Default |
-| Finished PPTX, keep content/layout stable, add notes/audio/timings/transitions | Edit Native PPTX (`edit-native-pptx`) | overlay enhancements on source-preserved slides; visible authoring is not rebuilt |
+| Existing PPTX, preserve page count/order/wording 1:1, improve layout | Generate PPTX + `beautify-pptx` profile | content and pagination stay locked, visual pages are rebuilt; explicit Quick intent uses Quick, otherwise Default |
 | Generate a new deck using an existing compatible template workspace | Generate PPTX | Default confirms communication and template choice together in Stage 1, then validates and installs the selected workspaces before Stage 2. Quick directly validates and installs exact workspace roots from the request without confirmation. |
 | User asks to tune object-level animation order/effect/timing | Generate PPTX + `customize-animations` stage | optional export policy via `animations.json` |
 | User asks to preview, select, annotate, or re-export browser edits | Generate PPTX + `live-preview` stage | annotations apply only at defined handoff points |
 
-Ambiguous "optimize this PPT" requests reduce first to one discriminator: redesign the visible pages through Generate, or preserve the native deck and edit it through Edit Native PPTX. Within Generate, preserving page count/order/wording selects the `beautify-pptx` profile, while rebuilding the story uses the normal profile. Explicit Quick intent selects Quick inside Generate; otherwise Default applies.
+PPTX inputs never receive edits or delivery overlays. For source-based generation, preserving page count, order, and wording selects Beautify; restructuring the story uses ordinary Generate.
 
 ---
 
@@ -267,11 +254,6 @@ source material or topic
                                   └─> svg_to_pptx.py --quick-generate -> exports/*.pptx
                                         + validation/<output_stem>.report.json
                                         + backup/<ts>/svg_output/ [default output path]
-
-Edit Native PPTX:
-source PPTX
-    └─> pptx_to_svg.py --roundtrip -> authoring-svg-flat/ [+ page_plan.json]
-          └─> svg_to_pptx.py --roundtrip -> exports/*.pptx
 ```
 
 The critical split is that `svg_output/` is authored state, while `svg_final/`, `exports/`, and `backup/` are derived delivery or archival state. Deleting that distinction makes validation, re-export, and manual repair much harder to reason about.
@@ -390,7 +372,6 @@ These invariants are stronger than ordinary implementation preferences. If a cha
 | `svg_final/` is mandatory but derived in default delivery | it is regenerated from `svg_output/` for visual preview or manual insertion as an SVG picture; supported resources are inlined when possible while EMF/WMF retain an external-reference exception, and it never becomes the native export source of truth; quick-generate skips this artifact |
 | Native PPTX export reads `svg_output/` by default | converter preserves icons, `preserveAspectRatio`, rounded rects, and native image crop metadata before finalization rewrites them |
 | PowerPoint Convert to Shape is outside the compatibility contract | `svg_final/` may be inserted as an SVG picture, but the converted structure and visual result are not guaranteed and do not constrain the supported SVG feature set |
-| Edit Native PPTX does not enter the Generate SVG pipeline | its round-trip workspace uses source-backed `authoring-svg-flat/` pages and a source-preserving exporter rather than generating a new deck |
 | Image facts come from regenerated metadata | `analysis/image_analysis.csv` is re-derived from the live `images/` folder; in the default pipeline Strategist uses source context first and inspects only a specifically ambiguous asset when semantics or safe placement cannot otherwise be resolved, while in `quick-generate` the current agent applies the same bounded analysis while preparing resources; SVG authoring does not rescan source pixels |
 | Raw PPTX templates are not Step 3 candidates | Step 3 accepts only exact reusable-template workspace roots as candidate input |
 
@@ -481,7 +462,7 @@ place both rule sets into the same native Master/Layout graph.
 
 When several roots are selected, each distinct root is installed once and every contribution remains its own spec file. The complete set contains at most one contribution per kind; all four kinds may coexist, and a multi-kind project root is atomic. Ownership is resolved segment-level while reading, not field-level: Brand owns identity, Style owns direction/method defaults, Layout owns structure when present, and Deck otherwise owns structure while always retaining descriptive reusable-application context and any identity not overridden by Brand. Only the effective Layout-or-Deck structural roster is installed. Library/explicit provenance never changes that order. The current project's application contract comes only from confirmed Stage 1; Deck context is comparison input for Stage 2, not an override. User confirmation remains highest. Style palette/type defaults never override Brand/Deck identity, and its method/composition expectations must be compatible with the selected structure. A project-local Brand + Layout composition gets its application context from Stage 1 and is not automatically promoted into a reusable library Deck. Duplicate kinds are rejected before installation. This keeps template composition debuggable: the installed set is self-describing, since each file names its kind and id and retains its source body apart from provenance.
 
-**Raw PPTX files cannot be Step 3 workspaces.** Normal Generate may use a PPTX as source material, and `beautify-pptx` may redesign it while preserving page count, order, and per-page wording 1:1; neither treats the source PPTX as a Step 3 template. To use a raw PPTX as a native slide shell or select, reorder, repeat, or omit existing pages without redesign, use Edit Native PPTX. Requests that split, merge, re-outline, or redesign the deck remain Generate.
+**Raw PPTX files cannot be Step 3 workspaces.** Normal Generate may use a PPTX as source material, and `beautify-pptx` may redesign it while preserving page count, order, and per-page wording 1:1; neither treats the source PPTX as a Step 3 template.
 
 **Template contracts are opt-in; catalog references and icons are not.** The asymmetry is intentional: Layout locks reusable structure, Style locks direction/method defaults, Brand locks identity, and Deck combines a recurring application with identity and structure. Page-local Chart/Table references plus icons are reusable primitives that do not by themselves impose a deck-wide contract. Qualitative Structure is instead generated from the current page's relationships by Executor and has no catalog SVG or key. Chart/Table catalogs share the `templates/` tree with reusable workspaces, but their ownership remains page-local.
 
@@ -545,10 +526,8 @@ Standard `<a href>` wraps either a complete visible object/group or one or more
 inline `<tspan>` runs. Absolute external URIs become external hyperlink
 relationships; exact 1-based `#slide-N` targets become internal Slide
 relationships with `ppaction://hlinksldjump`. The PPTX importer reconstructs
-the same anchors for supported shape and run clicks. Edit Native PPTX keeps
-hyperlink XML and relationships untouched on unchanged pages and, with a page
-plan, remaps an internal jump only when its output target is unambiguous. Mouse-over, custom
-show, navigation-command, program/macro/OLE/file, and arbitrary action settings
+the same anchors for supported shape and run clicks. Mouse-over, custom show,
+navigation-command, program/macro/OLE/file, and arbitrary action settings
 remain outside the contract. One source-only transport exception preserves a
 PowerPoint shape that has both a whole-shape click and inner run links:
 PPTX-to-SVG writes `data-pptx-shape-hyperlink` on the logical group and keeps
@@ -565,7 +544,7 @@ Generate routing selects one runtime authority before loading its procedure: [`w
 
 Global stop/continue policy is authoritative in [`failure-recovery.md`](../skills/ppt-master/workflows/governance/failure-recovery.md); its concrete recovery matrix and resume pointers currently cover Generate PPTX. This section does not duplicate those rules.
 
-Three boundaries are especially important to the architecture. First, page SVGs must be hand-authored by the current main agent, one page at a time; writing a Python/Node/shell generator to emit pages is prohibited because the resulting deck loses cross-page judgment and visual continuity. Second, pipeline cadence is `P01–P05 → early gate (skipped on rosters of six or fewer pages) → remaining pages → final gate`. The first five pages are a method sample: execution emits a `gate-signal`, then carries resolved method rules into later pages; no page batch or mid-run checker call interrupts the remaining pages, and every checker invocation follows a gate point or one consolidated repair pass. `quick-generate` retains serial hand-authoring, uses P01 as its visual-system calibration baseline, shares the same early gate on rosters of seven or more pages, and runs one lockless final gate after the complete roster exists. Third, routing is deterministic: raw PPTX template requests, beautify-profile requests, Edit Native PPTX requests, custom-animation stages, live-preview stages, and other registered triggers are not turned into open-ended user route questions when the repository already defines the boundary.
+Two boundaries are especially important to the architecture. First, page SVGs must be hand-authored by the current main agent, one page at a time; writing a Python/Node/shell generator to emit pages is prohibited because the resulting deck loses cross-page judgment and visual continuity. Second, pipeline cadence is `P01–P05 → early gate (skipped on rosters of six or fewer pages) → remaining pages → final gate`. The first five pages are a method sample: execution emits a `gate-signal`, then carries resolved method rules into later pages; no page batch or mid-run checker call interrupts the remaining pages, and every checker invocation follows a gate point or one consolidated repair pass. `quick-generate` retains serial hand-authoring, uses P01 as its visual-system calibration baseline, shares the same early gate on rosters of seven or more pages, and runs one lockless final gate after the complete roster exists.
 
 In the default pipeline, the Role Switching Protocol (mandated read of `references/<role>.md` before mode change) serves two reinforcing purposes: forcing fresh role instructions into context overrides drift from the previous mode, and the visible marker in the conversation transcript creates an audit trail so the user can see when the agent moved between modes — critical when reviewing why a particular decision was made.
 
@@ -793,21 +772,13 @@ This is easy to miss when reading the code. Shared cleanup modules, the local-re
 
 ---
 
-## Native PPTX Editing
-
-Not every PPTX-related request should regenerate every slide. Edit Native PPTX is the current preservation route: it imports the source deck with `pptx_to_svg.py --roundtrip`, references unchanged pages byte-for-byte, edits only planned compact SVG pages, and exports through `svg_to_pptx.py --roundtrip`. `page_plan.json` may select, reorder, repeat, or omit pages; notes, narration, timings, and transitions remain overlays on preserved slides.
-
----
-
 ## Native PPTX Conversion Internals
 
 `svg_to_pptx.py` implements the final defensive layer defined in the design philosophy; this section explains only the internal structure of that constrained compiler route.
 
 **Why per-element dispatch, not whole-file translation.** SVG's hierarchical model maps cleanly onto DrawingML's group / shape / picture types — there's no need for a holistic optimizer that re-plans the slide. Each shape kind gets its own narrow translator, which keeps each translator simple enough to debug and unit-test in isolation. The output quality of a slide is the sum of independent local conversions; that property is fragile under whole-file translation but robust under element dispatch.
 
-**Why imported and authored shape metadata are separate.** A lossless imported SVG may need native-shape metadata, hidden carriers, and preview fingerprints to describe an advanced PowerPoint shape. That representation stays immutable as source/package evidence and supported non-visible payload backing. `svg_authoring_view.py` creates new compact editable SVG with document-local source refs plus an `authoring_manifest.json` containing paths and initial hashes. `standard` / `fidelity` author project-canonical SVG. Mirror also reviews/authors the compact parsed SVG, preserving structure, meaning, and similar presentation without code isomorphism. Its materializer validates/composes the current visible tree and never restores ordinary lossless subtrees; IR-only refs do not enter final templates.
-
-**Why PPTX round-trip uses a semantic workspace rather than a ZIP-shaped tree.** The editable page source is `authoring-svg-flat/`; PowerPoint image media, imported reusable vectors, cues, audio, video, notes, and opaque payloads live under `images/`, `icons/imported/`, `sounds/`, `audio/`, `video/`, `notes/`, and `native-payloads/`. The exact backing package stays at `sources/source.pptx`, structural and ownership contracts stay under `analysis/`, diagnostics stay under `validation/`, and published decks stay under `exports/`. This keeps authoring paths aligned with normal projects while `analysis/roundtrip_manifest.json` maps semantic files back to package ownership. Import and export use this one contract: root `source_template.pptx`, `native_structure.json`, `conversion-report.json`, and `assets/` are invalid rather than compatibility inputs.
+**Why imported and authored shape metadata are separate.** Imported SVG can use expanded native-shape metadata, hidden carriers, and preview fingerprints to describe advanced presets. Generated pages use compact authored preset syntax. Existing compatible template prototypes carry their own explicit structure, and export compiles that structure into a new package.
 
 **Why compact SVG expands into verbose PPTX.** Both direct generation and PPTX
 import publish canonical SVG source from the start: standard SVG elements,
@@ -826,14 +797,7 @@ named cell styles; native export expands those values in memory. Imported
 objects declare `data-pptx-native-authority="json"`: inline JSON is
 authoritative and the compact browser preview may be approximate. Meaning-bearing
 groups and tables outside the closed semantic schema remain inline as readable
-SVG and report an explicit conversion gap; they never hide behind an imported
-asset. Only an unsupported, text-free, schema-free source ornament may stay
-source-backed as one compact `native-restore` image proxy plus its outer source
-reference. An unchanged proxy rehydrates the complete source OOXML object;
-deleting a Slide-local proxy deletes that object. Inherited Master/Layout
-proxies must remain because one flat page cannot delete shared structure.
-Editing either the proxy or its preview fails closed because silently compiling
-it as a picture or SVG-derived shapes would violate round-trip intent.
+SVG and report an explicit conversion gap.
 
 **Why Generate uses one PPTX compiler.** Native export reads authored pages in `svg_output/` and translates supported SVG elements into DrawingML shapes. The project does not package whole-slide SVG media or alternate raster renderings into a second PPTX. Default Generate still writes `svg_final/`, but only for visual preview or insertion as SVG pictures, not as a PPTX source. PowerPoint's manual Convert to Shape command remains outside the supported contract.
 
@@ -857,7 +821,7 @@ it as a picture or SVG-derived shapes would violate round-trip intent.
 
 For supported parsed column/bar/line/area, pie/doughnut, scatter, and bubble charts, a missing baked preview is replaced by a deterministic readable SVG fallback marked `data-pptx-fallback-kind="normalized"`. The importer also covers the verified column/line/area combo subset, canonical four-series OHLC stock, area charts with numeric date axes, verified scatter/bubble charts with the closed `axes.x` / `axes.y` contract, radar, safe `of_pie` `serLines`, axis/title/legend normalization, and bounded bar/column gap/overlap cases. `gapWidth` is accepted only as one integer in `0..500`, and `overlap` only as one integer in `-100..100`; these presentation values intentionally normalize in native output, while malformed, duplicate, or out-of-range input fails closed. Combo plots may retain independent primary/secondary category caches and workbook ranges. XY import derives `scatter_style` from uniform effective series line/marker/smooth state. The closed category/value and XY axis contracts retain kind, position, visibility, label position, number format, min/max/major unit, reversal, and major gridlines for native read-back; the normalized XY fallback consumes only the two `major_gridlines` flags.
 
-ChartEx import is deliberately closed to seven validated data models: `treemap`, `sunburst`, `histogram`, `pareto`, `box_whisker`, `waterfall`, and `funnel`. Their supported hierarchy/category/value/series/subtotal data topology round-trips through native output and reimport. Numeric caches must be non-empty and finite, with canonical non-negative counts/indexes and exact contiguous point topology. Source ChartEx style, axes, labels, and binning may normalize; this is not arbitrary ChartEx import or presentation fidelity. C4/C5 do not expand the normalized renderer, so valid active types outside it still use `data-pptx-fallback-kind="placeholder"` without a source preview. Full `AxisSpec`, arbitrary ChartEx families, arbitrary rich OOXML, rotated/flipped/3D charts, unverified combo/stock/date-axis variants, and other unmodeled semantics remain outside the active import subset. Native replacement may normalize payload-external presentation details and retains the data-model-first warning. Default export keeps preview children as editable DrawingML shapes; only explicit `--native-charts-and-tables` activates PowerPoint-native Chart/Table objects. JSON-first ignores preview freshness; SVG-first requires a present, valid, fresh `data-pptx-fallback-sha256` or native replacement fails closed. Marker presence, semantic tables, and imported chart packages never activate replacement implicitly. This importer/exporter pairing is a reconstruction aid, not a substitute for the source-preserving Edit Native PPTX round-trip route.
+ChartEx import is deliberately closed to seven validated data models: `treemap`, `sunburst`, `histogram`, `pareto`, `box_whisker`, `waterfall`, and `funnel`. Their supported hierarchy/category/value/series/subtotal data topology round-trips through native output and reimport. Numeric caches must be non-empty and finite, with canonical non-negative counts/indexes and exact contiguous point topology. Source ChartEx style, axes, labels, and binning may normalize; this is not arbitrary ChartEx import or presentation fidelity. C4/C5 do not expand the normalized renderer, so valid active types outside it still use `data-pptx-fallback-kind="placeholder"` without a source preview. Full `AxisSpec`, arbitrary ChartEx families, arbitrary rich OOXML, rotated/flipped/3D charts, unverified combo/stock/date-axis variants, and other unmodeled semantics remain outside the active import subset. Native replacement may normalize payload-external presentation details and retains the data-model-first warning. Default export keeps preview children as editable DrawingML shapes; only explicit `--native-charts-and-tables` activates PowerPoint-native Chart/Table objects. JSON-first ignores preview freshness; SVG-first requires a present, valid, fresh `data-pptx-fallback-sha256` or native replacement fails closed. Marker presence, semantic tables, and imported chart packages never activate replacement implicitly.
 
 ---
 
@@ -937,8 +901,7 @@ The tempting simplifications below have explicit costs. Treat them as negative c
 | Do not collapse or add | Why |
 |---|---|
 | Do not fuzzy-match template names or style phrases to library paths | Template selection must be deterministic; applying the wrong workspace is harder to recover from than free design |
-| Do not treat a raw PPTX template as a Step 3 template | when used as a template/page shell, it belongs to native cloning/filling; source use, 1:1 beautify, and restructuring instead follow their Generate boundaries rather than passing a PPTX directly to Step 3 |
-| Merge native filling and enhancement into Edit Native PPTX; keep `beautify-pptx` separate | filling and enhancement share one source-preserving round-trip workspace and `svg_to_pptx.py --roundtrip` exporter; beautify redesigns every page through Generate instead of preserving source slides |
+| Do not treat a raw PPTX as a Step 3 template | PPTX belongs in source intake; template selection accepts only compatible workspace roots |
 | Do not script-generate batches of Executor SVG pages | cross-page design judgment depends on sequential main-agent authoring |
 | Do not make `image_analysis.csv` a durable cache | `images/` is a live folder; facts must be regenerated on use |
 | Do not make `svg_final/` the default native PPTX input | `svg_final/` rewrites resources for visual preview, while native conversion needs high-fidelity `svg_output/` semantics |
@@ -952,17 +915,12 @@ The tempting simplifications below have explicit costs. Treat them as negative c
 
 ## Routes and Supporting Runbooks
 
-[`workflows/index.md`](../skills/ppt-master/workflows/index.md) is a maintainer-only inventory and does not enter the task-loading chain. Runtime route selection is authoritative in [`workflows/routing.md`](../skills/ppt-master/workflows/routing.md). PPT Master has exactly three top-level artifact routes: Generate PPTX, Create Template, and Edit Native PPTX. A user request enters one of those routes; no supporting runbook competes with them.
+[`workflows/routing.md`](../skills/ppt-master/workflows/routing.md) selects the Generate PPTX profile and runtime. Supporting files keep the runtime focused and load optional context on demand:
 
-Supporting files stay separate only to keep route contracts focused and load optional context on demand:
-
-| Class | Runbooks | Owning route |
+| Class | Runbooks | Purpose |
 |---|---|---|
 | Generation profiles | `image-to-pptx`, `beautify-pptx`, `quick-generate` | Image to PPTX needs a vision host, always activates Quick, normalizes page frames, restores ordinary text natively over a text-removed base, reconstructs low-resolution identity/decorative graphics under strict visual locks when needed, keeps charts/tables/data graphics native and verifiable, exact-source, or `manual_required`, and rebuilds scenes as at least clean-base plus subject/foreground layers; Beautify preserves wording/pages while redesigning layout and selects Quick only from explicit intent; Quick owns the direct SVG-to-PPTX lifecycle |
-| Template child workflows | `create-brand`, `create-style`, `create-layout`, `create-deck` | Create Template dispatches exactly one for identity-only, roster-free direction/method, brand-neutral/application-neutral structure, or a recurring application with integrated identity/structure |
 | Template-input stage | `apply-template-workspace` | Runs after Default Stage 1 confirms at least one workspace and before Stage 2; free design skips installation, while Quick may provide direct exact-root input |
 | Generation stages | `topic-research`, `resume-execute`, `refine-spec`, `verify-charts`, `visual-review`, `live-preview`, `customize-animations` | Generate PPTX at their defined intake, planning, editing, quality, or post-processing points |
-| Shared stage | `generate-audio` | Generate PPTX post-processing or Edit Native PPTX narration integration |
-| Governance | `failure-recovery` | Global stop/continue policy for all three routes; concrete recovery matrix and resume pointers for Generate PPTX |
-
-This classification is a responsibility boundary, not a filename preference. A new top-level route is justified only by a distinct artifact lifecycle and mutation model; kind-specific execution inside Create Template remains a child workflow, optional route behavior remains a profile or stage, and cross-route policy remains governance.
+| Narration stage | `generate-audio` | Generate narration and optionally deliver a narrated PPTX or video |
+| Governance | `failure-recovery` | Stop/continue policy, recovery matrix, and resume pointers |

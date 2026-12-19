@@ -14,20 +14,14 @@ Dependencies:
     Standard library and local PPT Master modules.
 """
 
-import contextlib
-import copy
-import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from pptx_to_svg.converter import ConvertOptions, convert_pptx_to_svg
 from svg_quality.checker import SVGQualityChecker
 from svg_to_pptx.drawingml.converter import convert_svg_to_slide_shapes
-from svg_to_pptx.pptx_package.builder import create_pptx_with_native_svg
-from svg_to_pptx.pptx_package.cli import main as export_main
 
 
 SVG_NS = "http://www.w3.org/2000/svg"
@@ -145,37 +139,3 @@ class NativeMetadataCardinalityTests(unittest.TestCase):
                 for metadata in marker:
                     metadata.text = json.dumps(payload)
                 self._assert_rejected(marker)
-
-    def test_roundtrip_rejects_ambiguous_payload_without_traceback(self) -> None:
-        source = self.root / "source.pptx"
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            self.assertTrue(create_pptx_with_native_svg(
-                [self._write(_marker((1.25,)))], source, resource_root=self.root,
-                native_objects=True, pptx_structure="flat", use_compat_mode=False,
-                workers=1, transition=None, verbose=False,
-            ))
-            workspace = self.root / "workspace"
-            convert_pptx_to_svg(source, workspace, options=ConvertOptions(
-                inheritance_mode="both", roundtrip=True,
-            ))
-        svg = workspace / "authoring-svg-flat/slide_01.svg"
-        tree = ET.parse(svg)
-        marker = next(n for n in tree.getroot().iter() if n.get("data-pptx-replace-with") == "chart")
-        second = copy.deepcopy(marker.find(f'{{{SVG_NS}}}metadata[@type="application/json"]'))
-        payload = json.loads(second.text)
-        payload["series"][0]["values"][0] = 211.16
-        second.text = json.dumps(payload)
-        marker.append(second)
-        tree.write(svg, encoding="utf-8", xml_declaration=True)
-        target = self.root / "output.pptx"
-        prior_output = b"existing output must survive rejected input"
-        target.write_bytes(prior_output)
-        stdout, stderr = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            code = export_main([
-                str(workspace), "--roundtrip", "--native-charts-and-tables", "-o", str(target),
-            ])
-        self.assertEqual(code, 1)
-        self.assertIn(REPAIR, stderr.getvalue())
-        self.assertNotIn("Traceback", stderr.getvalue())
-        self.assertEqual(target.read_bytes(), prior_output)

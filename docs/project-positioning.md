@@ -8,13 +8,13 @@ This document defines PPT Master's long-term product position and the test for a
 
 This English file is the canonical policy source. The [Chinese version](./zh/project-positioning.md) is a synchronized translation, not an independent policy; update both in the same change.
 
-[`workflows/routing.md`](../skills/ppt-master/workflows/routing.md) remains authoritative for current route selection. This document answers the more fundamental question: whether a proposed direction belongs in PPT Master at all.
+[`workflows/routing.md`](../skills/ppt-master/workflows/routing.md) remains authoritative for generation profile selection. This document answers the more fundamental question: whether a proposed direction belongs in PPT Master at all.
 
 ## 1. Positioning
 
-> **PPT Master is an open-source, chat-driven workflow that lets AI reason the argument into shape first, then design and produce a real, editable PowerPoint — not slide images or a thin editable skin. Its defining axis is native depth: author or preserve more of PowerPoint's own object model, behavior, and reusable structure, release after release.**
+> **PPT Master is an open-source, chat-driven workflow that lets AI reason the argument into shape first, then design and produce a real, editable PowerPoint — not slide images or a thin editable skin. Its defining axis is native depth: author more of PowerPoint's own object model, behavior, and reusable structure, release after release.**
 
-The input may be a topic, source material, data, design references, brand assets, an existing template workspace, or a `.pptx`. Generate creates a new deck or redesigns an existing one. Edit Native PPTX fills existing slide designs with new content or adds native presentation behavior while preserving unchanged slides.
+The input may be a topic, source material, data, design references, brand assets, an existing template workspace, or a `.pptx`. The workflow always creates a new deck. When a PPTX is the source, generation can restructure its content or use Beautify to keep the slide count, order, and wording while redesigning the visuals.
 
 That native depth is a direction of travel, not a fixed checklist. PPT Master's north star is to keep converging with PowerPoint itself, narrowing the gap between what an AI can generate and what a skilled user can build by hand. The [PowerPoint ↔ SVG Mapping Guide](./powerpoint-svg-mapping.md) records the current boundary honestly, feature by feature.
 
@@ -29,11 +29,11 @@ A useful deck has two layers: the reasoning that makes the argument work, and th
 | Axis | Position | Product consequence |
 |---|---|---|
 | Logic first | Settle the core message, narrative mode, outline, hierarchy, and evidence before drawing slides | The deck's structure is reasoned about, not blindly inherited from source order |
-| Native depth | Editability is table stakes; the real question is how much of PowerPoint the result actually contains | Author or preserve genuine PowerPoint shapes, text, pictures, charts, tables, slide masters and layouts, notes, transitions, animation, and package behavior where the selected route supports them |
+| Native depth | Editability is table stakes; the real question is how much of PowerPoint the result actually contains | Author genuine PowerPoint shapes, text, pictures, charts, tables, slide masters and layouts, notes, transitions, animation, and package behavior within the supported mappings |
 | Honest editability | The output is a draft the user keeps editing, not a flattened image and not a promise of one-shot perfection | Trade-offs between visual fidelity, data-backed objects, cross-app rendering, and preservation stay explicit |
 | User control | The workflow, project state, and output belong to the user | Costs remain transparent, data stays local apart from chosen provider calls, and no editor, model, or platform becomes mandatory |
 
-Direct OOXML is too verbose and fragile to serve as the AI's general visual authoring language, while flat images throw away the native object model. PPT Master therefore combines model-friendly visual authoring with deterministic compilation and direct package operations, choosing the mutation contract that matches the user's intent.
+Direct OOXML is too verbose and fragile to serve as the AI's general visual authoring language, while flat images throw away the native object model. PPT Master therefore combines model-friendly visual authoring with deterministic compilation and package-level support for generated features such as notes and motion.
 
 The project's job is not merely to write a `.pptx`. It is to make a general-purpose AI agent competent and reliable at presentation work while preserving the user's ability to inspect, edit, and own the result.
 
@@ -54,14 +54,14 @@ PPT Master is not optimized for users who primarily need zero-setup browser gene
 
 | Promise | Meaning | Boundary |
 |---|---|---|
-| Native depth | Author or preserve genuine PowerPoint objects, reusable structure, and presentation behavior where the selected route supports them | Never use whole-slide screenshots as the canonical generated PPTX; unsupported semantics and lossy trade-offs must be explicit |
-| Logic before layout | Reason about the message, narrative, page order, and information hierarchy before visual authoring | A route whose contract is to preserve wording or structure must keep that promise instead of silently reframing the deck |
+| Native depth | Author genuine PowerPoint objects, reusable structure, and presentation behavior within the supported mappings | Never use whole-slide screenshots as the canonical generated PPTX; unsupported semantics and lossy trade-offs must be explicit |
+| Logic before layout | Reason about the message, narrative, page order, and information hierarchy before visual authoring | Beautify keeps the source wording and pagination instead of silently reframing the deck |
 | A high-quality editable draft | Remove most of the work between raw material and a coherent, designed deck that remains open to refinement | Do not promise a perfect one-shot final; the model and user judgment still determine the ceiling |
 | Source and intent fidelity | Keep sourced facts, user decisions, design recommendations, and derived artifacts distinguishable | Do not invent evidence or silently reinterpret a preservation request as redesign |
 | Transparent, predictable cost | Keep PPT Master free and open source; the user pays only for the AI and optional providers they choose | Do not add proprietary credits, per-seat fees, or a presentation-platform subscription layer |
 | Data stays local | Convert, author, validate, and export on the user's machine | AI model, search, image, and speech providers may still receive the inputs required for calls the user chooses |
 | No platform lock-in | Let any agent-capable AI tool and compatible model drive the workflow, and keep outputs portable | Do not promise identical quality across models or identical rendering across presentation applications |
-| Engineering reliability | Use explicit routes, preservation contracts, validation gates, read-back checks, and recoverable project state | Do not hide failures behind silent fallbacks or publish an artifact that violates a required gate |
+| Engineering reliability | Use explicit generation profiles, validation gates, read-back checks, and recoverable project state | Do not hide failures behind silent fallbacks or publish an artifact that violates a required gate |
 | Quality over speed | Favor deck coherence, native editability, and delivery reliability over the fastest possible output | Improve efficiency where quality remains intact; do not make low-quality parallel generation the default |
 
 ## 5. Product Capability Model
@@ -73,11 +73,11 @@ The capability model is broader than one generation pipeline, but deliberately n
 | Presentation reasoning | Turn a topic or source bundle into an audience-aware message, narrative mode, outline, page plan, and explicit design direction |
 | Native presentation authoring | Create new slide visuals and compile them into a real, natively editable PowerPoint deck |
 | Reusable presentation design | Validate, combine, and apply existing Brand, Style, Layout, and Deck workspaces |
-| Existing-deck adaptation | Redesign an existing deck, fill native slide shells with new content, or add native behaviors under distinct preservation contracts |
+| Existing-deck adaptation | Use an existing PPTX as source material for an ordinary redesign or a Beautify run |
 | PowerPoint expression | Use images, diagrams, charts, tables, formulas, notes, narration, transitions, and animation when they serve the communication goal |
 | Review and delivery | Preview, inspect, validate, repair, export, read back, and retain enough local project state for later refinement or re-export |
 
-These are product responsibilities, not a mandate to expose every responsibility as a top-level route or a separate workflow file. Routes exist only when inputs, mutation rules, invariants, or output lifecycles genuinely differ.
+These are product responsibilities, not a mandate to expose every responsibility as a separate workflow.
 
 ## 6. What the Project Owns Versus What It Integrates
 
@@ -90,7 +90,7 @@ PPT Master may integrate general-purpose capabilities without becoming a general
 | Audio | Own speaker notes, voice choice in presentation context, per-slide narration, timing, and PowerPoint embedding | A general audio studio, podcast platform, or speech-provider marketplace |
 | Data visualization | Choose the visual form, preserve values, validate geometry, and expose the editability / fidelity trade-off | A general business-intelligence or spreadsheet product |
 | Templates and brands | Apply reusable presentation identity, Master / Layout structure, slots, assets, and composition contracts declared by existing workspaces | Recover historical design intent that is absent from the source file |
-| PowerPoint editing | Own presentation-specific generation, filling, redesign, and scoped native enhancement | Replace the complete PowerPoint editing surface or support arbitrary OOXML mutation |
+| PowerPoint authoring | Generate new PowerPoint files and re-export revisions from their authored projects | Edit existing PowerPoint files or mutate arbitrary OOXML |
 
 Provider diversity may be bundled to preserve openness and practical usability, but provider-specific behavior stays behind stable integration boundaries. The presentation workflow owns selection and output semantics; no individual provider should redefine the product boundary.
 
@@ -99,7 +99,6 @@ Provider diversity may be bundled to preserve openness and practical usability, 
 The technical architecture serves the positioning; it is not the positioning itself.
 
 - **Constrained SVG → DrawingML** is the primary authoring and compilation path for newly designed slides: the AI works in a model-friendly visual language, and deterministic tools build native PowerPoint objects.
-- **Direct OOXML operations** preserve an existing PowerPoint package when that package — rather than a regenerated visual design — is the artifact the user wants to keep.
 - **Template workspaces** declare reusable brand identity and, where applicable, Master / Layout, slot, and asset structure before new slides are authored; structure is not guessed after the fact.
 - **Sidecars and package-level stages** own notes, narration, transitions, animation, and other presentation behavior that does not belong in static page SVG.
 - **Project artifacts and validation gates** keep the process inspectable, resumable, testable, and safe to re-export.
@@ -109,7 +108,7 @@ The implementation may evolve, but these invariants remain stable:
 1. Do not flatten the canonical generated deck into one image per slide.
 2. Keep the complete visible page design in its declared authoring source; do not invent missing visuals during export.
 3. Make native editability, visual fidelity, data-backed objects, and preservation trade-offs explicit.
-4. Select an authoring or mutation contract before changing the artifact.
+4. Select the generation profile before authoring.
 5. Keep source, authored, derived, and delivery artifacts distinguishable.
 6. Fail closed when required semantics cannot be represented safely; do not claim unsupported fidelity or silently substitute another behavior.
 
@@ -172,5 +171,5 @@ Future work should improve this outcome in the following priority order:
 | This document | Long-term product position, promises, capability boundary, and admission test |
 | [`why-ppt-master.md`](./why-ppt-master.md) | User-facing differentiation and reasons to choose the project |
 | [`technical-design.md`](./technical-design.md) | Current architecture and implementation invariants |
-| [`workflows/routing.md`](../skills/ppt-master/workflows/routing.md) | Current executable route selection |
+| [`workflows/routing.md`](../skills/ppt-master/workflows/routing.md) | Current generation profile selection |
 | [`roadmap.md`](./roadmap.md) | Shipped work, active priorities, and explicitly deferred directions |

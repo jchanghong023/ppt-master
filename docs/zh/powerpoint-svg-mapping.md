@@ -18,7 +18,7 @@ PowerPoint 意图
     ↔ DrawingML / PPTX 包语义
 ```
 
-有些 PowerPoint 功能没有诚实的 SVG 等价表达。对于这些功能，本指南会明确标为 sidecar/打包层功能、直接 PPTX 保留功能或不支持，而不是强行塞进装饰性 SVG metadata。
+有些 PowerPoint 功能在 SVG 中没有等价表达。本指南将其标为 sidecar / 打包层功能或不支持，而不是强行塞进装饰性 SVG metadata。
 
 ## 如何阅读表格
 
@@ -31,7 +31,6 @@ PowerPoint 意图
 | `Approximate` | PowerPoint 没有完全对应的能力；效果具有实质意义时必须复核生成的 PPTX。 |
 | `Bake-required` | 必须预渲染为图片，或使用受支持的显式几何重建。 |
 | `Sidecar/package` | 该能力属于项目 sidecar 或 PPTX 打包器，而不是 SVG 页面设计。 |
-| `Direct preservation` | 直接 PPTX 工作流可以保留源 OOXML；主 SVG 编译器不重建它。 |
 | `Unsupported` | 主生成路线没有已登记映射，不得猜测。 |
 
 下文中的“回导”是指 PPTX-to-SVG 路线生成的语义投影，不是恢复原始 SVG 语法或补造缺失设计意图。它不承诺原始 `<defs>` 图、`<use>` 结构、path 命令或 `<tspan>` 排版。
@@ -52,7 +51,7 @@ PowerPoint 意图
 
 ## 2. Master、Layout、背景与占位符功能
 
-**路线边界**：主 SVG 流程中的自由设计以及仅使用 Brand/Style 的项目从规划到导出始终采用 `pptx_structure.mode: flat`。即使多个页面出现相同 Logo、页脚或排版，导出器也不会切换到 `structured`，不会自动提升到 Master/Layout，也不会推断占位符或去重。若要生成可复用的原生 Master、Layout 或占位符，请选用[已有的兼容 Layout 或 Deck 工作区](./templates-guide.md)。flat 导出创建的最小 Master 和 Blank Layout 只是 PPTX 格式必需的包结构，不是从页面总结出的设计母版。保留原设计并向原始 PPTX 填充新内容时，走 [`edit-native-pptx`](../../skills/ppt-master/workflows/edit-native-pptx.md)。
+**结构边界**：主 SVG 流程中的自由设计以及仅使用 Brand/Style 的项目从规划到导出始终采用 `pptx_structure.mode: flat`。即使多个页面出现相同 Logo、页脚或排版，导出器也不会切换到 `structured`，不会自动提升到 Master/Layout，也不会推断占位符或去重。若要生成可复用的原生 Master、Layout 或占位符，请选用[已有的兼容 Layout 或 Deck 工作区](./templates-guide.md)。flat 导出创建的最小 Master 和 Blank Layout 只是 PPTX 格式必需的包结构，不是从页面总结出的设计母版。
 
 | PowerPoint 功能 | 项目表达 | PPTX 结果 | 回导与保真度 | 校验边界 |
 |---|---|---|---|---|
@@ -78,7 +77,7 @@ PowerPoint 意图
 | 媒体占位符 | 一个图片或受支持 crop carrier | `media` 类型 `p:ph` | 仅为原生占位符 binding | 不会从装饰性 SVG 内容生成视频或音频 |
 | 空文本占位符 | 空或仅空白的已标记 text carrier | 使用合法 1 pt 下限的不可见 U+200B run，生成一个原生文本 shape | `Native-stable` | 不得添加假破折号、小于 1 pt 的文字或与背景同色的可见字符 |
 | cover/content/ending 等页面角色 | flat 路线根 `data-pptx-page-role` 编译提示 | 路由/校验提示；不是 PowerPoint 原生页面类型 | 没有独立 OOXML 对象 | structured 页面改用显式 Master/Layout 身份 |
-| 幻灯片节与自定义放映 | 无 SVG 映射 | 主生成路线不编写 | 当源保留工作流拥有该语义时为 `Direct preservation` | 不得编码为可见 metadata |
+| 幻灯片节与自定义放映 | 无 SVG 映射 | 不生成 | `Unsupported` | 不得编码为可见 metadata |
 
 精确的结构 metadata 与 slot 语法见 [PPTX 结构接口](../../skills/ppt-master/references/pptx-structure-interface.md#1-pptx-structure-routing)。
 
@@ -93,20 +92,20 @@ PowerPoint 意图
 | 圆或椭圆 | `<circle>` 或 `<ellipse>` | `a:prstGeom prst="ellipse"` | `Native-stable` | 需要时，bounds 和 radius 必须有限且为正 |
 | 直线 | `<line>` | 可编辑 line/freeform shape | `Native-normalized` | 拒绝浏览器专属 line 效果 |
 | 带箭头的线 | `<line>` 或受支持的路径，包括用 `--marker-start` / `--marker-end` 指定端点的无填充开放预设（如 `arc`） | 原生 DrawingML 线首/线尾 | `Native-normalized`；marker 大小为近似 | 单条可见开放描边可引用页内 marker。填充、闭合或用于裁剪的预设拒绝端点。 |
-| 原生连接符 | 带 connector metadata 和直接可见 path 的项目创作 compact preset 组 | `p:cxnSp` | `Native-stable`；导入 connector 保留源拓扑往返所需的 expanded 证据 | 必须遵循已登记 preset/connector schema（`fill="none"` 加可见描边；新创作连接符保持不连接） |
+| 原生连接符 | 带 connector metadata 和直接可见 path 的项目创作 compact preset 组 | `p:cxnSp` | `Native-stable`；端点可解析到 SVG 中的可见形状时，可以重建绑定 | 必须遵循已登记 preset/connector schema（`fill="none"` 加可见描边；新创作连接符保持不连接） |
 | 任意多边形 | `<path>` | 带 `a:custGeom` 的 `p:sp` | `Native-normalized`；导入自定义几何重建为 path，SVG arc 转为三次曲线段 | 路径命令与坐标必须有限且合法 |
 | 已物化的合并形状结果 | `shape_boolean_svg.py`（`render` 或内联 JSON `render-spec`，含 `partition`、`exclude_cutters`、`fills`、`shared`/`$ref` 与操作数 `rotate`）输出的普通 `<path>`；“拆分 / 分区”返回多个同级 path；`--as-clip-path` 输出供 `<image clip-path>` 引用的 `<defs><clipPath>` 蒙版定义（§5） | 每个返回形状 path 对应一个带 `a:custGeom` 的 `p:sp`（`--as-clip-path` 输出的是 SVG `<clipPath>` 定义，经 `<image clip-path>` 引用后按 §5 导出为 `p:pic/p:spPr/a:custGeom`） | `Native-normalized`；回导为最终自由形状几何，不保留可重放的操作历史 | 接受受支持的闭合几何，或字体 face 可精确解析的隐式从左到右水平直接文本；文本会转为字形几何，第一个 source 决定样式与顺序；普通形状模式不输出 clip、mask 或显式 fill rule，`--as-clip-path` 要求单一无孔洞闭合轮廓 |
 | 多边形 | `<polygon>` | 闭合自定义几何 | `Native-normalized` | points 必须有限且合法 |
 | 折线 | `<polyline>` | 开放自定义几何 | `Native-normalized` | points 使用与其他生成几何相同的有限、已登记语法 |
 | PowerPoint 预设形状 | 由 `preset_shape_svg.py` 按 registry 生成的 compact `<g>`（支持 `deg`/`%` 调节、`--rotate` 中心旋转、纯色/渐变/图案填充、纯色/渐变/虚线描边、可选单个阴影/发光 filter）及直接可见 `<path>` 子元素；`--as-clip-path` 输出供 `<image clip-path>` 引用的独立 `<defs><clipPath>` 蒙版定义（§5） | 一个可编辑 preset `p:sp`（`a:prstGeom`；普通预设非等比缩放时无损回退 `a:custGeom`，长宽比敏感预设在质检阶段即被拒绝），支持原生 `a:gradFill`/`a:pattFill` 且最多一个原生效果写入 `p:spPr/a:effectLst`（`--as-clip-path` 不生成 preset `p:sp`；经 `<image clip-path>` 引用后按 §5 导出为 `p:pic/p:spPr/a:custGeom`） | preset 身份与 adjustment 可经导入/导出保留；多路径渐变预设为 `Native-normalized`；效果遵循下方共享保真度行 | 质检与导出动态重渲染 registry；拒绝在长宽比敏感预设上使用非等比 `scale(sx sy)`；创作型 preset 的 filter 引用仅适用于 shape；规范创作表达不含隐藏 carrier、preview wrapper 或已存储 preview hash；`--as-clip-path` 要求单一无孔洞闭合轮廓且旋转后边界不超出目标框 |
-| 导入的预设形状 | 含隐藏原生 carrier、可见 preview 证据与新鲜度 metadata 的 expanded 导入/往返组 | payload 合法且未改变时重新接入 preset | 在导入合同内为 `Native-stable` | 不支持的 preset 保留为显式诊断 fallback，不猜测几何 |
+| 导入的预设形状 | 含隐藏原生载体、可见预览与新鲜度 metadata 的展开组 | metadata 合法且与预览匹配时生成原生预设形状 | 在导入合同内为 `Native-stable` | 不支持的 preset 保留为显式诊断 fallback，不猜测几何 |
 | 动作按钮形状 | compact authored `actionButton*` preset 组 | 仅生成可见 preset 几何 | 形状几何可往返 | 不创建单击动作、导航目标或超链接 |
 | 组 | `<g>` | `p:grpSp`，或对特殊 carrier 执行文档化的 flatten/collapse | 分组内容可重建为 `<g>` | 结构 atom 与 placeholder 合同优先于普通分组 |
 | 复用本地 symbol | 已登记的同文档 `<use>` 合同或项目 icon placeholder | 在生成 Slide 中展开为可编辑 shape | 回导不承诺恢复原 symbol 图 | 拒绝外部 use、不受支持的 symbol 能力和结构 metadata 复用 |
 | 图标 / 导入向量 | 由项目图标管线（`icon_sync.py` + `icon_sync.py search`）解析的 `<use data-icon="library/name">`；工作区自有的导入向量使用 `imported/<name>` | 展开后的可编辑矢量原语/组（保留 `tabler-outline` 圆形线端/转角，并将 `chunk-filled` `evenodd` 孔洞归一化） | 重建几何，不恢复原图标库引用 | 标识区分大小写；导入素材仅在工作区根目录 `icons/imported/<name>.svg` 保留一份 |
-| SmartArt / DiagramML | 无主 SVG 对象映射 | 主重设计路线可以用普通 shape 重建语义 | 原生 PPTX 编辑中未改页面可直接保留；视觉导入使用预览或显式 fallback | 不得将装饰性组标记为原生 SmartArt |
+| SmartArt / DiagramML | 无原生 SVG 对象映射 | 可以用普通形状重建语义 | 视觉导入使用预览或显式 fallback | 不得将装饰性组标记为原生 SmartArt |
 
-项目创作 preset 有意采用 compact 表达，而 PPTX 导入继续保留无损往返裁决所需的 expanded 证据。精确机器合同仍属于 [`shared-standards-core.md`](../../skills/ppt-master/references/shared-standards-core.md)，preset 选择与创作行为见 [`native-shape-authoring.md`](../../skills/ppt-master/references/native-shape-authoring.md)。
+项目创作的预设形状采用紧凑表达；PPTX 导入则用展开的 metadata 表示受支持的预设几何。精确机器合同仍属于 [`shared-standards-core.md`](../../skills/ppt-master/references/shared-standards-core.md)，preset 选择与创作行为见 [`native-shape-authoring.md`](../../skills/ppt-master/references/native-shape-authoring.md)。
 
 ## 4. PowerPoint 文本功能
 
@@ -120,18 +119,18 @@ PowerPoint 意图
 | 字号 | 有限、无单位的 SVG px，例如 `font-size="24"` | DrawingML 百分之一磅（`1 px = 0.75 pt`，按 `0.1 pt` 精度取整） | 单位转换后为 `Native-stable` | 生成创作只使用无单位 px；已登记历史单位是会产生 warning 的兼容输入，未知单位为 error；DrawingML 下限为 1 pt |
 | 字重 | `<text>`/`<tspan>` 上已登记的 `font-weight` | DrawingML 常规/粗体 run 开关 | `Native-normalized`；数值字重会折叠到 DrawingML 布尔边界 | 精确取值语法与别名属于 [`svg-effects.md` §6.7](../../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
 | 斜体、下划线与删除线 | `<text>`/`<tspan>` 上已登记的 `font-style` / `text-decoration` | DrawingML 斜体、下划线与删除线 run 属性 | 已登记 token 为 `Native-stable` | 拒绝未知 token；精确语法属于 [`svg-effects.md` §6.7](../../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
-| 普通文本上标与下标 | `<tspan>` 上精确的直接属性 `baseline-shift="super|sub"`；显式 run `font-size` 与之独立 | 可编辑普通文本 `a:rPr@baseline`，取值为 `30000` / `-25000`；不会自动缩小字号 | 前向导出为原生能力。PPTX-to-SVG 不在可见 SVG 中重建 baseline shift；未修改的导入 `txBody` metadata 与 Edit Native PPTX 仍可保留来源 run | 拒绝 inline style、其他元素、数值偏移及与行内公式 marker 组合；结构化数学使用可编辑 OMML，Unicode 字形仍是字面文字 |
+| 普通文本上标与下标 | `<tspan>` 上精确的直接属性 `baseline-shift="super|sub"`；显式 run `font-size` 与之独立 | 可编辑普通文本 `a:rPr@baseline`，取值为 `30000` / `-25000`；不会自动缩小字号 | 正向为原生导出；PPTX-to-SVG 不在可见 SVG 中重建基线偏移 | 拒绝 inline style、其他元素、数值偏移及与行内公式 marker 组合；结构化数学使用可编辑 OMML，Unicode 字形仍是字面文字 |
 | 纯色/渐变文本填充与透明度 | 规范纯色/渐变 fill 加 run alpha | DrawingML run fill 与 alpha | `Native-normalized` | 使用语义 alpha 通道，不使用未登记 CSS 效果 |
 | 图片或纹理文本填充 | `<text>` / 不带定位的 `<tspan>` 的 fill 引用一个带注解的单图 `pattern` | 可编辑 DrawingML run `a:blipFill`，使用原生 `stretch` 或 `tile` | 正向导出为原生能力；`stretch` 为 `Native-normalized`，`tile` 的缩放/相位可能归一化；回导暂不重建该填充 | 要求 `data-pptx-text-image-fill="stretch|tile"`、一个直接有效的 `<image>`，且 `<image>` 不带 `clip-path` / `filter` / `mask` / `transform`；见 [`svg-effects.md` §6.3](../../skills/ppt-master/references/svg-effects.md#63-gradients-and-paint-effects) |
 | 文本轮廓 | 文本上已登记 stroke | DrawingML run outline | `Native-normalized` | 描边文本不支持直接设置或继承 `stroke-miterlimit`。 |
 | 文本对齐 | 已登记的 `text-anchor` 与段落语义 | 段落对齐加归一化文本框位置 | `Native-normalized` | 不支持 run 级锚定与浏览器 baseline 启发式；精确放置属于 [`svg-effects.md` §6.7](../../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
 | 文本框垂直对齐 | 无规范生成 SVG 控制；生成文本框使用顶部对齐 | 顶部对齐的 DrawingML text body | 导入的文本框垂直锚定可能被归一化，但主路线不公开通用创作控制 | 不得从 SVG baseline 或浏览器排版行为推断垂直对齐 |
-| 东亚竖排文字 | 没有已登记的生成 SVG 控制；`writing-mode` 为非法属性 | 主生成路线不创作 `a:bodyPr@vert` | PPTX-to-SVG 回导对 `eaVert` 支持分栏、正立 CJK 与侧转拉丁文本，并把 `vert`、`wordArtVert` 与 `wordArtVertRtl` 归一化为正立字形逐字堆叠的 SVG 文本；Edit Native PPTX 在不改所属 OOXML 时为 `Direct preservation` | 手工堆叠字形可以近似单列外观，但不会产生原生标点朝向、自动续排或多栏行为；封闭文法见 [`svg-effects.md` §6.7](../../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
+| 东亚竖排文字 | 没有已登记的生成 SVG 控制；`writing-mode` 为非法属性 | 主生成路线不创作 `a:bodyPr@vert` | PPTX-to-SVG 回导将 `eaVert` 映射为分栏、正立 CJK 与侧转拉丁文本，并把 `vert`、`wordArtVert` 与 `wordArtVertRtl` 归一化为正立字形逐字堆叠的 SVG 文本 | 手工堆叠字形可以近似单列外观，但不会产生原生标点朝向、自动续排或多栏行为；封闭文法见 [`svg-effects.md` §6.7](../../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
 | 字符间距 | 已登记 `letter-spacing` | DrawingML 字符间距 | `Native-normalized` | 按 [`svg-effects.md` §6.7](../../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) 拒绝不受支持的 CSS 排版、超出 DrawingML 范围的间距，以及导致生成 run advance 或文本框 extent 非正的负字距 |
 | 项目符号段落 | 已识别的前导项目符号形式（`·•●▪■◆◇◦‣`） | 原生 DrawingML bullet | `Native-normalized` | 仅提升已登记 bullet 语法 |
 | 旋转文本 | 文本对象上受支持的 transform | 旋转文本 shape | `Native-normalized` | 倾斜文本与浏览器专属 transform 不受支持 |
 | 文本阴影或发光 | 受支持 filter/effect 合同 | 一个原生外阴影或发光 | `Approximate` | 仅支持一个已登记效果图；实质效果需复核 |
-| WordArt、文本变形或沿路径文本 | 装饰文字使用已准备的图片资产，或用普通 `<text>` 作为可编辑兜底 | 图片或普通文字；不新建原生 WordArt | Edit Native PPTX 在原框和对应文字段结构不变的纯换字中保留源 `txBody` 内的 `prstTxWarp`。重建丢失变形时报告 `native-text-warp-lost`。其他路线需使用已准备的图片或受支持载体。 | 不登记任何生成 SVG 的 WordArt / 变形 / 路径文字属性；浏览器可渲染不代表 PowerPoint 受支持 |
+| WordArt、文本变形或沿路径文本 | 装饰文字使用已准备的图片资产，或用普通 `<text>` 作为可编辑兜底 | 图片或普通文字；不新建原生 WordArt | 创作装饰文字时，如要精确保留其视觉效果，需预渲染为图片（`Bake-required`） | 不登记任何生成 SVG 的 WordArt / 变形 / 路径文字属性；浏览器可渲染不代表 PowerPoint 受支持 |
 
 ## 5. PowerPoint 图片功能
 
@@ -182,7 +181,7 @@ PowerPoint 意图
 | PowerPoint 原生表格 | 一个带 `ppt-master.semantic-table.v2` JSON metadata 和可见 fallback 的 `<g data-pptx-replace-with="table">` | 启用原生 Chart/Table 替换时产生含 `a:tbl` 的 `p:graphicFrame` | 导入时把重复的单元格、段落和 run 格式归纳为默认值及命名单元格样式；导出时在内存中展开 | metadata 必须形成已登记矩形 schema；伪标记（`data-pptx-table`）、无版本 payload、单元格数据归属错位及未兑现的 `Native-ready=yes` 均会阻断；需要 `--native-charts-and-tables` |
 | 合并表格单元格 | 规范原生表格 merge metadata | 原生水平/垂直合并语义 | 封闭 schema 内为 `Native-stable` | 拒绝重叠、歧义或非矩形合并 |
 | 表格单元格格式 | 已登记原生表格单元格格式字段 | 原生单元格 fill、border、text 与 alignment | `Native-normalized` | 不猜测封闭 schema 以外的字段；导入的非空 run 效果会阻断，而不是归一化成无效果单元格 |
-| 不受支持的原生表格功能 | SVG fallback 或直接源保留 | 保留可见 fallback，或在直接路线保留源 OOXML | 显式 fallback / `Direct preservation` | 不得临时扩展 JSON |
+| 不受支持的原生表格功能 | SVG fallback | 使用可见兜底生成可编辑形状 | 显式 fallback | 不得临时扩展 JSON |
 
 PowerPoint 原生 Chart/Table 对象是可选功能。默认导出保留 SVG fallback，并转换为仍可独立编辑的 DrawingML shape，以保持视觉稳定；原生导出改为提供对象的数据源以及图表/表格专属编辑模型，并可能归一化外观。
 
@@ -198,7 +197,7 @@ PowerPoint 原生 Chart/Table 对象是可选功能。默认导出保留 SVG fal
 | 图表标题、图例、坐标轴、标签与系列格式 | 已登记原生图表 metadata | 原生 chart 属性 | `Native-normalized` | 精确字段与受支持 family 仍以 `native-data-interface.md` 为规范 |
 | 图表说明、来源或脚注 | replacement marker 之外的普通伴随 SVG text，或图表 JSON 内的伴文字段（`caption`、`source`、`notes`、`footnotes`） | 图表旁边可编辑的 Slide 文本框 | 作为文本时为 `Native-stable` | 页面通用正文放图表外；图表专属说明、来源、注释与值标注可使用伴文字段 |
 | 已编辑 SVG fallback 与过期替换 metadata | SVG-first marker 上更新后的可见 SVG 加过期 `data-pptx-fallback-sha256`（JSON-first `data-pptx-native-authority="json"` 则以 JSON 为权威、可见子树为派生预览） | 默认导出保留可见 SVG；SVG-first 原生替换失败直至重新同步 JSON 并重算哈希 | 显式安全行为 | 编译器绝不默默丢弃 SVG-first 的更新视觉编辑 |
-| 不支持的 3D 或延后图表 family | SVG 绘制图表、烘焙资产或直接源保留 | 不猜测原生图表 | fallback / `Direct preservation` | 不支持的 alias 必须使原生校验失败 |
+| 不支持的 3D 或延后图表 family | SVG 绘制图表或预渲染资产 | 不猜测原生图表 | 显式 fallback | 不支持的 alias 必须使原生校验失败 |
 
 完整图表/表格 schema 和受支持 family 列表有意仅保留在[原生数据接口替换合同](../../skills/ppt-master/references/native-data-interface.md#2-powerpoint-native-chart--table-replacement-markers-opt-in)中。
 
@@ -233,16 +232,16 @@ SVG 预览内容让导出前的作者页面保持可见，导出后成为原生�
 |---|---|---|---|---|
 | 演讲者备注 | `notes/<slide>.md` sidecar | Notes Slide part 与 relationship | `Sidecar/package` | 备注不是 SVG 文本，不影响页面几何 |
 | 幻灯片切换 | CLI 选项或 `animations.json` | `p:transition` | `Sidecar/package`；PPTX 回导把当前注册表内的精确切换重建到 `animations.json` | 未知效果或不精确 carrier 会失败或保留诊断；不默默 fallback 到 `fade` |
-| 对象动画（进入 / 强调 / 动作路径 / 退出） | `animations.json`，目标为稳定的顶层 SVG group ID；`effects[]` 可让一个锚点拥有多条记录 | 根 `p:timing` 动画树 | `Sidecar/package`；PPTX 回导把当前注册表内具有精确时长的记录重建到 sidecar | target 与可选 trigger shape 必须唯一映射；高级/build/media timing 保留诊断或直接保留 |
+| 对象动画（进入 / 强调 / 动作路径 / 退出） | `animations.json`，目标为稳定的顶层 SVG group ID；`effects[]` 可让一个锚点拥有多条记录 | 根 `p:timing` 动画树 | `Sidecar/package`；PPTX 回导把当前注册表内具有精确时长的记录重建到 sidecar | target 与可选 trigger shape 必须唯一映射；高级、分步或媒体计时仅报告诊断，不重建 |
 | 旁白音频 | `audio/` 资产加 recorded-narration 导出选项 | media relationship、audio carrier 与 timing | `Sidecar/package` | 必须校验资产、Slide 关联与时序 |
 | 幻灯片自动换页 | 显式 transition timing 或旁白派生时长 | `advTm`/换页行为 | `Sidecar/package` | 单击驱动动画与录制旁白不兼容 |
 | 整体对象超链接 | 标准 SVG `<a href="...">` 包裹一个可见元素或组 | 每个可点击叶子上的 `p:cNvPr/a:hlinkClick`，共用一个 relationship | 受支持外链与 deck 内目标为 `Native-stable`；PPTX 回导重建 anchor | 多对象卡片 / 按钮的间隙也要可点时，需显式加入背景形状 |
 | 行内文字超链接 | 普通 SVG 文字中的 `<a href="..."><tspan>可见文字或行内公式 marker</tspan></a>` | 同一 DrawingML 段落或 Office Math 叶子 run 中的 `a:rPr/a:hlinkClick` | 受支持外链与 deck 内目标为 `Native-stable` | anchor 不承载位置属性；嵌套链接会失败 |
 | deck 内跳转 | 任一受支持 carrier 使用精确的 1-based `href="#slide-N"` | 内部 Slide relationship 加 `ppaction://hlinksldjump` | 按最终 presentation roster 重建 | 缺失、越界、孤儿或歧义目标直接失败 |
 | 导入形状 click 与内部 run link 并存 | 仅供 importer 使用的逻辑 `<g data-pptx-shape-hyperlink="...">`，内部仍保留标准行内 anchor | 同时还原 `p:cNvPr/a:hlinkClick` 与 run 级 click | 这一 source-only 重叠可无损运输 | 作者不得写该 metadata；标准 SVG 禁止嵌套 `<a>`，因此 checker/export 仅在 group 内确有真实行内 anchor 时接受 |
-| 其他动作设置 | 无 SVG 创作映射 | 不创建 | 仅当拥有它的原生路线不改源 OOXML 时为 `Direct preservation` | 鼠标悬停、custom show、导航命令、程序 / macro / OLE / file 与任意 `ppaction://` 动作不在超链接合同内；action-button preset 仍只提供可见几何 |
-| 批注或审阅线程 | 无 SVG 或生成侧映射 | 不编写 | 仅在其他路线明确拥有时为 `Direct preservation` | 不自动将审阅 metadata 转为可见 Slide 内容 |
-| 不属于已映射功能的 relationship | 无通用 SVG 逃生口 | 不生成 | 适用时为 `Direct preservation` | 不支持任意 relationship 注入 |
+| 其他动作设置 | 无 SVG 创作映射 | 不创建 | `Unsupported` | 鼠标悬停、custom show、导航命令、程序 / macro / OLE / file 与任意 `ppaction://` 动作不在超链接合同内；action-button preset 仍只提供可见几何 |
+| 批注或审阅线程 | 无 SVG 或生成侧映射 | 不编写 | `Unsupported` | 不自动将审阅 metadata 转为可见 Slide 内容 |
+| 不属于已映射功能的 relationship | 无通用 SVG 映射 | 不生成 | `Unsupported` | 不支持任意 relationship 注入 |
 
 对于一个目标 group，完全兼容的旧对象表示一条效果记录，非空 `effects[]` 表示
 多条记录；两种形式互斥。每条记录都可独立设置 `trigger`、序列 `order`、
@@ -257,12 +256,12 @@ sidecar 工作流见[转场与动画](./animations.md)（技术规范源为 [`re
 
 | PowerPoint 功能 | 主路线状态 | 受支持的替代方案 | 边界 |
 |---|---|---|---|
-| SmartArt / DiagramML | 无原生 SVG 编译器映射 | 使用 shape 重建语义，或通过原生/模板路线保留 | 截图或 fallback 必须是显式的 |
-| OLE 或嵌入 Office 对象 | SVG 路线不支持 | 直接保留或渲染 preview | 不得通过 SVG metadata 制造包 relationship |
-| 视频 | 不支持作为 SVG 创作媒体对象 | 直接保留，或使用带普通受支持超链接的显式封面 | `media` 占位符不创建视频 |
-| 3D 模型 | 不支持 | 直接保留或烘焙 preview | 不将浏览器 SVG 近似当作原生 3D |
-| 宏 / VBA | 不支持 | 仅通过感知宏的直接工作流保留 | 普通生成 `.pptx` 路线不生成 VBA |
-| 任意 Office 扩展 XML | 不支持 | Edit Native PPTX 在所属来源对象不变时直接保留 | SVG 编译器不提供通用 OOXML 透传 |
+| SmartArt / DiagramML | 无原生 SVG 编译器映射 | 使用普通形状重建语义 | 截图或 fallback 必须是显式的 |
+| OLE 或嵌入 Office 对象 | SVG 路线不支持 | 渲染预览 | 不得通过 SVG metadata 制造包 relationship |
+| 视频 | 不支持作为 SVG 创作媒体对象 | 使用带受支持超链接的显式封面 | `media` 占位符不创建视频 |
+| 3D 模型 | 不支持 | 预渲染资产 | 不将浏览器 SVG 近似当作原生 3D |
+| 宏 / VBA | 不支持 | 无 | 生成的 `.pptx` 不合成 VBA |
+| 任意 Office 扩展 XML | 不支持 | 无 | SVG 编译器不提供通用 OOXML 透传 |
 
 ## 12. 反向映射：PPTX 到项目 SVG
 
@@ -285,7 +284,7 @@ sidecar 工作流见[转场与动画](./animations.md)（技术规范源为 [`re
 | 受支持的精确时长对象动画序列 | 规范 `animations.json` group 记录，包含效果/选项、顺序、触发、时长、相对延迟与可选 `trigger_shape` |
 | 不支持的 graphic frame 或 SmartArt | 显式 preview、placeholder 或 unsupported 状态 |
 
-这是语义投影，不是语法往返。普通视觉导入不会从 Slide 外观推断可复用拓扑。若编辑时必须保留原始 PPTX 结构，请使用 Edit Native PPTX。
+这是语义投影，不是语法往返。普通视觉导入不会从幻灯片外观推断可复用拓扑，也不会提供原始 PPTX 包的可编辑副本。
 
 ### 导入运行模式与错误恢复边界
 
@@ -315,7 +314,7 @@ warning 数量、归属产物、稳定原因码、源错误消息、采用的 fa
 | 提示词、模板与示例 | 对每项 PowerPoint 功能只生成规范表达 |
 | `svg_quality_checker.py` | 拒绝非法/不支持映射；对已登记兼容拼法或保真风险给出 warning 但允许继续 |
 | `svg_to_pptx.py` 与最终包读回 | 归一化兼容输入、编译 DrawingML，并拒绝任何会产生歧义、结构不一致或非法结果的输出 |
-| `pptx_to_svg.py` | 默认容错模式在最窄安全边界保留可用 deck 并报告源内容降级；`--strict` 模式在第一个不支持或格式错误的源结构处停止 |
+| `pptx_to_svg.py` | 默认容错模式将可用部分转换为 SVG，并细化报告降级；`--strict` 模式在第一个不支持或格式错误的源结构处停止 |
 
 生成 SVG 的 warning 不是猜测许可。它只适用于拥有唯一结果的受支持映射，但其拼法或保真度值得注意的情况。缺失映射、非法单位、格式错误 metadata、破损的结构合同，以及可能触发 PowerPoint 修复的生成 DrawingML 仍是 error。导入诊断描述对源内容的显式丢失或规范化，绝不授权导入器虚构不支持的语义。
 

@@ -1,20 +1,15 @@
 #!/usr/bin/env python3
-"""Regress CLI arguments, round-trip quality receipts, shape text, and notes.
+"""Regress narration arguments, semantic SVG text, and note-free export.
 
-Usage:
-    python3 -m unittest tests.test_edit_native_batch_c
-
-Dependencies:
-    Standard library and local PPT Master conversion modules.
+Usage: python3 -m unittest tests.test_generation_cli_contracts
+Dependencies: PPT Master's normal runtime dependencies.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
-import copy
 import io
-import json
 import sys
 import tempfile
 import unittest
@@ -29,14 +24,10 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import notes_to_audio  # noqa: E402
-from authoring_roundtrip import SourceRefRecord  # noqa: E402
 from pptx_delivery_check import audit_pptx_delivery  # noqa: E402
-from pptx_to_svg.converter import ConvertOptions, convert_pptx_to_svg  # noqa: E402
-from svg_quality import cli as quality_cli  # noqa: E402
 from svg_quality.checker import SVGQualityChecker  # noqa: E402
 from svg_to_pptx.drawingml.converter import convert_svg_to_slide_shapes  # noqa: E402
 from svg_to_pptx.pptx_package import cli as export_cli  # noqa: E402
-from svg_to_pptx.pptx_package.builder import create_pptx_with_native_svg  # noqa: E402
 
 SVG_NS = "http://www.w3.org/2000/svg"
 SVG = (
@@ -48,7 +39,7 @@ SVG = (
 
 def _invoke(main, *args: str) -> tuple[int, str]:
     output = io.StringIO()
-    with patch.object(sys, "argv", ["batch-c", *map(str, args)]), \
+    with patch.object(sys, "argv", ["command", *map(str, args)]), \
             contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         try:
             code = main()
@@ -57,30 +48,16 @@ def _invoke(main, *args: str) -> tuple[int, str]:
     return code or 0, output.getvalue()
 
 
-def _workspace(root: Path, *, notes: bool = False) -> Path:
-    pages = []
-    for index in (1, 2):
-        svg = root / f"slide_{index:02d}.svg"
-        svg.write_text(SVG, encoding="utf-8")
-        pages.append(svg)
-    source = root / "source.pptx"
-    with contextlib.redirect_stdout(io.StringIO()):
-        success = create_pptx_with_native_svg(
-            pages, source, resource_root=root, pptx_structure="flat",
-            use_compat_mode=False, transition=None, workers=1, verbose=False,
-            notes={"slide_01": "Private speaker note."} if notes else None,
-        )
-        if not success:
-            raise AssertionError("Could not create the minimal source deck")
-        workspace = root / "workspace"
-        convert_pptx_to_svg(
-            source, workspace, ConvertOptions(inheritance_mode="both", roundtrip=True),
-        )
-    return workspace
+def _project(root: Path) -> Path:
+    (root / "svg_output").mkdir()
+    (root / "notes").mkdir()
+    (root / "svg_output/slide_01.svg").write_text(SVG, encoding="utf-8")
+    (root / "notes/slide_01.md").write_text("Private speaker note.", encoding="utf-8")
+    return root
 
 
-class EditNativeBatchCTests(unittest.TestCase):
-    def test_c1_negative_voice_options_accept_space_and_equals(self) -> None:
+class GenerationCliContractTests(unittest.TestCase):
+    def test_negative_voice_options_accept_space_and_equals(self) -> None:
         for option, value in (("--rate", "-5%"), ("--pitch", "-2Hz"), ("--volume", "-10%")):
             for arguments in ([option, value], [f"{option}={value}"]):
                 with self.subTest(arguments=arguments):
@@ -119,55 +96,7 @@ class EditNativeBatchCTests(unittest.TestCase):
         self.assertEqual(generate.await_args.kwargs["pitch"], "-2Hz")
         self.assertEqual(generate.await_args.kwargs["volume"], "-10%")
 
-    def test_c2_roundtrip_quality_receipt_tracks_authoring_and_page_plan(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            workspace = _workspace(root)
-            output = workspace / "exports/result.pptx"
-            code, log = _invoke(export_cli.main, workspace, "--roundtrip", "-o", output)
-            self.assertEqual(code, 0, log)
-            self.assertIn("quality_gate=not-provided", log)
-            code, log = _invoke(quality_cli.main, workspace, "--roundtrip", "--json")
-            self.assertEqual(code, 0, log)
-            report_path = workspace / "validation/svg_quality_report.json"
-            self.assertTrue(report_path.is_file(), log)
-            code, log = _invoke(export_cli.main, workspace, "--roundtrip", "-o", output)
-            self.assertEqual(code, 0, log)
-            self.assertIn("quality_gate=passed", log)
-            postflight = workspace / "validation/result.report.json"
-            self.assertEqual(
-                export_cli._load_deck_motion_handoff(workspace, str(postflight), []),
-                json.loads(postflight.read_text(encoding="utf-8"))["deck_motion"],
-            )
-            plan = workspace / "page_plan.json"
-            plan.write_text(json.dumps({
-                "schema": "ppt-master.roundtrip-page-plan.v1",
-                "pages": [{"source_slide": 2}, {"source_slide": 1}],
-            }), encoding="utf-8")
-            code, log = _invoke(export_cli.main, workspace, "--roundtrip", "-o", output)
-            self.assertEqual(code, 0, log)
-            self.assertIn("quality_gate=stale", log)
-            code, log = _invoke(quality_cli.main, workspace, "--roundtrip", "--json")
-            self.assertEqual(code, 0, log)
-            code, log = _invoke(export_cli.main, workspace, "--roundtrip", "-o", output)
-            self.assertEqual(code, 0, log)
-            self.assertIn("quality_gate=passed", log)
-            plan.write_text(json.dumps({
-                "schema": "ppt-master.roundtrip-page-plan.v1",
-                "pages": [{"source_slide": 1}, {"source_slide": 2}],
-            }), encoding="utf-8")
-            code, log = _invoke(export_cli.main, workspace, "--roundtrip", "-o", output)
-            self.assertEqual(code, 0, log)
-            self.assertIn("quality_gate=stale", log)
-            code, log = _invoke(quality_cli.main, workspace, "--roundtrip", "--json")
-            self.assertEqual(code, 0, log)
-            svg = workspace / "authoring-svg-flat/slide_01.svg"
-            svg.write_text(svg.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-            code, log = _invoke(export_cli.main, workspace, "--roundtrip", "-o", output)
-            self.assertEqual(code, 0, log)
-            self.assertIn("quality_gate=stale", log)
-
-    def test_c3_semantic_text_contract_matches_export_and_skips_unchanged(self) -> None:
+    def test_semantic_text_contract_matches_checker_and_export(self) -> None:
         first = '<text x="40" y="60" font-size="20">First</text>'
         second = '<text x="40" y="90" font-size="20">Second</text>'
         cases = (
@@ -188,7 +117,6 @@ class EditNativeBatchCTests(unittest.TestCase):
                         f'{body}</g></svg>'
                     )
                     svg.write_text(content, encoding="utf-8")
-                    root = ET.fromstring(content)
                     if error:
                         with self.assertRaisesRegex(RuntimeError, error):
                             convert_svg_to_slide_shapes(str(svg), resource_root=svg.parent)
@@ -197,27 +125,11 @@ class EditNativeBatchCTests(unittest.TestCase):
                     checker = SVGQualityChecker()
                     with contextlib.redirect_stdout(io.StringIO()):
                         generated = checker.check_file(str(svg))
-                    roundtrip = SVGQualityChecker()._check_roundtrip_file(
-                        svg, SimpleNamespace(source_refs={}), root, {}, {},
-                        output_index=1, source_slide=1,
-                    )
-                    for result in (generated, roundtrip):
-                        errors = "\n".join(result["errors"])
-                        if error:
-                            self.assertIn(error, errors)
-                        else:
-                            self.assertNotIn("Semantic shape", errors)
-                    group = root.find(f"{{{SVG_NS}}}g")
-                    group.set("data-pptx-source-ref", "slide:2")
-                    svg.write_bytes(ET.tostring(root))
-                    source = SimpleNamespace(source_refs={
-                        "slide:2": SourceRefRecord((), "", "semantic-shape"),
-                    })
-                    unchanged = SVGQualityChecker()._check_roundtrip_file(
-                        svg, source, copy.deepcopy(root), {}, {},
-                        output_index=1, source_slide=1,
-                    )
-                    self.assertFalse(unchanged["errors"], unchanged)
+                    errors = "\n".join(generated["errors"])
+                    if error:
+                        self.assertIn(error, errors)
+                    else:
+                        self.assertNotIn("Semantic shape", errors)
             ordinary = (
                 f'<svg xmlns="{SVG_NS}" viewBox="0 0 1280 720" font-family="Arial">'
                 f'<g id="ordinary">{first}{second}</g></svg>'
@@ -228,12 +140,11 @@ class EditNativeBatchCTests(unittest.TestCase):
                 result = SVGQualityChecker().check_file(str(svg))
             self.assertNotIn("Semantic shape", "\n".join(result["errors"]))
 
-    def test_c4_no_notes_removes_parts_overrides_and_relationships(self) -> None:
+    def test_no_notes_removes_parts_overrides_and_relationships(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            workspace = _workspace(Path(tmp), notes=True)
-            self.assertFalse((workspace / "page_plan.json").exists())
-            output = workspace / "exports/no_notes.pptx"
-            code, log = _invoke(export_cli.main, workspace, "--roundtrip", "--no-notes", "-o", output)
+            project = _project(Path(tmp))
+            output = project / "no_notes.pptx"
+            code, log = _invoke(export_cli.main, project, "--source", "svg_output", "--no-notes", "-o", output)
             self.assertEqual(code, 0, log)
             with zipfile.ZipFile(output) as archive:
                 self.assertFalse([name for name in archive.namelist() if name.startswith((
@@ -245,7 +156,7 @@ class EditNativeBatchCTests(unittest.TestCase):
                         self.assertNotIn(b"notesMaster", archive.read(name), name)
             report = audit_pptx_delivery(output)
             self.assertFalse(report["errors"], report)
-            orphan = workspace / "exports/orphan.pptx"
+            orphan = project / "orphan.pptx"
             with zipfile.ZipFile(output) as source, zipfile.ZipFile(orphan, "w") as target:
                 for name in source.namelist():
                     payload = source.read(name)

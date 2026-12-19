@@ -2,7 +2,7 @@
 """PPT Master - Custom Show Reference Validation
 
 Check custom-show selections and actions against the presentation roster.
-Usage: Imported by the page-plan cloner and delivery checker.
+Usage: Imported by the delivery checker.
 Examples: custom_show_problems(entries)
 Dependencies: Standard library only.
 """
@@ -12,32 +12,7 @@ from __future__ import annotations
 from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree as ET
 
-from .ooxml import NS, _normalize_part, _xml_bytes
-
-
-def reset_slide_show_selection(entries: dict[str, bytes]) -> None:
-    """Select all output slides after dropping source show/range rosters."""
-    relationships = ET.fromstring(entries['ppt/_rels/presentation.xml.rels'])
-    for rel in relationships:
-        if not rel.get('Type', '').endswith('/presProps'):
-            continue
-        name = _normalize_part(rel.get('Target', ''), 'ppt/presentation.xml')
-        root = ET.fromstring(entries[name])
-        changed = False
-        for show in root.findall('p:showPr', NS):
-            for child in list(show):
-                if child.tag in {f'{{{NS["p"]}}}custShow', f'{{{NS["p"]}}}sldRg'}:
-                    show.remove(child)
-                    changed = True
-            if changed and show.find('p:sldAll', NS) is None:
-                # CT_ShowProperties places the slide-selection choice after
-                # the present/browse/kiosk choice and before pen/extLst.
-                index = int(bool(list(show)) and list(show)[0].tag in {
-                    f'{{{NS["p"]}}}{kind}' for kind in ('present', 'browse', 'kiosk')
-                })
-                show.insert(index, ET.Element(f'{{{NS["p"]}}}sldAll'))
-        if changed:
-            entries[name] = _xml_bytes(root)
+from .ooxml import NS
 
 
 def custom_show_problems(entries: dict[str, bytes]) -> list[str]:

@@ -3,7 +3,7 @@
 PPT Master - Hyperlink Contract
 
 Parse and validate the shared SVG hyperlink surface used by quality checks,
-SVG-to-PPTX export, and PPTX-to-SVG round-trip conversion.
+SVG-to-PPTX export, and PPTX-to-SVG import.
 
 Usage:
     from hyperlink_contract import parse_hyperlink_target
@@ -35,7 +35,6 @@ SLIDE_REL_TYPE = (
 SLIDE_JUMP_ACTION = "ppaction://hlinksldjump"
 SHAPE_HYPERLINK_ATTR = "data-pptx-shape-hyperlink"
 SOURCE_HREF_ATTR = "data-pptx-source-href"
-ADOPTED_SOURCE_LINK_ATTR = "data-pptx-adopted-source-link"
 
 _SLIDE_TARGET_RE = re.compile(r"#slide-([1-9][0-9]*)")
 _URI_SCHEME_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):")
@@ -333,7 +332,7 @@ def project_hyperlink_errors(
         if not inline_anchors:
             errors.append(
                 f"{label}: {SHAPE_HYPERLINK_ATTR} is reserved for PPTX "
-                "round-trip groups that also contain inline hyperlinks"
+                "imported groups that also contain inline hyperlinks"
             )
     return errors
 

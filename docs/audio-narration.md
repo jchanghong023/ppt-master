@@ -4,7 +4,7 @@
 
 ---
 
-PPT Master can turn speaker notes into per-slide narration via [`edge-tts`](https://github.com/rany2/edge-tts) (Microsoft Edge's online neural voices) by default, or via ElevenLabs, MiniMax, Qwen TTS, CosyVoice, and OpenAI when you need higher-quality cloud narration or a cloned voice. Edge, ElevenLabs, MiniMax, and timestamp-capable CosyVoice voices generate page-local SRT from provider timing returned with the same synthesis. Qwen and OpenAI generate audio only. The audio can then be embedded back into the PPTX for PowerPoint's native video export.
+PPT Master can turn a generation project's speaker notes into per-slide narration via [`edge-tts`](https://github.com/rany2/edge-tts) (Microsoft Edge's online neural voices) by default, or via ElevenLabs, MiniMax, Qwen TTS, CosyVoice, and OpenAI when you need higher-quality cloud narration or a cloned voice. Edge, ElevenLabs, MiniMax, and timestamp-capable CosyVoice voices generate page-local SRT from provider timing returned with the same synthesis. Qwen and OpenAI generate audio only. The project can be re-exported with embedded audio for PowerPoint's native video export.
 
 ## What you get
 
@@ -16,18 +16,18 @@ PPT Master can turn speaker notes into per-slide narration via [`edge-tts`](http
 - Optional native video export on Windows: `powerpoint_video.py` delegates the final narrated PPTX to PowerPoint 2016+ and waits until its native MP4 encoder succeeds or fails. This raw MP4 preserves the visual animation/narration path, but PowerPoint does not reliably include native transition or object-animation sounds in its audio track.
 - On the native-export path, when direct MP4 delivery has resolved animation sound cues, `video_sound_mix.py` produces an independent float SFX WAV, a final mixed MP4, and a JSON receipt proving the stem reached the actual final audio while the video stream stayed unchanged.
 - As an explicit manual alternative, desktop Windows PowerPoint can play the final narrated deck full-screen while a recorder captures the presentation picture and one application/system-audio source. This records the narration and native cues PowerPoint actually plays, so it must not be followed by `video_sound_mix.py`.
-- The original speaker notes are preserved.
+- The re-exported deck includes the project's speaker notes.
 
 ## How it works
 
 1. **Speaker notes are written as pure spoken narration.** PPT Master's notes spec produces TTS input prose without bracketed stage markers or `Key points:` / `Duration:` meta-lines. The script sends the spoken note text to the selected provider.
 2. **AI picks the voice for you.** When you ask for narration, the AI checks the deck's primary language (`zh-CN` / `en-US` / `ja-JP` / `ko-KR` / …), uses the selected provider's voice catalog (remote for Edge and ElevenLabs, static built-in voices for OpenAI; MiniMax, Qwen, and CosyVoice use a voice ID you supply or documented system voices), and recommends 3–6 candidates with a one-line tone description for each (e.g. "steady male voice for financial reporting"). It also recommends a speaking rate or provider defaults based on notes density.
-3. **Settings resolve once.** Default Generate and Edit Native PPTX ask once for provider, voice, rate, embedding, and optional video export. Quick uses explicit values and automatically resolves unspecified provider, voice, rate, and embedding choices; video remains off unless direct video delivery was requested.
+3. **Settings resolve once.** Default Generate asks once for provider, voice, rate, embedding, and optional video export. Quick uses explicit values and automatically resolves unspecified provider, voice, rate, and embedding choices; video remains off unless direct video delivery was requested.
 4. **Generation runs.** Edge, ElevenLabs, MiniMax, and timestamp-capable CosyVoice voices write each page's audio and SRT from provider timing returned by the same synthesis; Qwen, OpenAI, and explicit CosyVoice audio-only mode write audio only. A complete run atomically writes `audio/manifest.json` for provenance. For Generate PPTX with narration-cue synchronization, page-local SRT and canonical custom animation let the AI map current SVG content groups to numbered SRT cues and derive click-free `narration_animations.json`; narration-independent custom motion keeps canonical timing, while no animation sidecar inherits the base export's resolved motion. It then re-exports the deck with audio attached and, when page-local SRT exists, merges it using timing values read from that final PPTX. Automatic video delivery continues through PowerPoint's native encoder and, when cues exist, the verified sound mix. An explicitly selected slideshow capture instead records PowerPoint's real-time full-screen picture and system audio, skips that mixer, and aligns any delivery SRT against the accepted capture. Long-audio import and automatic long-audio splitting are not supported.
 
 Subtitles remain external artifacts: PPT Master does not embed them into the PPTX or burn them into the MP4. Automatic video export delegates to installed Windows PowerPoint; it is not a separate renderer.
 
-The shared stage is documented in [`workflows/stages/generate-audio.md`](../skills/ppt-master/workflows/stages/generate-audio.md).
+The narration stage is documented in [`workflows/stages/generate-audio.md`](../skills/ppt-master/workflows/stages/generate-audio.md).
 
 ## Two embedding paths
 
@@ -42,7 +42,7 @@ Both timing options may be omitted or overridden independently. The actual silen
 
 ## Triggering it
 
-Just say so in chat after the deck has been exported:
+Ask for narration when generating the deck or when revisiting its PPT Master project after export:
 
 ```
 You: Generate narration audio for this deck
@@ -174,9 +174,9 @@ python3 skills/ppt-master/scripts/video_subtitles.py <project_path> \
 ```
 
 Before sending any TTS request, `notes_to_audio.py` verifies that every
-Generate SVG page or Edit Native PPTX output page has a readable, non-empty
-per-slide note. Missing or empty notes return exit code `2`; generate those
-notes first, then rerun audio generation.
+SVG page in the generation project has a readable, non-empty per-slide note.
+Missing or empty notes return exit code `2`; generate those notes first, then
+rerun audio generation.
 
 For edge, `--voice` is required. Use `--list-voices --locale <locale>` to see what's available.
 Edge generates up to three slide-level audio/SRT pairs concurrently by default.

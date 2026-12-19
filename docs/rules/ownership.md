@@ -35,9 +35,8 @@ structure/topology, formulas, hyperlinks, and notes), while only mutually
 exclusive structured-template files (`executor-structured.md`,
 `pptx-structure-interface.md`), confirmed catalog leaves (`modes/<id>.md`,
 `visual-styles/<id>.md`, resolved Chart/Table files), and independent pre/post
-stages load conditionally. Edit Native PPTX keeps deeper modules behind its
-route triggers. The owning rule
-is [`prompt-layers.md`](prompt-layers.md) §2.
+stages load conditionally. The owning rule is
+[`prompt-layers.md`](prompt-layers.md) §2.
 
 **Hard rule — resident bundle ceiling**: the resident authoring bundle stays
 compact enough that design craft is not diluted by boilerplate or tool docs.

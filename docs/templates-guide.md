@@ -14,14 +14,9 @@ This guide answers three questions:
 
 ## 60-second template path
 
-Choose the route by the artifact you already have and the result you want:
+Use an existing workspace to generate a fresh deck. For example: `Make a deck from sources/report.pdf with template skills/ppt-master/templates/layouts/presentation_core/.`
 
-| Starting point and goal | Route | Copy-ready request |
-|---|---|---|
-| A raw `.pptx`; keep its existing slide shells and replace content | **Edit Native PPTX** | `Fill projects/source/template.pptx with projects/source/content.md; keep its design and use only the pages that fit.` |
-| An existing Brand/Style/Layout/Deck workspace; generate a fresh deck | **Generate PPTX** | `Make a deck from sources/report.pdf with template skills/ppt-master/templates/layouts/presentation_core/.` |
-
-Do not pass a raw `.pptx` as a Generate PPTX template path. Use Edit Native PPTX to fill its existing pages or Generate to use it as source material for a new design.
+Pass a raw `.pptx` as source material if you want a new deck based on it, not as a template path.
 
 Choose the workspace kind by what must be reused:
 
@@ -225,11 +220,10 @@ Common misconceptions to avoid:
 - **A reusable template is a compatible workspace, not a raw `.pptx` or a review export.** Brand and Style workspaces have no SVG roster; Layout and Deck declare their structure in SVG prototypes. Export compiles only declared structure.
 - **A template is not one undifferentiated "style skin".** Brand, Style, Layout, and Deck deliberately separate identity, direction/method, structure, and application so each segment can be reused or combined under an explicit ownership rule
 - **A template does not make content decisions for you.** The Strategist still decides per-page which layout to use and whether to extend a variant. Templates offer candidates, not predetermined results
-- **Generating from a workspace does not preserve a source PowerPoint byte-for-byte.** To keep an existing `.pptx` and its native slide design, use Edit Native PPTX.
+- **Templates guide a new deck, not edits to a finished PowerPoint.** Reusing a declared layout is not the same as preserving existing slides or objects.
 
 ---
 
 ## Related docs
 
 - [Templates Architecture](./templates-architecture.md) — workspace schemas and installation rules
-- [Edit Native PPTX](../skills/ppt-master/workflows/edit-native-pptx.md) — edit an existing PowerPoint while preserving its design

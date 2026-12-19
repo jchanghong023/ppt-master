@@ -2,7 +2,7 @@
 
 Mandatory PowerPoint-physics and SVG contract for every SVG-authoring route. Machine-enforced grammar, accepted-but-warned spellings, and importer details live in [`svg-contract.md`](../scripts/docs/svg-contract.md); this file keeps the canonical authoring form and boundaries tools cannot enforce.
 
-**Module routing**: Default and Quick Generate load modules via [`executor-base.md`](./executor-base.md). For round-trip SVG edits, follow the conditional load rules in [`edit-native-pptx.md`](../workflows/edit-native-pptx.md).
+**Module routing**: Default and Quick Generate load modules via [`executor-base.md`](./executor-base.md).
 
 **Fidelity labels**: `Native-stable` (exact DrawingML property/object), `Native-normalized` (editable DrawingML normalized to freeform/runs/simplified effect), `Approximate` (visual approximation; verify output), `Bake-required` (pre-render as PNG or rebuild with supported geometry).
 
@@ -34,7 +34,7 @@ Reference local `<symbol>` (finite positive `viewBox`, instance `width`/`height`
 
 ### 1.4 Imported Native PowerPoint Shapes (Conditional)
 
-Round-trip SVGs and compatible existing mirror prototypes may carry native metadata (`data-pptx-object`, `data-pptx-prst`, `data-pptx-frame`, `data-pptx-av-*`, etc.). Never author these import/canonical attributes by hand (for inline `data-pptx-preset` shorthands prior to `expand`, see [`native-shape-authoring.md`](./native-shape-authoring.md) §1). Details: [`svg-contract.md`](../scripts/docs/svg-contract.md) §1.4.
+Imported SVGs and compatible existing mirror prototypes may carry native metadata (`data-pptx-object`, `data-pptx-prst`, `data-pptx-frame`, `data-pptx-av-*`, etc.). Never author these import/canonical attributes by hand (for inline `data-pptx-preset` shorthands prior to `expand`, see [`native-shape-authoring.md`](./native-shape-authoring.md) §1). Details: [`svg-contract.md`](../scripts/docs/svg-contract.md) §1.4.
 
 ### 1.5 Authored Native PowerPoint Presets (Conditional)
 

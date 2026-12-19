@@ -12,16 +12,11 @@ PPT Master 模板是一种可复用工作区，明确分为四类：**Brand** �
 2. [怎么确认复用了原生母版与版式？](#二验证原生母版与版式复用)
 3. [模板的边界是什么？](#三模板的边界)
 
-## 60 秒选对模板路线
+## 60 秒上手模板
 
-先看你手里有什么，以及最终想得到什么：
+使用已有模板工作区来生成新文稿。例如：`用 sources/report.pdf 做 PPT，模板用 skills/ppt-master/templates/layouts/presentation_core/。`
 
-| 起点与目标 | 路线 | 可直接复制的请求 |
-|---|---|---|
-| 手里是原始 `.pptx`，想保留现有页面壳并替换内容 | **Edit Native PPTX** | `把 projects/source/content.md 的内容套进 projects/source/template.pptx；保留原设计，只选适合的页面。` |
-| 已有可复用 Brand/Style/Layout/Deck 工作区，想生成一份全新文稿 | **Generate PPTX** | `用 sources/report.pdf 做 PPT，模板用 skills/ppt-master/templates/layouts/presentation_core/。` |
-
-不要把原始 `.pptx` 当作 Generate PPTX 的模板路径。要保留既有页的设计并填入新内容，用 Edit Native PPTX；要重新设计，可以在 Generate 中把它作为源材料。
+如果要基于已有 `.pptx` 生成新文稿，请把它作为源材料，而不是模板路径。
 
 再按需要复用的内容选择工作区 kind：
 
@@ -203,11 +198,10 @@ Master/Layout 行为以 Microsoft PowerPoint 为验收目标。Keynote、WPS 与
 - **可复用模板是兼容的工作区，不是原始 `.pptx` 或审阅文件。** Brand 与 Style 没有 SVG 原型；Layout 与 Deck 通过 SVG 原型声明结构。导出只编译已声明的结构。
 - **模板不是一张不可拆分的“风格皮肤”。** Brand、Style、Layout 与 Deck 有意拆开身份、方向/方法、结构和应用，使每个片段都能单独复用；同时安装多个工作区时，各片段按明确的所有权规则生效
 - **模板不会替你做内容决策**。Strategist 仍然会按内容判断每页用哪个版式、要不要扩展为变体，模板提供候选，不预设结果
-- **从模板工作区生成新文稿，不会逐字节保留源 PowerPoint。** 要保留现有 `.pptx` 及其原生页面设计，用 Edit Native PPTX。
+- **模板用于生成新文稿，不用于修改成品。** 复用已声明的版式不等于保留原文件中的页面或对象。
 
 ---
 
 ## 相关文档
 
 - [模板体系架构](./templates-architecture.md) — 工作区结构与安装规则
-- [Edit Native PPTX](../../skills/ppt-master/workflows/edit-native-pptx.md) — 保留现有 PowerPoint 的设计并编辑内容

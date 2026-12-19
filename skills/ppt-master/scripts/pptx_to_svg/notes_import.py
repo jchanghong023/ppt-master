@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from xml.etree import ElementTree as ET
 
@@ -29,7 +28,6 @@ class ImportedSpeakerNote:
 
     slide_index: int
     source_part: str
-    source_sha256: str
     markdown: str
 
     @property
@@ -120,7 +118,7 @@ def import_speaker_notes(
                 append_diagnostic(diagnostics, ImportDiagnostic(
                     code="hidden-notes-content",
                     message="Author-hidden speaker-note text was excluded from Markdown",
-                    fallback="retain hidden source XML on untouched round-trip notes",
+                    fallback="omit hidden text from imported speaker notes",
                     part_path=source_part,
                     slide_index=slide.index,
                     shape_id=properties.get("id", "") if properties is not None else "",
@@ -132,7 +130,6 @@ def import_speaker_notes(
         notes.append(ImportedSpeakerNote(
             slide_index=slide.index,
             source_part=source_part,
-            source_sha256=hashlib.sha256(payload).hexdigest(),
             markdown=markdown,
         ))
     return tuple(notes)

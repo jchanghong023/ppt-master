@@ -1,8 +1,8 @@
 # PPTX Transition Core
 
 The shared transition core owns page-transition vocabulary, slide-advance
-semantics, OOXML mutation, MCE preservation, package timing enablement, and
-read-back validation for every PPTX route.
+semantics, OOXML writing, MCE compatibility, package timing enablement, and
+read-back validation for PPTX generation and import.
 
 ## 1. Ownership
 
@@ -13,8 +13,8 @@ read-back validation for every PPTX route.
 | Generated PPTX adapter | svg_to_pptx/pptx_package/builder.py |
 | Public workflow | references/animations.md |
 
-**Hard rule**: adapters resolve route policy, then call the shared core. They
-must not build, replace, or patch a transition with route-local XML or regex.
+**Hard rule**: callers resolve generation policy, then call the shared core.
+They must not build, replace, or patch a transition with local XML or regex.
 
 ---
 
@@ -26,11 +26,12 @@ must not build, replace, or patch a transition with route-local XML or regex.
 | Sound | Optional cue played with the current slide's transition | `p:sndAc/p:stSnd/p:snd` with an embedded WAV relationship |
 | Advance | How the current slide leaves for the next slide | advClick and advTm |
 
-Enter policy:
+Enter policy (the low-level `preserve` option lets generated narration retain
+the slide's resolved transition while changing advance):
 
 | Policy | Behavior |
 |---|---|
-| preserve | Keep the source visual transition, including unknown extensions |
+| preserve | Keep the input slide's visual transition carrier |
 | replace | Write the requested supported effect |
 | none | Write no visual effect |
 
@@ -38,7 +39,7 @@ Advance mode:
 
 | Mode | Behavior |
 |---|---|
-| preserve | Keep source advClick and advTm |
+| preserve | Keep the input slide's advClick and advTm |
 | click | Click advance only |
 | after | Timed advance only |
 | both | Click or timed advance, whichever occurs first |
@@ -206,13 +207,14 @@ failure rather than a silent downgrade.
 - Never rename or remove an established effect.
 - Never omit its established direction or split attributes.
 - Reject an unknown requested effect; never substitute fade.
-- Preserve an unknown source effect when the route selects preserve.
+- Keep the input transition carrier unchanged when applying the low-level
+  `preserve` enter policy, including unfamiliar extension effects.
 - An extension counts as successful only when the primary Choice contains the
   requested effect. A fallback alone is not success.
 
 ### 3.2 Deterministic Morph Identity
 
-Generate and Edit Native PPTX may add an explicit `slides.<destination>.morph` block to
+Generate may add an explicit `slides.<destination>.morph` block to
 bind direct-root SVG groups across adjacent slides. The sidecar stable key is
 lowered to the same top-level `p:cNvPr@name="!!<key>"` on both final
 Slide-local objects. This does not create an Animation Pane row and does not
@@ -220,7 +222,7 @@ change either object's numeric shape id.
 
 The full plan is resolved before any SVG conversion so a source group named by
 the following slide remains a stable top-level target. Names are written only
-after flat/structured/preserve processing has finished; structured slide-shape
+after flat or structured processing has finished; structured slide-shape
 roster expectations are then refreshed. Package read-back requires:
 
 - the declared source to be the immediately preceding public slide;
@@ -230,15 +232,7 @@ roster expectations are then refreshed. Package read-back requires:
 - no structural target, same-slide name collision, group/key conflict, or
   undeclared shared `!!` name on a Morph edge.
 
-Morph without an explicit pair block retains PowerPoint's automatic matching
-behavior. Round-trip export preserves source names unless an explicit pair
-assigns a new identity. An endpoint on an unchanged page resolves through its
-imported Slide-local shape id and counts as `patched`, including planned copies.
-When only identity changes, export replaces only the `cNvPr@name` attribute
-value; every other slide XML byte and its relationships stay unchanged. Notes
-and requested motion remain separate overlays. An endpoint without a unique
-native identity fails with its page/object and instructions to edit that page
-as well or pair two edited pages.
+Morph without an explicit pair block uses PowerPoint's automatic matching.
 
 ---
 
@@ -248,7 +242,6 @@ as well or pair two edited pages.
 |---|---|---|---|
 | Generated PPTX CLI | fade, 0.4s; no sound | click | auto-advance maps to both; an optional sidecar sound is project-local |
 | Recorded narration | Preserve resolved enter | narration | none remains visually none |
-| Edit Native PPTX (`svg_to_pptx.py --roundtrip`) | preserve source | preserve source | Compare enter, advance, and animation against the import baseline separately. `-t` or explicit slide `transition` replaces enter; omission inherits source even with importer `defaults.transition: none`. Effect-only edits retain `advClick` / `advTm`; explicit advance or `--use-narration-timings` replaces advance |
 
 The public `create_pptx_with_native_svg` Python API retains its legacy 0.5s
 default; the generated-deck CLI explicitly passes 0.4s.
@@ -292,14 +285,8 @@ requested generated sound must not leave a dangling relationship.
 **MCE prefix rule**: Requires and Ignorable values contain textual prefix
 names. Serialization must retain bindings for those exact names. Renaming an
 effect prefix without updating these attributes corrupts compatibility.
-During round-trip export, `serialize_source_xml` receives only the prefix
-bindings referenced by `mc:Choice/@Requires` or `mc:Ignorable` on generated
-elements merged into the source slide. Each URI comes from the scope of that
-reference. This preserves `a14` for newly added Office Math. Export fails if
-merged references require different URIs for the same prefix, or if a required
-binding conflicts with the source slide.
 
-**Package timing rule**: when a route writes advTm, set
+**Package timing rule**: when export writes advTm, set
 ppt/presProps.xml p:presentationPr/p:showPr useTimings=1. Do not write showPr
 into ppt/presentation.xml.
 

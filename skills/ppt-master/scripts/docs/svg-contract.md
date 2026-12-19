@@ -185,42 +185,27 @@ deduplicated, lexicographically sorted compact JSON string array in
 `data-pptx-effect-reason`; adding a later reason must not overwrite an earlier
 one. This array is diagnostic metadata, not an authoring surface.
 
-**Import/authoring representation split**:
-
-| Representation | Contract |
-|---|---|
-| Lossless import SVG | Immutable native payload backing in the native round-trip workspace. |
-| Authoring IR bundle | Editable SVG plus model-readable `authoring_summary.json` and tool-only `authoring_manifest.json`. Keep visible intent and document-local `data-pptx-source-ref`, but omit opaque/duplicate carriers. Before hashing, compact safe imported frame/transform coordinates to two decimals. Summary indexes current files; manifest owns source paths/hashes and stays outside model context. |
-| Existing `mirror` template prototype | Complete Slide SVG with inherited context and explicit layer ownership. Retain its native records and execution sidecars during application; the editable round-trip IR is not a template prototype. |
+**Import and template representations**: ordinary PPTX-to-SVG import emits
+expanded carrier/preview SVGs. An existing `mirror` prototype is a complete
+Slide SVG with inherited context and explicit layer ownership; application
+retains its native records and execution sidecars. Lightweight projections
+from `svg_authoring_view.py` are separate SVG inspection and authoring assets,
+not mirror prototypes.
 
 **Model-facing page-coordinate precision** (the canonical checker reports
 over-precision as an advisory warning):
 
 | Surface | Precision contract |
 |---|---|
-| Imported `data-pptx-frame` in authoring IR | At most two decimals; the compact frame owns visible geometry. |
+| Imported `data-pptx-frame` in a lightweight SVG projection | At most two decimals; the compact frame owns visible geometry. |
 | `data-pptx-bounds` in generated and final template SVG | At most two decimals. |
 | `translate(...)`, `rotate(... cx cy)`, and `matrix(... e f)` | Translation/center values use at most two decimals; keep angle and matrix `a b c d` unchanged. |
 | Protected values | Never compact path/points geometry, crop/nested-`viewBox` ratios, gradient offsets, opacity, scale, canonical preset frames, or lossless/tool-side frames. |
 
-**Authoring source refs**: `data-pptx-source-ref` is authoring-IR-only
-and unique per document. Tools resolve it through that document's
-`authoring_manifest.json`; models never read the manifest. Extract/re-inline
-preserves the ref and vector inventory mapping. Final templates and
-`svg_output/` contain no source refs.
-
-**Decoration extraction**: move text-free imported vectors to
-`icons/imported/` and leave an inventoried `<use data-icon="imported/...">`.
-The editor expands it; unchanged assets restore source objects and edited ones
-become page-local vector units.
-
-**Imported source proxy fallback**: only unsupported, text-free, schema-free,
-unmarked ornament may use an atomic
-`<image data-pptx-source-proxy="native-restore">` preview under
-`images/source-object-previews/`. Meaning-bearing content stays readable inline
-or reports a conversion gap. Unchanged proxies restore; removing a Slide-local
-proxy deletes it, while inherited proxies remain. Proxy edits fail export.
-Extraction/proxies are import-time only, never free-authored `svg_output/`.
+**Imported decoration**: text-free, non-semantic vector assets under
+`icons/imported/` are referenced by `<use data-icon="imported/...">`.
+Both asset and placeholder declare `data-pptx-asset-role="decoration"`;
+Live Preview expands the reference.
 
 **Structural-layer boundary**: An unchanged imported logical object may keep
 currently supported metadata while it remains Slide-local or inside a slot. An
@@ -292,7 +277,7 @@ For contour selection see
 | Optional direct `filter="url(#id)"` | Shape presets only: the helper writes one exact local reference to a direct `svg-effects.md` §6.4 filter definition. It compiles once on the complete native shape; connector presets, inline style, ordinary group filters, and child-path filters remain unsupported. |
 | Ordered direct `<path>` children | Browser-visible registry layers only. Each child carries its required paint overrides and any §1.1 line ends on the open stroke. Keep labels and decorations outside the atomic group. |
 | No carrier / wrapper / fingerprint | `data-pptx-part`, hidden geometry carriers, preview wrappers, and `data-pptx-preview-sha256` belong to expanded import/compatibility transport, not canonical project authoring. |
-| Inline `data-pptx-preset` shorthand | `preset_shape_svg.py expand <path>` idempotently expands empty SVG `<rect>` elements (shapes and connectors) and `<clipPath>` elements (single-contour clips with ID and frame). Namespace-aware Expat span replacement preserves line endings, comments and editor annotations with locking, digest and symlink/junction checks. Live Preview expands in memory, excludes atomic child paths from temporary IDs and direct edits, and returns 409 on source drift during edit, annotate, delete, undo, replay or save-all. Expand before Boolean operations, stamping, checker (including roundtrip), finalize and export (including injected resources and nested images). Keep shorthands and authored presets out of `icons/` and local `<use>` targets. |
+| Inline `data-pptx-preset` shorthand | `preset_shape_svg.py expand <path>` idempotently expands empty SVG `<rect>` elements (shapes and connectors) and `<clipPath>` elements (single-contour clips with ID and frame). Namespace-aware Expat span replacement preserves line endings, comments and editor annotations with locking, digest and symlink/junction checks. Live Preview expands in memory, excludes atomic child paths from temporary IDs and direct edits, and returns 409 on source drift during edit, annotate, delete, undo, replay or save-all. Expand before Boolean operations, stamping, checking, finalization and export (including injected resources and nested images). Keep shorthands and authored presets out of `icons/` and local `<use>` targets. |
 
 **Reusable templates** — A canonical project template can retain an exact
 helper-generated preset as one Slide-local atom, an `object` slot carrier or
@@ -327,9 +312,8 @@ expands the validated compact group only in memory and reuses the lossless
 native-shape conversion path.
 Older authored carrier/preview fragments remain compatible as ordinary
 Slide-local input and receive a non-blocking migration warning; they do not
-gain the new compact group's structured-atom exception. `pptx_to_svg` expanded
-output remains the lossless round-trip form and is not warned as authored
-input.
+gain the new compact group's structured-atom exception. `pptx_to_svg` retains
+the expanded import form, which is not subject to this authored-input warning.
 
 **Fidelity** — An unchanged fragment exports as one `Native-stable` `p:sp` or
 `p:cxnSp`. External text can group as an editable text box. Attachment needs
@@ -421,9 +405,7 @@ eligible visual layer may be a direct full-canvas `<rect>` or one inside a
 simple single-child group. Its fill must have a registered native mapping
 (solid, linear/radial gradient, or preset pattern), and it must have no
 transform, filter, clip, rounding, or visible stroke. Export writes the fill as
-Slide `p:bg`; image elements remain pictures. A rebuilt round-trip slide keeps
-its source `p:bg`, so a new full-canvas `<rect>` there stays a shape at its SVG
-paint position. Structured routes use the
+Slide `p:bg`; image elements remain pictures. Structured generation uses the
 narrower explicit solid-background ownership contract in
 [`pptx-structure-interface.md`](../../references/pptx-structure-interface.md).
 

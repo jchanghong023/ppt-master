@@ -5,31 +5,17 @@ Usage:
     python3 pptx_to_svg.py <pptx_file> [-o <output_dir>] [--embed-images]
                                        [--images-subdir <name>] [--keep-hidden]
                                        [--inheritance-mode {both,layered,flat}]
-                                       [--roundtrip]
                                        [--strict]
 
-Output structure (``--roundtrip``):
-    <output_dir>/
-        authoring-svg-flat/     sole editable SVG page source
-        icons/imported/         on-demand complex vector decorations
-        authoring-svg-flat_vector_asset_inventory.json
-                                extracted-decoration source mapping
-        animations.json         normalized transition/object-motion sidecar
-        images/                 raster/SVG/EMF/WMF picture resources
-        sounds/                 transition/object cue audio, when present
-        audio/                  source narration/media audio, when present
-        video/                  source video bytes, when present
-        notes/                  imported speaker notes, when present
-        native-payloads/        opaque source payloads, when present
-        analysis/               structure, manifests, and immutable SVG backing
-        validation/             conversion diagnostics
-        sources/source.pptx     immutable backing package in --roundtrip
+Output includes editable SVGs under svg/ and, in the default both mode,
+self-contained slides under svg-flat/. Extracted assets, speaker notes,
+supported transitions and object animations, and validation diagnostics
+are written alongside the SVGs when applicable.
 
 If -o is omitted, writes alongside the source file as <pptx_stem>_pptx_to_svg/.
 
 This is the semantic import counterpart to svg_to_pptx.py: it reads OOXML
-directly and emits declared SVG/native-marker subsets without claiming an
-arbitrary lossless PPTX round trip.
+directly and emits SVG/native-marker subsets for inspection and reconstruction.
 """
 
 from __future__ import annotations
@@ -44,14 +30,8 @@ from zipfile import BadZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from console_encoding import configure_utf8_stdio
-from pptx_workspace import (
-    AUTHORING_SVG_FLAT_DIR,
-    CONVERSION_REPORT_PATH,
-    NATIVE_STRUCTURE_PATH,
-    SOURCE_PPTX_PATH,
-)
 from pptx_to_svg import convert_pptx_to_svg
-from pptx_to_svg.converter import ConvertOptions
+from pptx_to_svg.converter import ConvertOptions, conversion_report_path
 
 configure_utf8_stdio()
 
@@ -123,9 +103,7 @@ def parse_args() -> argparse.Namespace:
             "How to render inheritance. 'both' (default) writes layered SVGs "
             "under svg/ and complete preview slides under svg-flat/. "
             "'layered' writes only svg/ plus inheritance.json. 'flat' writes "
-            "self-contained slides under svg/. Round-trip import requires "
-            "'both' internally and publishes authoring-svg-flat/ as its sole "
-            "editable SVG source."
+            "self-contained slides under svg/."
         ),
     )
     parser.add_argument(
@@ -134,15 +112,6 @@ def parse_args() -> argparse.Namespace:
         help=(
             "Stop on the first unsupported/malformed source construct instead "
             "of the default tolerant conversion with diagnostics"
-        ),
-    )
-    parser.add_argument(
-        "--roundtrip",
-        action="store_true",
-        help=(
-            "Create the source-preserving SVG round-trip workspace, including "
-            "authoring-svg-flat/, semantic resources, and immutable analysis "
-            "backing. Requires --inheritance-mode both."
         ),
     )
     return parser.parse_args()
@@ -171,7 +140,6 @@ def main() -> int:
         keep_hidden=args.keep_hidden,
         inheritance_mode=args.inheritance_mode,
         strict=args.strict,
-        roundtrip=args.roundtrip,
     )
 
     try:
@@ -232,11 +200,7 @@ def main() -> int:
             )
     print(f"Output: {output_dir}")
     print(f"Animation config: {output_dir / 'animations.json'}")
-    print(f"Conversion report: {output_dir / CONVERSION_REPORT_PATH}")
-    if result.native_structure is not None:
-        print(f"Editable SVG source: {output_dir / AUTHORING_SVG_FLAT_DIR}")
-        print(f"Round-trip source: {output_dir / SOURCE_PPTX_PATH}")
-        print(f"Round-trip structure: {output_dir / NATIVE_STRUCTURE_PATH}")
+    print(f"Conversion report: {conversion_report_path(output_dir)}")
     return 0
 
 

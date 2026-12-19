@@ -29,10 +29,6 @@ from xml.etree import ElementTree as ET
 from compact_svg_styles import mechanical_style_patch
 from native_payloads import NativePayloadError, hydrate_native_payload_refs
 from pptx_to_svg.preset_shorthand import is_preset_shorthand, reject_preset_shorthands
-from pptx_workspace import (
-    NATIVE_STRUCTURE_PATH,
-    SOURCE_PPTX_PATH,
-)
 from project_management.spec_blocks import split_spec_blocks
 from slide_roster import discover_slide_svgs
 from svg_authoring_contract import canonical_authoring_errors
@@ -51,6 +47,7 @@ from svg_xml import (
     component_stubs,
     is_svg_element,
 )
+from template_import.native_structure import CONTRACT_NAME, SOURCE_TEMPLATE_NAME
 
 from . import diagnostics, svg_contracts
 from .xml_support import (
@@ -538,7 +535,6 @@ _BOUNDS_ATTR = 'data-pptx-bounds'
 _MORPH_STAGING_ATTR = 'data-pptx-morph-staging'
 _BOUNDS_OVERFLOW_TOLERANCE = 1.0
 _BOUNDS_OVERFLOW_ERROR_RATIO = 0.05
-_ROUNDTRIP_TEXT_CALIBRATION_CAP = 0.10
 _PARAGRAPH_LINE_GAP_MIN_RATIO = 0.9
 _PARAGRAPH_LINE_GAP_MAX_RATIO = 2.05
 _PARAGRAPH_LINE_X_TOLERANCE = 0.5
@@ -1286,7 +1282,6 @@ class SVGQualityChecker:
         self.canonical_authoring = canonical_authoring
         self.results = []
         self._input_issues: list[str] = []
-        self._roundtrip_source_fingerprint: Dict[str, object] | None = None
         self.summary = {
             'total': 0,
             'passed': 0,
@@ -1671,318 +1666,8 @@ class SVGQualityChecker:
         self.summary['errors'] += 1
         self.issue_types['Input issues'] += 1
 
-    def check_roundtrip_workspace(self, workspace: str) -> List[Dict]:
-        """Check edited text on the resolved round-trip output page roster."""
-        from authoring_roundtrip import (
-            AuthoringRoundtripError,
-            _generate_baseline_bundle,
-            _load_current_assets,
-            _load_documents,
-            _load_page_plan,
-            _parse_svg,
-            roundtrip_source_fingerprint,
-        )
-
-        project_path = Path(workspace).resolve()
-        authoring_dir = project_path / 'authoring-svg-flat'
-        self._has_incomplete_page_roster = False
-        self._structured_native_slots: list[str] = []
-        if not project_path.is_dir():
-            self.input_error(f"Round-trip workspace does not exist: {project_path}")
-            return []
-        if not authoring_dir.is_dir():
-            self.input_error(f"Round-trip workspace has no authoring-svg-flat/: {project_path}")
-            return []
-
-        try:
-            self._roundtrip_source_fingerprint = roundtrip_source_fingerprint(project_path)
-            source_root, source_proxy_dir, documents, _, _ = _load_documents(
-                project_path,
-                authoring_dir,
-            )
-            pages, _ = _load_page_plan(
-                project_path,
-                authoring_dir,
-                documents,
-            )
-            current_assets, inventory = _load_current_assets(
-                project_path,
-                authoring_dir,
-                documents,
-            )
-            baseline_temporary, baseline_dir, baseline_assets = (
-                _generate_baseline_bundle(
-                    project_path,
-                    source_root,
-                    source_proxy_dir,
-                    documents,
-                    inventory,
-                )
-            )
-        except (AuthoringRoundtripError, OSError, ValueError) as exc:
-            self.input_error(f"Invalid round-trip workspace: {exc}")
-            return []
-
-        documents_by_slide = {
-            document.source_slide: document
-            for document in documents.values()
-        }
-        self._active_slide_count = len(pages)
-        print(
-            f"\n[SCAN] Checking {len(pages)} round-trip output SVG page(s) "
-            "for edited-text horizontal capacity (single-line width per "
-            "positioned line; vertical wrapping is not modeled)...\n"
-        )
-        try:
-            baseline_roots = {
-                source_slide: _parse_svg(
-                    baseline_dir / document.name,
-                )
-                for source_slide, document in documents_by_slide.items()
-            }
-            for page in pages:
-                result = self._check_roundtrip_file(
-                    authoring_dir / page.svg_name,
-                    documents_by_slide[page.source_slide],
-                    baseline_roots[page.source_slide],
-                    current_assets,
-                    baseline_assets,
-                    output_index=page.output_index,
-                    source_slide=page.source_slide,
-                )
-                self._print_result(result)
-        finally:
-            baseline_temporary.cleanup()
-        return self.results
-
-    def _check_roundtrip_file(
-        self,
-        svg_path: Path,
-        source_document,
-        baseline_root: ET.Element,
-        current_assets,
-        baseline_assets,
-        *,
-        output_index: int,
-        source_slide: int,
-    ) -> Dict:
-        """Check one resolved round-trip page, scoping text checks to edited text."""
-        result = {
-            'file': svg_path.name,
-            'path': str(svg_path),
-            'exists': svg_path.is_file(),
-            'errors': [],
-            'warnings': [],
-            'info': {
-                'output_page': output_index,
-                'source_slide': source_slide,
-            },
-            'passed': True,
-        }
-        if not svg_path.is_file():
-            result['errors'].append('File does not exist')
-            result['passed'] = False
-            return self._record_result(result)
-
-        root = None
-        try:
-            source_bytes = svg_path.read_bytes()
-            result['source_sha256'] = hashlib.sha256(source_bytes).hexdigest()
-            content = source_bytes.decode('utf-8')
-            root = self._parse_xml_root(content, result)
-            if root is not None:
-                self._check_authoring_stubs(root, result)
-                self._check_icon_placeholders(root, svg_path, result)
-                self._check_viewbox(root, svg_path, result, None)
-                included_text_ids, unchanged_text_ids = (
-                    self._roundtrip_text_diff_ids(
-                        root,
-                        source_document,
-                        baseline_root,
-                        current_assets,
-                        baseline_assets,
-                    )
-                )
-                result['info']['edited_text_elements'] = len(included_text_ids)
-                unchanged_shape_ids = self._roundtrip_unchanged_semantic_shape_ids(
-                    root,
-                    source_document,
-                    baseline_root,
-                    current_assets,
-                    baseline_assets,
-                )
-                self._check_semantic_shape_text(
-                    root,
-                    result,
-                    included_text_ids=included_text_ids,
-                    unchanged_shape_ids=unchanged_shape_ids,
-                )
-                if included_text_ids:
-                    scoped_content = self._roundtrip_text_scope_content(
-                        root,
-                        included_text_ids,
-                    )
-                    changed_font_families = (
-                        self._roundtrip_changed_font_families(
-                            root,
-                            baseline_root,
-                            included_text_ids,
-                        )
-                    )
-                    svg_contracts.check_font_size_values(scoped_content, result)
-                    self._check_fonts(
-                        scoped_content,
-                        result,
-                        font_families=changed_font_families,
-                    )
-                    self._check_text_output_geometry(
-                        root,
-                        result,
-                        included_text_ids=included_text_ids,
-                    )
-                    self._check_text_bounds(
-                        root,
-                        result,
-                        included_text_ids=included_text_ids,
-                    )
-                self._check_roundtrip_text_frames(
-                    root,
-                    result,
-                    included_text_ids,
-                    unchanged_text_ids,
-                    baseline_root=baseline_root,
-                )
-                self._check_roundtrip_unsupported_table_edits(
-                    root,
-                    result,
-                    included_text_ids,
-                )
-                self._check_roundtrip_chart_edits(root, baseline_root, source_document, result)
-            result['passed'] = len(result['errors']) == 0
-        except Exception as exc:
-            result['errors'].append(f"Failed to read file: {exc}")
-            result['passed'] = False
-        return self._record_result(result, root)
-
     @staticmethod
-    def _check_roundtrip_chart_edits(root, baseline_root, source_document, result: Dict) -> None:
-        """Surface source-only chart losses before the round-trip export."""
-        from authoring_roundtrip import (
-            _layered_ref_index,
-            _parse_svg,
-            chart_rebuild_warning,
-            prepare_imported_chart_edit,
-        )
-        baseline_by_ref = {node.get('data-pptx-source-ref'): node for node in baseline_root.iter()
-                           if node.get('data-pptx-source-ref')}
-        candidates = [node for node in root.iter() if node.get('data-pptx-replace-with') == 'chart'
-                      and node.get('data-pptx-source-ref') in baseline_by_ref]
-        if not candidates:
-            return
-        sources = _layered_ref_index(_parse_svg(source_document.layered_source_path))
-        project_path = source_document.authoring_path.parent.parent
-        for node in candidates:
-            source_ref = node.get('data-pptx-source-ref')
-            source = sources.get(source_ref)
-            if source is None:
-                continue
-            try:
-                _package, reason = prepare_imported_chart_edit(
-                    node, baseline_by_ref[source_ref], source,
-                    current_root=root, baseline_root=baseline_root,
-                )
-            except RuntimeError as exc:
-                result['errors'].append(f"{_element_label(node)}: {exc}")
-                continue
-            if reason:
-                result['warnings'].append(
-                    f"{_element_label(node)} source_ref={source_ref}: "
-                    + chart_rebuild_warning(project_path, source_document.source_slide, source_ref, reason)
-                )
-
-    @staticmethod
-    def _check_roundtrip_unsupported_table_edits(
-        root: ET.Element,
-        result: Dict,
-        included_text_ids: set[int],
-    ) -> None:
-        """Warn when an edited page rewrites a table the importer could not
-        carry natively: it exports as shapes and a baked grid, not ``a:tbl``."""
-        if not included_text_ids:
-            return
-        for frame in root.iter(f'{{{SVG_NS}}}g'):
-            status = frame.get('data-pptx-replacement-status') or ''
-            if not status.startswith('unsupported-table'):
-                continue
-            if not any(
-                id(text) in included_text_ids
-                for text in frame.iter(f'{{{SVG_NS}}}text')
-            ):
-                continue
-            result['warnings'].append(
-                f"{_element_label(frame)}: edited text belongs to a source table "
-                f"the importer marked {status}; this page exports the table as "
-                "positioned text over a baked grid, not a native a:tbl. Leave the "
-                "table unchanged to restore the original, or accept shape output"
-            )
-
-    @staticmethod
-    def _roundtrip_unchanged_semantic_shape_ids(
-        root: ET.Element,
-        source_document,
-        baseline_root: ET.Element,
-        current_assets,
-        baseline_assets,
-    ) -> set[int]:
-        """Return semantic shape element ids whose source-ref subtree is unchanged."""
-        from authoring_roundtrip import (
-            _definition_changes,
-            authoring_source_ref_is_unchanged,
-        )
-        from svg_authoring_view import SOURCE_REF_ATTRIBUTE
-
-        baseline_by_ref: Dict[str, ET.Element] = {}
-        for element in baseline_root.iter():
-            source_ref = element.get(SOURCE_REF_ATTRIBUTE)
-            if source_ref is not None:
-                baseline_by_ref[source_ref] = element
-        _, changed_definition_ids = _definition_changes(
-            root,
-            baseline_root,
-            current_assets,
-            baseline_assets,
-        )
-        unchanged_ids: set[int] = set()
-        for shape in root.iter(f'{{{SVG_NS}}}g'):
-            if shape.get(SEMANTIC_OBJECT_ATTRIBUTE) != SEMANTIC_SHAPE_KIND:
-                continue
-            source_ref = shape.get(SOURCE_REF_ATTRIBUTE)
-            if not source_ref:
-                continue
-            record = source_document.source_refs.get(source_ref)
-            baseline_owner = baseline_by_ref.get(source_ref)
-            if (
-                record is not None
-                and baseline_owner is not None
-                and authoring_source_ref_is_unchanged(
-                    shape,
-                    baseline_owner,
-                    current_assets,
-                    baseline_assets,
-                    changed_definition_ids=changed_definition_ids,
-                )
-            ):
-                unchanged_ids.add(id(shape))
-        return unchanged_ids
-
-    @staticmethod
-    def _check_semantic_shape_text(
-        root: ET.Element,
-        result: Dict,
-        *,
-        included_text_ids: set[int] | None = None,
-        unchanged_shape_ids: set[int] | None = None,
-    ) -> None:
+    def _check_semantic_shape_text(root: ET.Element, result: Dict) -> None:
         """Report the exporter's semantic-shape contract before conversion."""
         parents = {id(child): parent for parent in root.iter() for child in parent}
         for shape in root.iter(f'{{{SVG_NS}}}g'):
@@ -1993,22 +1678,19 @@ class SVGQualityChecker:
             ) is not None:
                 continue
             try:
-                component = semantic_shape_text_component(
-                    shape, included_text_ids=included_text_ids,
-                )
+                component = semantic_shape_text_component(shape)
             except ValueError as exc:
                 result['errors'].append(f"{_element_label(shape)}: {exc}")
                 continue
-            if unchanged_shape_ids is None or id(shape) not in unchanged_shape_ids:
-                foreign = semantic_shape_foreign_children(shape)
-                if foreign:
-                    tags = ', '.join(sorted({_local_name(child) for child in foreign}))
-                    result['errors'].append(
-                        f"{_element_label(shape)}: Semantic shape contains extra "
-                        f"child element(s) that single-shape export would drop ({tags}); "
-                        "move extra shapes outside the semantic shape group or remove "
-                        'data-pptx-semantic-object="shape"'
-                    )
+            foreign = semantic_shape_foreign_children(shape)
+            if foreign:
+                tags = ', '.join(sorted({_local_name(child) for child in foreign}))
+                result['errors'].append(
+                    f"{_element_label(shape)}: Semantic shape contains extra "
+                    f"child element(s) that single-shape export would drop ({tags}); "
+                    "move extra shapes outside the semantic shape group or remove "
+                    'data-pptx-semantic-object="shape"'
+                )
             if (
                 component is None
                 or _classify_paragraph_block is None
@@ -2028,702 +1710,6 @@ class SVGQualityChecker:
                 "several text components; write the first line on <text x y> "
                 "and each later line as <tspan x dy>, never an absolute tspan y"
             )
-
-    @staticmethod
-    def _roundtrip_text_diff_ids(
-        root: ET.Element,
-        source_document,
-        baseline_root: ET.Element,
-        current_assets,
-        baseline_assets,
-    ) -> tuple[set[int], set[int]]:
-        """Return edited and hash-unchanged source text carrier identities."""
-        from authoring_roundtrip import (
-            _definition_changes,
-            authoring_source_ref_is_unchanged,
-        )
-        from svg_authoring_view import (
-            SOURCE_PROXY_ATTRIBUTE,
-            SOURCE_PROXY_KIND,
-            SOURCE_REF_ATTRIBUTE,
-        )
-
-        baseline_by_ref: Dict[str, ET.Element] = {}
-        for element in baseline_root.iter():
-            source_ref = element.get(SOURCE_REF_ATTRIBUTE)
-            if source_ref is None:
-                continue
-            if source_ref in baseline_by_ref:
-                raise ValueError(
-                    f"Regenerated baseline repeats source ref {source_ref!r}"
-                )
-            baseline_by_ref[source_ref] = element
-        _, changed_definition_ids = _definition_changes(
-            root,
-            baseline_root,
-            current_assets,
-            baseline_assets,
-        )
-        parent_by_id = {
-            id(child): parent
-            for parent in root.iter()
-            for child in list(parent)
-        }
-        unchanged_by_owner: Dict[int, bool] = {}
-        baseline_signatures: Dict[int, Counter] = {}
-        baseline_parent_by_id = {
-            id(child): parent
-            for parent in baseline_root.iter()
-            for child in list(parent)
-        }
-        included: set[int] = set()
-        unchanged_text: set[int] = set()
-        for text_element in root.iter(f'{{{SVG_NS}}}text'):
-            current: ET.Element | None = text_element
-            source_owner: ET.Element | None = None
-            source_ref: str | None = None
-            source_proxy = False
-            while current is not None:
-                if (
-                    current.get(SOURCE_PROXY_ATTRIBUTE)
-                    == SOURCE_PROXY_KIND
-                ):
-                    source_proxy = True
-                if source_owner is None:
-                    candidate = current.get(SOURCE_REF_ATTRIBUTE)
-                    if candidate:
-                        source_owner = current
-                        source_ref = candidate
-                current = parent_by_id.get(id(current))
-            if source_proxy:
-                continue
-            if source_owner is not None and source_ref is not None:
-                record = source_document.source_refs.get(source_ref)
-                if record is not None and record.representation == 'source-proxy':
-                    continue
-                owner_key = id(source_owner)
-                unchanged = unchanged_by_owner.get(owner_key)
-                if unchanged is None:
-                    baseline_owner = baseline_by_ref.get(source_ref)
-                    unchanged = bool(
-                        record is not None
-                        and baseline_owner is not None
-                        and authoring_source_ref_is_unchanged(
-                            source_owner,
-                            baseline_owner,
-                            current_assets,
-                            baseline_assets,
-                            changed_definition_ids=changed_definition_ids,
-                            current_root=root,
-                            baseline_root=baseline_root,
-                        )
-                    )
-                    unchanged_by_owner[owner_key] = unchanged
-                if unchanged:
-                    unchanged_text.add(id(text_element))
-                    continue
-                # The owner changed, but this text may be one of the owner's
-                # source texts moved vertically or left alone while a sibling
-                # was edited: same runs, same x, same anchor. The source deck
-                # already proved that it fits its frame, so it calibrates the
-                # estimator instead of being re-estimated against it.
-                baseline_owner = baseline_by_ref.get(source_ref)
-                if baseline_owner is not None:
-                    pool = baseline_signatures.get(owner_key)
-                    if pool is None:
-                        pool = Counter(
-                            SVGQualityChecker._roundtrip_text_signature(
-                                baseline_text,
-                                baseline_parent_by_id,
-                            )
-                            for baseline_text in baseline_owner.iter(
-                                f'{{{SVG_NS}}}text'
-                            )
-                        )
-                        baseline_signatures[owner_key] = pool
-                    signature = SVGQualityChecker._roundtrip_text_signature(
-                        text_element,
-                        parent_by_id,
-                    )
-                    if pool[signature] > 0:
-                        pool[signature] -= 1
-                        unchanged_text.add(id(text_element))
-                        continue
-            included.add(id(text_element))
-        return included, unchanged_text
-
-    @staticmethod
-    def _roundtrip_text_signature(
-        text_element: ET.Element,
-        parent_by_id: Dict[int, ET.Element],
-    ) -> Tuple:
-        """Width-relevant identity of one text: runs, style, x, anchor."""
-        clone = copy.deepcopy(text_element)
-        for node in clone.iter():
-            for name in ('y', 'dy', 'id'):
-                node.attrib.pop(name, None)
-            if node is not clone:
-                node.attrib.pop('x', None)
-        clone.attrib.pop('x', None)
-        effective = tuple(
-            (
-                name,
-                _effective_presentation_value(text_element, name, parent_by_id)
-                if _effective_presentation_value is not None
-                else text_element.get(name),
-            )
-            for name in (
-                'font-family',
-                'font-size',
-                'font-weight',
-                'font-style',
-                'letter-spacing',
-                'text-anchor',
-            )
-        )
-        return (
-            text_element.get('x'),
-            effective,
-            ET.tostring(clone, encoding='unicode'),
-        )
-
-    @staticmethod
-    def _roundtrip_edited_text_ids(
-        root: ET.Element,
-        source_document,
-        baseline_root: ET.Element,
-        current_assets,
-        baseline_assets,
-    ) -> set[int]:
-        """Return edited text carrier identities for compatibility callers."""
-        included, _unchanged = SVGQualityChecker._roundtrip_text_diff_ids(
-            root,
-            source_document,
-            baseline_root,
-            current_assets,
-            baseline_assets,
-        )
-        return included
-
-    @staticmethod
-    def _roundtrip_text_scope_content(
-        root: ET.Element,
-        included_text_ids: set[int],
-    ) -> str:
-        """Serialize only edited text and its inherited presentation chain."""
-        def clone_relevant(element: ET.Element) -> ET.Element | None:
-            if (
-                _local_name(element) == 'text'
-                and id(element) in included_text_ids
-            ):
-                return copy.deepcopy(element)
-            children = [
-                clone
-                for child in list(element)
-                if (clone := clone_relevant(child)) is not None
-            ]
-            if element is not root and not children:
-                return None
-            clone = ET.Element(element.tag, dict(element.attrib))
-            for child in children:
-                clone.append(child)
-            return clone
-
-        scoped_root = clone_relevant(root)
-        if scoped_root is None:
-            return ''
-        return ET.tostring(scoped_root, encoding='unicode')
-
-    @staticmethod
-    def _roundtrip_resolved_font_family(
-        element: ET.Element,
-        parent_by_id: Dict[int, ET.Element],
-    ) -> str | None:
-        """Resolve inherited SVG font-family at one text carrier."""
-        current: ET.Element | None = element
-        while current is not None:
-            style_values = (
-                _parse_inline_style(current.get('style'))
-                if _parse_inline_style is not None
-                else {}
-            )
-            value = style_values.get('font-family')
-            if value is None:
-                value = current.get('font-family')
-            if isinstance(value, str) and value.strip():
-                normalized = value.strip()
-                if normalized.casefold() not in {'inherit', 'unset'}:
-                    return normalized
-            current = parent_by_id.get(id(current))
-        return None
-
-    @staticmethod
-    def _roundtrip_relative_path(
-        element: ET.Element,
-        ancestor: ET.Element,
-        parent_by_id: Dict[int, ET.Element],
-    ) -> tuple[int, ...] | None:
-        """Return child indices from one source-ref owner to a descendant."""
-        reverse_path: List[int] = []
-        current = element
-        while current is not ancestor:
-            parent = parent_by_id.get(id(current))
-            if parent is None:
-                return None
-            reverse_path.append(
-                next(
-                    index
-                    for index, child in enumerate(list(parent))
-                    if child is current
-                )
-            )
-            current = parent
-        return tuple(reversed(reverse_path))
-
-    @staticmethod
-    def _roundtrip_baseline_context(
-        current_owner: ET.Element,
-        baseline_owner: ET.Element,
-        path: tuple[int, ...],
-    ) -> ET.Element:
-        """Follow a matching relative path, stopping at the closest context."""
-        current = current_owner
-        baseline = baseline_owner
-        for index in path:
-            current_children = list(current)
-            baseline_children = list(baseline)
-            if index >= len(current_children) or index >= len(baseline_children):
-                break
-            current_child = current_children[index]
-            baseline_child = baseline_children[index]
-            if _local_name(current_child) != _local_name(baseline_child):
-                break
-            current = current_child
-            baseline = baseline_child
-        return baseline
-
-    @classmethod
-    def _roundtrip_changed_font_families(
-        cls,
-        root: ET.Element,
-        baseline_root: ET.Element,
-        included_text_ids: set[int],
-    ) -> List[str]:
-        """Return resolved edited fonts that differ from the source baseline."""
-        from svg_authoring_view import SOURCE_REF_ATTRIBUTE
-
-        parent_by_id = {
-            id(child): parent
-            for parent in root.iter()
-            for child in list(parent)
-        }
-        baseline_parent_by_id = {
-            id(child): parent
-            for parent in baseline_root.iter()
-            for child in list(parent)
-        }
-        baseline_by_ref = {
-            source_ref: element
-            for element in baseline_root.iter()
-            if (source_ref := element.get(SOURCE_REF_ATTRIBUTE))
-        }
-        changed: List[str] = []
-        seen: set[str] = set()
-        for text_element in root.iter(f'{{{SVG_NS}}}text'):
-            if id(text_element) not in included_text_ids:
-                continue
-            current_owner: ET.Element | None = text_element
-            source_ref: str | None = None
-            while current_owner is not None:
-                source_ref = current_owner.get(SOURCE_REF_ATTRIBUTE)
-                if source_ref:
-                    break
-                current_owner = parent_by_id.get(id(current_owner))
-            baseline_owner = (
-                baseline_by_ref.get(source_ref)
-                if source_ref is not None
-                else None
-            )
-            for carrier in text_element.iter():
-                if _local_name(carrier) not in {'text', 'tspan'}:
-                    continue
-                if not re.sub(r'\s+', ' ', ''.join(carrier.itertext())).strip():
-                    continue
-                current_family = cls._roundtrip_resolved_font_family(
-                    carrier,
-                    parent_by_id,
-                )
-                if current_family is None:
-                    continue
-                baseline_context = baseline_root
-                if current_owner is not None and baseline_owner is not None:
-                    relative_path = cls._roundtrip_relative_path(
-                        carrier,
-                        current_owner,
-                        parent_by_id,
-                    )
-                    if relative_path is not None:
-                        baseline_context = cls._roundtrip_baseline_context(
-                            current_owner,
-                            baseline_owner,
-                            relative_path,
-                        )
-                baseline_family = cls._roundtrip_resolved_font_family(
-                    baseline_context,
-                    baseline_parent_by_id,
-                )
-                normalized = cls._normalize_font_stack(current_family)
-                if (
-                    baseline_family is not None
-                    and normalized
-                    == cls._normalize_font_stack(baseline_family)
-                ):
-                    continue
-                if normalized and normalized not in seen:
-                    changed.append(current_family)
-                    seen.add(normalized)
-        return changed
-
-    def _check_roundtrip_text_frames(
-        self,
-        root: ET.Element,
-        result: Dict,
-        included_text_ids: set[int],
-        unchanged_text_ids: set[int],
-        baseline_root: ET.Element | None = None,
-    ) -> None:
-        """Calibrate source text widths, then check edited owning frames."""
-        helpers = (
-            _estimate_single_line_text_frame_width,
-            _parse_project_font_weight,
-            _parse_project_geometry_length,
-            _parse_project_text_anchor,
-            _resolve_project_font_sizes,
-            _resolve_project_letter_spacings,
-        )
-        if any(helper is None for helper in helpers):
-            result['warnings'].append(
-                'Unable to import text metrics; skipped edited-text frame-fit check'
-            )
-            return
-        try:
-            font_sizes = _resolve_project_font_sizes(root)
-            letter_spacings = _resolve_project_letter_spacings(
-                root,
-                font_sizes,
-            )
-        except ValueError:
-            return
-
-        parent_by_id = {
-            id(child): parent
-            for parent in root.iter()
-            for child in list(parent)
-        }
-        measured_unchanged = 0
-        positive_overflow_ratios: List[float] = []
-        for text_element in root.iter(f'{{{SVG_NS}}}text'):
-            if id(text_element) not in unchanged_text_ids:
-                continue
-            if self._has_non_visual_ancestor(
-                text_element,
-                root,
-                parent_by_id,
-            ):
-                continue
-            if (
-                self._is_hidden_element(text_element, parent_by_id)
-                or self._has_zero_opacity(text_element, parent_by_id)
-            ):
-                continue
-            visible_text = ''.join(text_element.itertext())
-            if (
-                not visible_text.strip()
-                or ('{{' in visible_text and '}}' in visible_text)
-            ):
-                continue
-            estimated = self._estimated_text_bounds(
-                text_element,
-                parent_by_id,
-                font_sizes,
-                letter_spacings,
-                include_headroom=True,
-            )
-            if estimated is None:
-                continue
-            _frame_label, frame, _frame_error, frame_is_inferred = (
-                self._roundtrip_text_frame(
-                    text_element,
-                    parent_by_id,
-                )
-            )
-            if frame is None or frame_is_inferred:
-                continue
-            measured_unchanged += 1
-            metrics = self._bounds_overflow_metrics(estimated, frame)
-            if metrics is not None and metrics[1] > 0:
-                positive_overflow_ratios.append(metrics[1])
-
-        calibration = min(
-            max(positive_overflow_ratios, default=0.0),
-            _ROUNDTRIP_TEXT_CALIBRATION_CAP,
-        )
-        source_slot_overflow = self._roundtrip_source_slot_overflow(baseline_root)
-        result['info']['roundtrip_text_calibration'] = {
-            'factor': calibration,
-            'measured_unchanged': measured_unchanged,
-            'positive_unchanged': len(positive_overflow_ratios),
-        }
-        for text_element in root.iter(f'{{{SVG_NS}}}text'):
-            if id(text_element) not in included_text_ids:
-                continue
-            if self._has_non_visual_ancestor(
-                text_element,
-                root,
-                parent_by_id,
-            ):
-                continue
-            if (
-                self._is_hidden_element(text_element, parent_by_id)
-                or self._has_zero_opacity(text_element, parent_by_id)
-            ):
-                continue
-            visible_text = ''.join(text_element.itertext())
-            if (
-                not visible_text.strip()
-                or ('{{' in visible_text and '}}' in visible_text)
-            ):
-                continue
-            estimated = self._estimated_text_bounds(
-                text_element,
-                parent_by_id,
-                font_sizes,
-                letter_spacings,
-                include_headroom=True,
-            )
-            if estimated is None:
-                continue
-            frame_label, frame, frame_error, frame_is_inferred = (
-                self._roundtrip_text_frame(
-                    text_element,
-                    parent_by_id,
-                )
-            )
-            text_label = self._text_diagnostic_label(text_element)
-            if frame is None:
-                detail = f': {frame_error}' if frame_error else ''
-                result['warnings'].append(
-                    f'Cannot verify owning frame for edited {text_label}{detail}; '
-                    'set data-pptx-bounds on the authored text group or group '
-                    'the text with its containing rect; preserve existing imported frames'
-                )
-                continue
-            metrics = self._bounds_overflow_metrics(estimated, frame)
-            if metrics is None or metrics[1] <= 0:
-                continue
-            _axes, horizontal_ratio, _vertical_ratio = metrics
-            corrected_horizontal_ratio = max(
-                horizontal_ratio - calibration,
-                0.0,
-            )
-            if corrected_horizontal_ratio <= 0:
-                continue
-            # The source text of this same slot already reached this far.
-            if horizontal_ratio <= source_slot_overflow.get(
-                self._roundtrip_frame_source_ref(text_element, parent_by_id),
-                0.0,
-            ):
-                continue
-            left, top, right, bottom = estimated
-            frame_left, frame_top, frame_right, frame_bottom = frame
-            overflow_detail = (
-                f'overflow horizontal {corrected_horizontal_ratio:.1%} after '
-                f'{calibration:.1%} same-page source calibration '
-                f'(raw {horizontal_ratio:.1%})'
-                if calibration > 0
-                else f'overflow horizontal {horizontal_ratio:.1%}'
-            )
-            finding = (
-                f'{text_label} exceeds owning frame {frame_label} on the '
-                f'horizontal axis: estimated text ({left:.1f}, {top:.1f})-'
-                f'({right:.1f}, {bottom:.1f}), frame ({frame_left:.1f}, '
-                f'{frame_top:.1f})-({frame_right:.1f}, {frame_bottom:.1f}), '
-                f'{overflow_detail}; shorten or '
-                'reflow the edited text, or '
-                'enlarge its owning frame'
-            )
-            if frame_is_inferred:
-                finding += (
-                    '; frame inferred from a containing rect sibling; '
-                    'set data-pptx-bounds on the authored text group to declare its bounds'
-                )
-            diagnostics.record(
-                result, 'warning' if frame_is_inferred else 'error', finding,
-                rule='text_frame_overflow', repair_kind='layout_decision',
-                element_id=text_element.get('id'), metrics=diagnostics.bounds_metrics(estimated, frame),
-                fix_hint='Reflow the edited text inside its owning frame or adjust the authored frame.',
-            )
-
-    @staticmethod
-    def _roundtrip_frame_source_ref(
-        text_element: ET.Element,
-        parent_by_id: Dict[int, ET.Element],
-    ) -> str | None:
-        """Return the source ref of the object whose frame owns one text."""
-        current: ET.Element | None = text_element
-        while current is not None:
-            if current.get('data-pptx-frame') is not None:
-                return current.get('data-pptx-source-ref')
-            if current.get('data-pptx-bounds') is not None:
-                return None
-            current = parent_by_id.get(id(current))
-        return None
-
-    def _roundtrip_source_slot_overflow(
-        self,
-        baseline_root: ET.Element | None,
-    ) -> Dict[str | None, float]:
-        """Measure how far each imported slot's own source text overflows it."""
-        if baseline_root is None:
-            return {}
-        try:
-            font_sizes = _resolve_project_font_sizes(baseline_root)
-            letter_spacings = _resolve_project_letter_spacings(
-                baseline_root,
-                font_sizes,
-            )
-        except ValueError:
-            return {}
-        parent_by_id = {
-            id(child): parent
-            for parent in baseline_root.iter()
-            for child in list(parent)
-        }
-        overflow: Dict[str | None, float] = {}
-        for text_element in baseline_root.iter(f'{{{SVG_NS}}}text'):
-            source_ref = self._roundtrip_frame_source_ref(
-                text_element,
-                parent_by_id,
-            )
-            if source_ref is None:
-                continue
-            estimated = self._estimated_text_bounds(
-                text_element,
-                parent_by_id,
-                font_sizes,
-                letter_spacings,
-                include_headroom=True,
-            )
-            _label, frame, _error, _inferred = self._roundtrip_text_frame(
-                text_element,
-                parent_by_id,
-            )
-            if estimated is None or frame is None:
-                continue
-            metrics = self._bounds_overflow_metrics(estimated, frame)
-            if metrics is not None and metrics[1] > 0:
-                overflow[source_ref] = max(
-                    overflow.get(source_ref, 0.0),
-                    metrics[1],
-                )
-        return overflow
-
-    @classmethod
-    def _roundtrip_text_frame(
-        cls,
-        text_element: ET.Element,
-        parent_by_id: Dict[int, ET.Element],
-    ) -> Tuple[
-        str | None,
-        Tuple[float, float, float, float] | None,
-        str | None,
-        bool,
-    ]:
-        """Resolve owning bounds or a containing rect in the text's own group."""
-        current: ET.Element | None = text_element
-        while current is not None:
-            attribute = (
-                'data-pptx-frame' if current.get('data-pptx-frame') is not None
-                else 'data-pptx-bounds'
-            )
-            raw_frame = current.get(attribute)
-            if raw_frame is not None:
-                label = f'{_element_label(current)} {attribute}'
-                try:
-                    frame = _parse_positive_bounds(raw_frame)
-                except ValueError as exc:
-                    return label, None, f'{label} {exc}', False
-                transformed = cls._transformed_rect_bounds(
-                    current,
-                    frame,
-                    parent_by_id,
-                )
-                if transformed is None:
-                    return (
-                        label,
-                        None,
-                        f'{label} has an unresolved transform',
-                        False,
-                    )
-                return label, transformed, None, False
-            current = parent_by_id.get(id(current))
-
-        if _parse_project_geometry_length is None:
-            return None, None, 'the SVG length parser is unavailable', False
-        parent = parent_by_id.get(id(text_element))
-        if parent is None or _local_name(parent) != 'g':
-            return None, None, None, False
-        try:
-            anchor_x = _parse_project_geometry_length(text_element.get('x') or '0', 'x')
-            anchor_y = _parse_project_geometry_length(text_element.get('y') or '0', 'y')
-        except (TypeError, ValueError):
-            return None, None, 'the text anchor cannot be resolved', False
-        anchor = cls._transformed_rect_bounds(
-            text_element, (anchor_x, anchor_y, 0, 0), parent_by_id,
-        )
-        if anchor is None:
-            return None, None, 'the text anchor has an unresolved transform', False
-        rect_errors: List[str] = []
-        siblings = list(parent)
-        current_index = siblings.index(text_element)
-        rects = sorted(
-            (
-                (abs(index - current_index), index, sibling)
-                for index, sibling in enumerate(siblings)
-                if _local_name(sibling) == 'rect'
-                and sibling.get('data-pptx-role') not in {'decoration', 'background'}
-            ),
-            key=lambda item: (item[0], item[1]),
-        )
-        for _distance, _index, rect in rects:
-            label = _element_label(rect)
-            try:
-                x = _parse_project_geometry_length(rect.get('x') or '0', 'x')
-                y = _parse_project_geometry_length(rect.get('y') or '0', 'y')
-                width = _parse_project_geometry_length(rect.get('width'), 'width')
-                height = _parse_project_geometry_length(rect.get('height'), 'height')
-                if (
-                    not all(math.isfinite(value) for value in (x, y, width, height))
-                    or width <= 0 or height <= 0
-                ):
-                    raise ValueError('must use finite positive width and height')
-            except (TypeError, ValueError) as exc:
-                rect_errors.append(f'{label} {exc}')
-                continue
-            transformed = cls._transformed_rect_bounds(rect, (x, y, width, height), parent_by_id)
-            if transformed is None:
-                rect_errors.append(f'{label} has an unresolved transform')
-            elif (
-                transformed[0] <= anchor[0] <= transformed[2]
-                and transformed[1] <= anchor[1] <= transformed[3]
-            ):
-                return label, transformed, None, True
-        return (
-            None,
-            None,
-            rect_errors[0] if rect_errors else None,
-            False,
-        )
 
     def _check_canonical_authoring(
         self,
@@ -3300,24 +2286,14 @@ class SVGQualityChecker:
             'max_frame_share': round(max(frame_shares), 4) if frame_shares else 0.0,
         }
 
-    def _check_fonts(
-        self,
-        content: str,
-        result: Dict,
-        *,
-        font_families: List[str] | None = None,
-    ):
+    def _check_fonts(self, content: str, result: Dict) -> None:
         """Check font usage.
 
         PPTX stores concrete typefaces per run with no CSS fallback. The
         converter resolves each SVG font stack to exported latin / EA typefaces;
         validate those exported values rather than the visual-preview tail.
         """
-        font_matches = (
-            self._font_family_values(content)
-            if font_families is None
-            else font_families
-        )
+        font_matches = self._font_family_values(content)
 
         if not font_matches:
             return
@@ -3813,13 +2789,7 @@ class SVGQualityChecker:
             descent = max(descent, run_font_size * extent.descent_em)
         return ascent, descent
 
-    def _check_text_output_geometry(
-        self,
-        root: ET.Element,
-        result: Dict,
-        *,
-        included_text_ids: set[int] | None = None,
-    ) -> None:
+    def _check_text_output_geometry(self, root: ET.Element, result: Dict) -> None:
         """Reject measurable run advances or frames with non-positive geometry."""
         helpers = (
             _drawingml_text_frame_width_emu,
@@ -3845,11 +2815,6 @@ class SVGQualityChecker:
         unchanged_groups = self._unchanged_txbody_group_ids(root)
         errors: List[str] = []
         for text_el in root.iter(f'{{{SVG_NS}}}text'):
-            if (
-                included_text_ids is not None
-                and id(text_el) not in included_text_ids
-            ):
-                continue
             chain: List[ET.Element] = []
             current: ET.Element | None = text_el
             while current is not None:
@@ -4150,10 +3115,8 @@ class SVGQualityChecker:
     ) -> List[Tuple[ET.Element, float, float, List[Dict], float]] | None:
         """Measure an imported ``lines`` / ``paragraphs`` text one row per tspan.
 
-        ``pptx_to_svg.py --roundtrip`` projects multi-line source text as
-        nested ``<tspan>`` rows without ``x`` / ``dy`` and records the row
-        advance in ``data-paragraph-line-height``; the exporter reads that
-        model, so the estimator must not measure the rows as one line.
+        This text model uses nested ``<tspan>`` rows without ``x`` / ``dy``
+        and records the row advance in ``data-paragraph-line-height``.
         """
         if text_el.get('data-pptx-text-model') not in {'lines', 'paragraphs'}:
             return None
@@ -5279,13 +4242,7 @@ class SVGQualityChecker:
                 'layout subcanvas even when it also carries native coordinates'
             )
 
-    def _check_text_bounds(
-        self,
-        root: ET.Element,
-        result: Dict,
-        *,
-        included_text_ids: set[int] | None = None,
-    ) -> None:
+    def _check_text_bounds(self, root: ET.Element, result: Dict) -> None:
         """Validate visible text against page and root-module bounds."""
         helpers = (
             _estimate_single_line_text_frame_width,
@@ -5390,11 +4347,6 @@ class SVGQualityChecker:
                             (direct_child, text_element, line_polys)
                         )
 
-            if (
-                included_text_ids is not None
-                and id(text_element) not in included_text_ids
-            ):
-                continue
             if self._has_ancestor_id(
                 text_element,
                 parent_by_id,
@@ -5540,11 +4492,6 @@ class SVGQualityChecker:
             for second_owner, second_text, second_polys in collision_candidates[
                 index + 1:
             ]:
-                if included_text_ids is not None and (
-                    id(first_text) not in included_text_ids
-                    and id(second_text) not in included_text_ids
-                ):
-                    continue
                 if first_unchanged and self._has_ancestor_id(
                     second_text,
                     parent_by_id,
@@ -10570,8 +9517,8 @@ class SVGQualityChecker:
                 "Layout or Deck workspace",
             ))
         if check_structure:
-            native_contract_path = dir_path / NATIVE_STRUCTURE_PATH
-            source_template_path = dir_path / SOURCE_PPTX_PATH
+            native_contract_path = dir_path / CONTRACT_NAME
+            source_template_path = dir_path / SOURCE_TEMPLATE_NAME
             legacy_structure_detected = False
             for svg_file in svg_files:
                 try:
@@ -10912,22 +9859,6 @@ class SVGQualityChecker:
             info_items = []
             if 'viewbox' in result['info']:
                 info_items.append(f"viewBox: {result['info']['viewbox']}")
-            calibration = result['info'].get(
-                'roundtrip_text_calibration'
-            )
-            if isinstance(calibration, dict):
-                factor = calibration.get('factor')
-                measured = calibration.get('measured_unchanged')
-                positive = calibration.get('positive_unchanged')
-                if (
-                    isinstance(factor, (int, float))
-                    and isinstance(measured, int)
-                    and isinstance(positive, int)
-                ):
-                    info_items.append(
-                        f'text calibration: {factor:.1%} '
-                        f'({positive}/{measured} unchanged source texts)'
-                    )
             if info_items:
                 print(f"   {' | '.join(info_items)}")
 
@@ -11636,11 +10567,7 @@ class SVGQualityChecker:
             'stage': stage,
             'canonical_authoring': self.canonical_authoring,
             'target': str(Path(target).resolve()),
-            'source_fingerprint': (
-                self._roundtrip_source_fingerprint
-                if self._roundtrip_source_fingerprint is not None
-                else _quality_source_fingerprint(self.results)
-            ),
+            'source_fingerprint': _quality_source_fingerprint(self.results),
             'summary': dict(self.summary),
             'issue_types': dict(sorted(self.issue_types.items())),
             'categories': {

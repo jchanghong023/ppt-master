@@ -2,8 +2,8 @@
 """
 PPT Master - Text Baseline Round-trip Regression Tests
 
-Exercise the public DrawingML importer and SVG exporter with self-contained
-text fixtures, including edited native shapes with preserved frames.
+Exercise DrawingML text import and SVG export with self-contained fixtures,
+including authored SVG text with explicit frames.
 
 Usage:
     python3 -m unittest tests.test_text_baseline_roundtrip
@@ -17,12 +17,9 @@ Dependencies:
 
 from __future__ import annotations
 
-import io
 import sys
 import tempfile
 import unittest
-import zipfile
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
@@ -32,12 +29,9 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from authoring_roundtrip import materialize_flat_authoring_roundtrip  # noqa: E402
-from pptx_to_svg.converter import ConvertOptions, convert_pptx_to_svg  # noqa: E402
 from pptx_to_svg.emu_units import Xfrm  # noqa: E402
 from pptx_to_svg.txbody_to_svg import convert_txbody  # noqa: E402
 from svg_to_pptx.drawingml.converter import convert_svg_to_slide_shapes  # noqa: E402
-from svg_to_pptx.pptx_package.builder import create_pptx_with_native_svg  # noqa: E402
 
 
 NS = {
@@ -289,50 +283,3 @@ class TextBaselineRoundtripTests(unittest.TestCase):
         ))
         self.assertEqual(shape.find('p:spPr/a:xfrm/a:off', NS).get('y'), '952500')
         self.assertEqual(shape.find('p:txBody/a:bodyPr', NS).get('tIns'), '628650')
-
-    def test_real_imported_workspace_preserves_frame_after_text_edit(self) -> None:
-        self._write_svg(
-            '<text x="100" y="200" font-family="Microsoft YaHei" font-size="40" '
-            'data-pptx-frame="80 100 500 200">Hgpq</text>'
-        )
-        source = self.root / 'source.pptx'
-        workspace = self.root / 'workspace'
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            success = create_pptx_with_native_svg(
-                [self.svg_path], source, resource_root=self.root, pptx_structure='flat',
-                use_compat_mode=False, transition=None, workers=1, verbose=False,
-            )
-            self.assertTrue(success)
-            convert_pptx_to_svg(
-                source, workspace, ConvertOptions(inheritance_mode='both', roundtrip=True),
-            )
-        with zipfile.ZipFile(source) as package:
-            original = self._text_shape(ET.fromstring(package.read('ppt/slides/slide1.xml')))
-        authoring_dir = workspace / 'authoring-svg-flat'
-        authored = authoring_dir / 'slide_01.svg'
-        document = ET.parse(authored)
-        text = document.getroot().find('.//s:text', NS)
-        self.assertIsNotNone(text)
-        self.assertEqual(text.get('data-pptx-text-baseline'), 'metrics-v1')
-        content = next(node for node in text.iter() if node.text == 'Hgpq')
-        content.text = 'Edited'
-        document.write(authored, encoding='utf-8', xml_declaration=True)
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            materialized = materialize_flat_authoring_roundtrip(
-                workspace, authoring_dir, workspace / 'materialized',
-            )
-            xml, *_rest = convert_svg_to_slide_shapes(
-                materialized.svg_files[0], resource_root=workspace, text_flow='preserve',
-            )
-        rebuilt = self._text_shape(ET.fromstring(xml))
-        self.assertEqual([node.text for node in rebuilt.findall('.//a:t', NS)], ['Edited'])
-        for child in ('a:off', 'a:ext'):
-            self.assertEqual(
-                rebuilt.find(f'p:spPr/a:xfrm/{child}', NS).attrib,
-                original.find(f'p:spPr/a:xfrm/{child}', NS).attrib,
-            )
-        for inset in ('lIns', 'tIns', 'rIns', 'bIns'):
-            self.assertAlmostEqual(
-                int(rebuilt.find('p:txBody/a:bodyPr', NS).get(inset)),
-                int(original.find('p:txBody/a:bodyPr', NS).get(inset)), delta=1,
-            )

@@ -105,7 +105,7 @@ _PRESENTATION_ATTRS = (
     *_STYLE_OVERRIDE_ATTRS,
     "vector-effect",
 )
-_ROUNDTRIP_TRANSPORT_ATTRS = frozenset({
+_IMPORT_TRANSPORT_ATTRS = frozenset({
     "data-pptx-custgeom",
     "data-pptx-custgeom-ref",
     "data-pptx-geometry-kind",
@@ -116,7 +116,6 @@ _ROUNDTRIP_TRANSPORT_ATTRS = frozenset({
     "data-pptx-part",
     "data-pptx-shape-id",
     "data-pptx-shape-scope",
-    "data-pptx-source-ref",
 })
 _RESULT_PRECISION = 6
 _BEZIER_QUARTER_K = 0.5522847498307936
@@ -1192,13 +1191,13 @@ def _validate_geometry_presentation(
             )
         transport_attrs = sorted(
             name
-            for name in _ROUNDTRIP_TRANSPORT_ATTRS
+            for name in _IMPORT_TRANSPORT_ATTRS
             if current.get(name) is not None
         )
         if transport_attrs:
             raise ValueError(
                 f"Shape Boolean source {_element_label(element)} carries "
-                "PPTX import/round-trip metadata "
+                "PPTX import metadata "
                 f"({', '.join(transport_attrs)}); author or materialize an "
                 "ordinary SVG shape first"
             )

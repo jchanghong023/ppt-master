@@ -106,8 +106,6 @@ def _default_json_report_path(
     checker: SVGQualityChecker,
     target: str,
     stage: str,
-    *,
-    roundtrip: bool = False,
 ) -> Path:
     """Choose a stage-specific report path without overwriting the final gate."""
     target_path = Path(target)
@@ -118,8 +116,6 @@ def _default_json_report_path(
         "early": "svg_quality_early_report.json",
         "page": "svg_quality_page_report.json",
     }[stage]
-    if roundtrip:
-        return target_path / "validation" / report_name
     if (
         (project_path / "svg_output").is_dir()
         or (project_path / "design_spec.md").is_file()
@@ -135,7 +131,6 @@ def print_usage() -> None:
     print("Usage:")
     print("  python3 scripts/svg_quality_checker.py <svg_file>")
     print("  python3 scripts/svg_quality_checker.py <directory>")
-    print("  python3 scripts/svg_quality_checker.py <roundtrip-workspace> --roundtrip")
     print("  python3 scripts/svg_quality_checker.py <workspace>/templates --template-mode")
     print("  python3 scripts/svg_quality_checker.py --all projects")
     print("\nExamples:")
@@ -165,10 +160,6 @@ def print_usage() -> None:
     print("  --quick-generate               Validate lockless Quick SVGs; infer flat or")
     print("                                 structured output from the complete roster;")
     print("                                  ignore design_spec.md and spec_lock.md.")
-    print("  --roundtrip                    Validate edited-text capacity on the resolved")
-    print("                                  authoring-svg-flat/ output roster; uses")
-    print("                                  page_plan.json when present and skips")
-    print("                                  generated-project/template-only contracts.")
     print("  --canonical-authoring          Check compact syntax and require data-pptx-bounds")
     print("                                  on visible root groups (except compact preset atoms).")
     print("                                  Read-only unless --fix-mechanical is requested.")
@@ -196,7 +187,7 @@ def _options() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=Path("svg_quality_report.txt"))
     for option in (
         "--json", "--export", "--fix-mechanical", "--canonical-authoring",
-        "--template-mode", "--quick-generate", "--roundtrip", "--slot-capacity-report",
+        "--template-mode", "--quick-generate", "--slot-capacity-report",
     ):
         parser.add_argument(option, action="store_true")
     return parser.parse_args()
@@ -221,7 +212,7 @@ def main() -> None:
     args = _options()
     template_mode = args.template_mode
     fix = args.fix_mechanical
-    if fix and (args.all is not None or template_mode or args.roundtrip or args.slot_capacity_report):
+    if fix and (args.all is not None or template_mode or args.slot_capacity_report):
         print("[ERROR] --fix-mechanical requires a single authored project, directory or SVG", file=sys.stderr)
         sys.exit(1)
     if args.slot_capacity_report:
@@ -244,15 +235,8 @@ def main() -> None:
         sys.exit(0)
     quick_generate = args.quick_generate
     canonical_authoring = args.canonical_authoring
-    roundtrip = args.roundtrip
     if template_mode and quick_generate:
         print("[ERROR] --template-mode cannot be combined with --quick-generate")
-        sys.exit(1)
-    if roundtrip and (template_mode or quick_generate or canonical_authoring):
-        print(
-            "[ERROR] --roundtrip cannot be combined with --template-mode, "
-            "--quick-generate, or --canonical-authoring"
-        )
         sys.exit(1)
     checker = SVGQualityChecker(
         template_mode=template_mode,
@@ -270,18 +254,12 @@ def main() -> None:
     if stage != "page" and page is not None:
         print("[ERROR] --page is supported only with --stage page")
         sys.exit(1)
-    if roundtrip and any(value is not None for value in (expected_format, args.stage, page)):
-        print("[ERROR] --roundtrip does not support --format, --stage, or --page")
-        sys.exit(1)
 
     json_output = args.json_output
     if args.json and json_output is None:
-        json_output = _default_json_report_path(checker, target, stage, roundtrip=roundtrip)
+        json_output = _default_json_report_path(checker, target, stage)
 
     if target == "--all":
-        if roundtrip:
-            print("[ERROR] --roundtrip does not support --all")
-            sys.exit(1)
         if quick_generate:
             print("[ERROR] --quick-generate does not support --all")
             sys.exit(1)
@@ -314,9 +292,7 @@ def main() -> None:
             except ValueError as exc:
                 print(f"[ERROR] {exc}", file=sys.stderr)
                 sys.exit(1)
-        if roundtrip:
-            checker.check_roundtrip_workspace(target)
-        elif stage == "early":
+        if stage == "early":
             early_files = _early_targets(target)
             if not early_files:
                 print("[ERROR] --stage early found no authored SVG pages")
@@ -346,7 +322,7 @@ def main() -> None:
                 _fix_mechanical(_early_targets(check_target), checker)
             checker.check_directory(check_target, expected_format)
 
-    if not roundtrip and stage == "final" and Path(target).is_dir():
+    if stage == "final" and Path(target).is_dir():
         if checker._structured_native_slots:
             print(
                 "[TIP] Structured "
