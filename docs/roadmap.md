@@ -12,7 +12,7 @@
 
 The defining axis is **native depth**: author or preserve more of PowerPoint's own object model, behavior, and reusable structure, release after release — converging with PowerPoint itself. The [positioning charter](./project-positioning.md) states the full thesis; the [PowerPoint ↔ SVG Mapping Guide](./powerpoint-svg-mapping.md) records the current boundary honestly, feature by feature.
 
-Today that axis is expressed through three explicit artifact routes: **Generate PPTX** authors newly designed slides through constrained SVG → DrawingML; **Create Template** produces reusable Brand / Style / Layout / Deck workspaces; **Edit Native PPTX** imports an existing deck into a source-preserving round-trip workspace and edits only planned pages or overlays.
+Today that axis is expressed through two routes: **Generate PPTX** authors new slides through constrained SVG → DrawingML, with free design or an existing compatible template workspace; **Edit Native PPTX** imports an existing deck into a source-preserving round-trip workspace and edits only planned pages or overlays.
 
 ---
 
@@ -104,7 +104,7 @@ A presentation is four layers: what is on the slide, how it is arranged, how it 
 
 Actively underway or up next — no committed timeline.
 
-- **Calibrate the recently landed systems on real decks** — multi-deck intake, the material-divergence field, the composable-illustration system, and structured template creation have all shipped; what they need now is real-usage signal, not more mechanism. No pre-emptive thresholds or quotas.
+- **Calibrate the recently landed systems on real decks** — multi-deck intake, the material-divergence field, and the composable-illustration system need real-usage signal, not more mechanism. No pre-emptive thresholds or quotas.
 - **Prompt slimming & cross-tier craft calibration** — the initial prompt-slimming and positive-craft pass trimmed tracked prompt footprint substantially while retaining concise native capability recall; ongoing work calibrates quality across model tiers and improves cache hit rate without sacrificing native depth. The boundary with quality-sacrificing speedups is drawn under Non-goals.
 
 ---
@@ -145,7 +145,7 @@ The Generate PPTX route is built around full control of newly authored shapes, t
 
 **The basic need is actually simple**: if you just need "replace Excel data into fixed positions in a PPT template", have the AI write a few lines of `python-pptx`. You don't need this pipeline.
 
-> **Supported boundaries**: Edit Native PPTX (`edit-native-pptx`) imports an existing deck into a round-trip workspace, references unchanged pages byte-for-byte, and edits only planned pages or overlays. Create Template (`create-template`) derives an internal authored or mirror implementation from the natural-language request and source evidence. Strategist later derives strict/adaptive exporter behavior from the actual template and current content. What remains out of scope is unreviewed, schema-free substitution against arbitrary third-party placeholder systems.
+> **Supported boundaries**: Edit Native PPTX (`edit-native-pptx`) imports an existing deck into a round-trip workspace, references unchanged pages byte-for-byte, and edits only planned pages or overlays. Generate can apply an existing compatible template workspace; Strategist derives strict/adaptive exporter behavior from its prototypes and the current content. Unreviewed, schema-free substitution against arbitrary third-party placeholder systems remains out of scope.
 
 ### Make native PowerPoint charts the default
 

@@ -14,13 +14,13 @@ This English file is the canonical policy source. The [Chinese version](./zh/pro
 
 > **PPT Master is an open-source, chat-driven workflow that lets AI reason the argument into shape first, then design and produce a real, editable PowerPoint — not slide images or a thin editable skin. Its defining axis is native depth: author or preserve more of PowerPoint's own object model, behavior, and reusable structure, release after release.**
 
-The input may be a topic, source material, data, design references, brand assets, or an existing `.pptx`. The main pipeline creates a new deck; other explicit routes and profiles can distill reusable Brand / Style / Layout / Deck workspaces, fill an existing PowerPoint with new content, redesign it, or add native presentation behavior while preserving what their contracts promise to keep.
+The input may be a topic, source material, data, design references, brand assets, an existing template workspace, or a `.pptx`. Generate creates a new deck or redesigns an existing one. Edit Native PPTX fills existing slide designs with new content or adds native presentation behavior while preserving unchanged slides.
 
 That native depth is a direction of travel, not a fixed checklist. PPT Master's north star is to keep converging with PowerPoint itself, narrowing the gap between what an AI can generate and what a skilled user can build by hand. The [PowerPoint ↔ SVG Mapping Guide](./powerpoint-svg-mapping.md) records the current boundary honestly, feature by feature.
 
 In form, PPT Master is a workflow — a "skill" — that runs inside any agent-capable AI tool. It is not a model, a hosted presentation SaaS, or a replacement for PowerPoint. The workflow supplies presentation-specific reasoning, contracts, and quality gates; deterministic tools handle conversion, validation, packaging, and repeatable file operations; the chosen model still sets the quality ceiling.
 
-The primary deliverable is a high-quality PowerPoint draft that the user can present and continue refining, not a sealed final deck. Reusable template workspaces, project sources, design specifications, previews, and validation artifacts are first-class supporting products because they make that deck controllable, reproducible, and reusable.
+The primary deliverable is a high-quality PowerPoint draft that the user can present and continue refining, not a sealed final deck. Project sources, design specifications, previews, and validation artifacts help make that deck reproducible and reusable. Existing template workspaces are optional inputs.
 
 ## 2. Product Thesis
 
@@ -72,7 +72,7 @@ The capability model is broader than one generation pipeline, but deliberately n
 |---|---|
 | Presentation reasoning | Turn a topic or source bundle into an audience-aware message, narrative mode, outline, page plan, and explicit design direction |
 | Native presentation authoring | Create new slide visuals and compile them into a real, natively editable PowerPoint deck |
-| Reusable presentation design | Distill, create, combine, validate, and apply Brand, Style, Layout, and Deck workspaces |
+| Reusable presentation design | Validate, combine, and apply existing Brand, Style, Layout, and Deck workspaces |
 | Existing-deck adaptation | Redesign an existing deck, fill native slide shells with new content, or add native behaviors under distinct preservation contracts |
 | PowerPoint expression | Use images, diagrams, charts, tables, formulas, notes, narration, transitions, and animation when they serve the communication goal |
 | Review and delivery | Preview, inspect, validate, repair, export, read back, and retain enough local project state for later refinement or re-export |
@@ -89,7 +89,7 @@ PPT Master may integrate general-purpose capabilities without becoming a general
 | Images | Decide whether an image is needed and own its role, style, source, placement, provenance, and readiness | A universal image-generation or photo-management platform |
 | Audio | Own speaker notes, voice choice in presentation context, per-slide narration, timing, and PowerPoint embedding | A general audio studio, podcast platform, or speech-provider marketplace |
 | Data visualization | Choose the visual form, preserve values, validate geometry, and expose the editability / fidelity trade-off | A general business-intelligence or spreadsheet product |
-| Templates and brands | Define reusable presentation identity, Master / Layout structure, slots, assets, and composition contracts | Recover historical design intent that is absent from the source file |
+| Templates and brands | Apply reusable presentation identity, Master / Layout structure, slots, assets, and composition contracts declared by existing workspaces | Recover historical design intent that is absent from the source file |
 | PowerPoint editing | Own presentation-specific generation, filling, redesign, and scoped native enhancement | Replace the complete PowerPoint editing surface or support arbitrary OOXML mutation |
 
 Provider diversity may be bundled to preserve openness and practical usability, but provider-specific behavior stays behind stable integration boundaries. The presentation workflow owns selection and output semantics; no individual provider should redefine the product boundary.

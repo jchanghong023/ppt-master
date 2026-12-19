@@ -5,7 +5,7 @@
 | Axis | Layout behavior |
 |---|---|
 | Template kind | `layout`: structure only |
-| Internal creation strategy | AI-derived `standard` / `fidelity` for a new system or `mirror` for validated source materialization; tool provenance, not a user choice — Layout mirror additionally requires a brand-neutral, application-neutral source (otherwise author through `standard` / `fidelity` or create a Deck; removing rules is never mirror) |
+| Workspace provenance | Existing `replication_mode` metadata; `mirror` permits literal reuse under the same brand-neutral and application-neutral boundary |
 | Application planning | Strategist decides literal, structural, or style-only use and any strict/adaptive value |
 | PPTX structure | The workspace is `structured`; the plan decides whether pages compile its structure or use it as visual reference |
 
@@ -13,7 +13,7 @@ The tracked built-in [`layouts_index.json`](./layouts_index.json) maps `layout_i
 
 ## Selection and identity boundary
 
-Selection and installation follow [`routing.md`](../../workflows/routing.md) §7 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md).
+Selection and installation follow [`routing.md`](../../workflows/routing.md) §6 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md).
 
 ## `design_spec.md` contract
 
@@ -46,10 +46,6 @@ page_types: [cover, toc, chapter, content, ending]
 
 ## Structured SVG and slot contract
 
-Every SVG is a complete Slide preview under the contract of [`pptx-structure-interface.md`](../../references/pptx-structure-interface.md) §2; a typed `picture` slot promises no inserted picture, and a typed `chart` / `table` slot is filled by its native-replacement marker, so a deck that uses one exports only with `--native-charts-and-tables` — the generated Slide supplies the content. Use canonical `{{PLACEHOLDER}}` names ([`template-designer.md`](../../references/template-designer.md#4-placeholder-reference-canonical-convention-overridable-per-template)) with a `placeholders:` frontmatter map for overrides. `standard` / `fidelity` author new SVGs and structure; `mirror` preserves source identities, parentage, assignments, placeholder facts, and supported visuals without synthesis; legacy contracts are never upgraded in place, and a flat directory shape alone is not a legacy signal.
+Every SVG is a complete Slide prototype under [`pptx-structure-interface.md`](../../references/pptx-structure-interface.md) §2. A `picture` slot declares a frame, not the final image. A `chart` or `table` slot requires the corresponding native marker and `--native-charts-and-tables` on export. `{{PLACEHOLDER}}` strings are prototype copy; the native binding comes from `data-pptx-placeholder`. A `placeholders:` frontmatter map may document per-prototype token overrides. For the legacy boundary see §3 of the same interface.
 
-## Workspace and creation
-
-`templates/` (spec + prototypes), optional `images/` (`../images/<name>`), optional `icons/imported/`, and `exports/<layout_id>_template_preview.pptx` as review evidence. Official workspaces live in `skills/ppt-master/templates/layouts/<layout_id>/`. Library creation defaults to Git-ignored `skills/ppt-master/templates/local/layouts/<layout_id>/` and its local `layouts_index.json`; project scope uses an initialized `projects/<name>/` root without registration.
-
-Enter [`create-template.md`](../../workflows/create-template.md) (dispatching to [`create-layout.md`](../../workflows/create-template/create-layout.md)), validate with `svg_quality_checker.py --template-mode`, run `template_preview_pptx.py` on request and always for multiple Masters, and in library scope register with `register_template.py <id> --kind layout`. Official maintenance alone adds `--builtin` ([`template-tools.md`](../../scripts/docs/template-tools.md#register_templatepy)). General SVG/PPT rules stay in [`shared-standards-core.md`](../../references/shared-standards-core.md) and [`pptx-structure-interface.md`](../../references/pptx-structure-interface.md); see [`styles/`](../styles/) to combine method and direction with this structure.
+For workspace paths and optional assets, see the parent [`README.md`](../README.md). A Style can supply direction and method alongside a Layout's structure.

@@ -189,10 +189,9 @@ one. This array is diagnostic metadata, not an authoring surface.
 
 | Representation | Contract |
 |---|---|
-| Lossless import SVG | Immutable native payload and preview evidence in the temporary analysis workspace; never editable template source. |
+| Lossless import SVG | Immutable native payload backing in the native round-trip workspace. |
 | Authoring IR bundle | Editable SVG plus model-readable `authoring_summary.json` and tool-only `authoring_manifest.json`. Keep visible intent and document-local `data-pptx-source-ref`, but omit opaque/duplicate carriers. Before hashing, compact safe imported frame/transform coordinates to two decimals. Summary indexes current files; manifest owns source paths/hashes and stays outside model context. |
-| `standard` / `fidelity` output | Use §1.5 compact presets; never transplant opaque payload or source topology. |
-| `mirror` output | Template_Designer reviews/authors the compact parsed IR; materialization validates refs/graph and publishes that tree without restoring visible lossless subtrees. Recover only supported non-visible semantics; expand fixed Master/Layout wrappers without changing ownership or intended presentation. |
+| Existing `mirror` template prototype | Complete Slide SVG with inherited context and explicit layer ownership. Retain its native records and execution sidecars during application; the editable round-trip IR is not a template prototype. |
 
 **Model-facing page-coordinate precision** (the canonical checker reports
 over-precision as an advisory warning):
@@ -204,7 +203,7 @@ over-precision as an advisory warning):
 | `translate(...)`, `rotate(... cx cy)`, and `matrix(... e f)` | Translation/center values use at most two decimals; keep angle and matrix `a b c d` unchanged. |
 | Protected values | Never compact path/points geometry, crop/nested-`viewBox` ratios, gradient offsets, opacity, scale, canonical preset frames, or lossless/tool-side frames. |
 
-**Authoring source refs**: `data-pptx-source-ref` is create-template IR-only
+**Authoring source refs**: `data-pptx-source-ref` is authoring-IR-only
 and unique per document. Tools resolve it through that document's
 `authoring_manifest.json`; models never read the manifest. Extract/re-inline
 preserves the ref and vector inventory mapping. Final templates and

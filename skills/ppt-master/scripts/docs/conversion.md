@@ -371,10 +371,7 @@ workspace is exported again.
 For Office pictures that carry both a raster compatibility preview on
 `a:blip` and an editable SVG relationship in `asvg:svgBlip`, import resolves
 the SVG relationship first. The raster relationship is used only when the SVG
-relationship or media part cannot be read. The template manifest uses the same
-relationship preference for asset identity; its existing missing-media gate
-remains strict rather than silently treating the raster preview as the
-template's canonical asset.
+relationship or media part cannot be read.
 
 Supported `a:hlinkClick` on shape/picture `p:cNvPr` and text `a:rPr` becomes
 the shared SVG `<a href>` form for absolute external URIs and source-roster

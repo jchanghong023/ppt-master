@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests for mirror asset paths, hyperlinks, and import authoring hashes.
+"""Regression coverage for native PPTX round-trip import authoring hashes.
 
 Usage:
     cd skills/ppt-master/scripts && python3 -m unittest tests.test_mirror_windows_paths
@@ -10,11 +10,8 @@ Dependencies:
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
-import io
 import json
-import nturl2path
 import struct
 import sys
 import tempfile
@@ -22,28 +19,19 @@ import unittest
 import zipfile
 import zlib
 from pathlib import Path
-from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
-import mirror_template_materialize as mirror  # noqa: E402
-import pptx_template_import  # noqa: E402
-from mirror_template_materialize import (  # noqa: E402
-    MirrorMaterializationError,
-    materialize_mirror_template,
-)
 from pptx_to_svg import convert_pptx_to_svg  # noqa: E402
 from pptx_to_svg.converter import ConvertOptions  # noqa: E402
-from resource_paths import resolve_external_image_reference  # noqa: E402
 from svg_authoring_view import (  # noqa: E402
     AUTHORING_MANIFEST_NAME,
     SOURCE_REF_ATTRIBUTE,
     semantic_subtree_sha256,
 )
-from svg_quality.checker import SVGQualityChecker  # noqa: E402
 from svg_to_pptx import create_pptx_with_native_svg  # noqa: E402
 
 SVG_NS = "http://www.w3.org/2000/svg"
@@ -67,7 +55,7 @@ def _valid_png_bytes() -> bytes:
     )
 
 
-def _build_fixture_pptx(root: Path, *, with_soft_break: bool = True) -> Path:
+def _build_fixture_pptx(root: Path) -> Path:
     """Create a real PPTX with a bitmap, duplicate gradients, hyperlink, and a:br."""
     images_dir = root / "src_images"
     images_dir.mkdir(parents=True, exist_ok=True)
@@ -108,42 +96,32 @@ def _build_fixture_pptx(root: Path, *, with_soft_break: bool = True) -> Path:
     if not ok:
         raise RuntimeError("Failed to create fixture PPTX")
 
-    if with_soft_break:
-        # Inject an explicit <a:br/> inside the second gradient-filled shape so
-        # defs deduplication rewrites its fill reference in authoring-svg.
-        with zipfile.ZipFile(pptx_path, "r") as zin:
-            entries = {name: zin.read(name) for name in zin.namelist()}
-        slide_root = ET.fromstring(entries["ppt/slides/slide1.xml"])
-        shapes = slide_root.findall(f".//{{{P_NS}}}sp")
-        target_shape = None
-        for shape in shapes:
-            if shape.find(f".//{{{A_NS}}}gradFill") is not None:
-                target_shape = shape
-        if target_shape is None:
-            raise RuntimeError("Expected gradient-filled shape in fixture PPTX")
-        for old_body in list(target_shape.findall(f"{{{P_NS}}}txBody")):
-            target_shape.remove(old_body)
-        tx_body = ET.SubElement(target_shape, f"{{{P_NS}}}txBody")
-        ET.SubElement(tx_body, f"{{{A_NS}}}bodyPr")
-        ET.SubElement(tx_body, f"{{{A_NS}}}lstStyle")
-        para = ET.SubElement(tx_body, f"{{{A_NS}}}p")
-        run1 = ET.SubElement(para, f"{{{A_NS}}}r")
-        ET.SubElement(run1, f"{{{A_NS}}}rPr", {"lang": "en-US", "sz": "1800"})
-        t1 = ET.SubElement(run1, f"{{{A_NS}}}t")
-        t1.text = "Line One"
-        ET.SubElement(para, f"{{{A_NS}}}br")
-        run2 = ET.SubElement(para, f"{{{A_NS}}}r")
-        ET.SubElement(run2, f"{{{A_NS}}}rPr", {"lang": "en-US", "sz": "1800"})
-        t2 = ET.SubElement(run2, f"{{{A_NS}}}t")
-        t2.text = "Line Two"
-        entries["ppt/slides/slide1.xml"] = ET.tostring(
-            slide_root,
-            encoding="utf-8",
-            xml_declaration=True,
-        )
-        with zipfile.ZipFile(pptx_path, "w", compression=zipfile.ZIP_DEFLATED) as zout:
-            for name, payload in entries.items():
-                zout.writestr(name, payload)
+    # Inject a text break so the compact projection must refresh object hashes.
+    with zipfile.ZipFile(pptx_path, "r") as zin:
+        entries = {name: zin.read(name) for name in zin.namelist()}
+    slide_root = ET.fromstring(entries["ppt/slides/slide1.xml"])
+    shape = next(
+        shape for shape in slide_root.iter(f"{{{P_NS}}}sp")
+        if shape.find(f".//{{{A_NS}}}gradFill") is not None
+    )
+    for old_body in list(shape.findall(f"{{{P_NS}}}txBody")):
+        shape.remove(old_body)
+    tx_body = ET.SubElement(shape, f"{{{P_NS}}}txBody")
+    ET.SubElement(tx_body, f"{{{A_NS}}}bodyPr")
+    ET.SubElement(tx_body, f"{{{A_NS}}}lstStyle")
+    para = ET.SubElement(tx_body, f"{{{A_NS}}}p")
+    for text in ("Line One", "Line Two"):
+        if len(para):
+            ET.SubElement(para, f"{{{A_NS}}}br")
+        run = ET.SubElement(para, f"{{{A_NS}}}r")
+        ET.SubElement(run, f"{{{A_NS}}}rPr", {"lang": "en-US", "sz": "1800"})
+        ET.SubElement(run, f"{{{A_NS}}}t").text = text
+    entries["ppt/slides/slide1.xml"] = ET.tostring(
+        slide_root, encoding="utf-8", xml_declaration=True,
+    )
+    with zipfile.ZipFile(pptx_path, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+        for name, payload in entries.items():
+            zout.writestr(name, payload)
     return pptx_path
 
 
@@ -181,104 +159,11 @@ def _assert_manifest_hashes_fresh(
                 )
 
 
-class MirrorAssetPathAndImportHashTests(unittest.TestCase):
-    def test_import_materialize_and_check_with_hash_dir_link_and_defs_dedup(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp) / "my#project 100% real"
-            base.mkdir(parents=True)
-            pptx_path = _build_fixture_pptx(base, with_soft_break=True)
-
-            import_ws = base / "import_ws"
-            with (
-                patch.object(
-                    sys,
-                    "argv",
-                    [
-                        "pptx_template_import.py",
-                        str(pptx_path),
-                        "-o",
-                        str(import_ws),
-                        "--inheritance-mode",
-                        "both",
-                    ],
-                ),
-                contextlib.redirect_stdout(io.StringIO()),
-            ):
-                exit_code = pptx_template_import.main()
-            self.assertEqual(exit_code, 0)
-
-            # Verify extract_directory actually deduplicated the second gradient inside slide:3.
-            authored_text = (import_ws / "authoring-svg" / "slide_01.svg").read_text(
-                encoding="utf-8"
-            )
-            self.assertIn("url(#ggrad1)", authored_text)
-            self.assertNotIn("url(#ggrad2)", authored_text)
-            _assert_manifest_hashes_fresh(self, import_ws / "authoring-svg")
-            _assert_manifest_hashes_fresh(self, import_ws / "authoring-svg-flat")
-
-            template_ws = base / "template_ws"
-            report = materialize_mirror_template(
-                import_ws,
-                template_ws,
-                kind="deck",
-            )
-            self.assertEqual(report["packaged_asset_count"], 1)
-            self.assertEqual(report["warnings"], [])
-            self.assertEqual(report["restoration"]["fallback_refs"], 0)
-
-            exec_manifest = json.loads(
-                (template_ws / "templates" / "template_execution_manifest.json")
-                .read_text(encoding="utf-8")
-            )
-            self.assertTrue(exec_manifest["source_geometry_unchanged"])
-
-            slide_svg = template_ws / "templates" / "001_cover.svg"
-            slide_root = ET.parse(slide_svg).getroot()
-
-            # Single-letter URI scheme hyperlinks must survive materialization untouched.
-            links = [
-                elem.get("href")
-                for elem in slide_root.iter(f"{{{SVG_NS}}}a")
-            ]
-            self.assertIn("x://open/slide", links)
-
-            # Published image href must satisfy the shared resource contract and checker.
-            images = list(slide_root.iter(f"{{{SVG_NS}}}image"))
-            self.assertEqual(len(images), 1)
-            image_href = images[0].get("href") or ""
-            self.assertTrue(image_href.startswith("../images/"))
-            self.assertNotIn("?", image_href)
-            self.assertNotIn("#", image_href)
-            self.assertIsNotNone(
-                resolve_external_image_reference(
-                    slide_svg.parent,
-                    image_href,
-                    project_root=template_ws,
-                )
-            )
-
-            checker = SVGQualityChecker(template_mode=True)
-            check_result = checker.check_file(slide_svg)
-            self.assertEqual(check_result["errors"], [])
-
-            # Subsequent external edit to an authoring SVG must still flip provenance to False.
-            authoring_slide = import_ws / "authoring-svg" / "slide_01.svg"
-            authoring_slide.write_text(
-                authoring_slide.read_text(encoding="utf-8") + "<!-- edited -->\n",
-                encoding="utf-8",
-            )
-            edited_template_ws = base / "template_ws_edited"
-            materialize_mirror_template(import_ws, edited_template_ws, kind="deck")
-            edited_manifest = json.loads(
-                (edited_template_ws / "templates" / "template_execution_manifest.json")
-                .read_text(encoding="utf-8")
-            )
-            self.assertFalse(edited_manifest["source_geometry_unchanged"])
-
+class RoundtripAuthoringHashTests(unittest.TestCase):
     def test_roundtrip_import_refreshes_authoring_manifest_hashes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            pptx_path = _build_fixture_pptx(base, with_soft_break=True)
+            pptx_path = _build_fixture_pptx(base)
             roundtrip_ws = base / "roundtrip_ws"
             convert_pptx_to_svg(
                 pptx_path,
@@ -290,114 +175,3 @@ class MirrorAssetPathAndImportHashTests(unittest.TestCase):
             )
             _assert_manifest_hashes_fresh(self, roundtrip_ws / "authoring-svg-flat")
 
-    def test_image_query_fragment_and_special_filename_pass_checker_after_packaging(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            pptx_path = _build_fixture_pptx(base, with_soft_break=False)
-            import_ws = base / "import_ws"
-            with (
-                patch.object(
-                    sys,
-                    "argv",
-                    [
-                        "pptx_template_import.py",
-                        str(pptx_path),
-                        "-o",
-                        str(import_ws),
-                        "--inheritance-mode",
-                        "layered",
-                    ],
-                ),
-                contextlib.redirect_stdout(io.StringIO()),
-            ):
-                self.assertEqual(pptx_template_import.main(), 0)
-
-            # Rename imported image to contain '#' and append query/fragment to href.
-            images = list((import_ws / "images").glob("*"))
-            self.assertEqual(len(images), 1)
-            special_image = images[0].with_name("a#b.png")
-            images[0].rename(special_image)
-            authoring_slide = import_ws / "authoring-svg" / "slide_01.svg"
-            content = authoring_slide.read_text(encoding="utf-8")
-            old_ref = f"../images/{images[0].name}"
-            self.assertIn(old_ref, content)
-            authoring_slide.write_text(
-                content.replace(old_ref, "../images/a%23b.png?v=1#top"),
-                encoding="utf-8",
-            )
-
-            template_ws = base / "template_ws"
-            report = materialize_mirror_template(import_ws, template_ws, kind="deck")
-            self.assertEqual(report["packaged_asset_count"], 1)
-
-            slide_svg = template_ws / "templates" / "001_cover.svg"
-            slide_root = ET.parse(slide_svg).getroot()
-            image_elem = slide_root.find(f".//{{{SVG_NS}}}image")
-            self.assertIsNotNone(image_elem)
-            self.assertEqual(image_elem.get("href"), "../images/a%23b.png")
-            self.assertEqual(
-                resolve_external_image_reference(
-                    slide_svg.parent,
-                    image_elem.get("href") or "",
-                    project_root=template_ws,
-                ),
-                (template_ws / "images" / "a#b.png").resolve(),
-            )
-            checker = SVGQualityChecker(template_mode=True)
-            self.assertEqual(checker.check_file(slide_svg)["errors"], [])
-
-    def test_windows_drive_uri_and_non_local_boundaries_cross_platform(self) -> None:
-        # Single-letter URI schemes and non-ASCII prefixes are never Windows drives.
-        self.assertTrue(mirror._is_windows_drive_path("C:/Users/demo/images/logo.png"))
-        self.assertTrue(mirror._is_windows_drive_path("D:\\work\\images\\logo.png"))
-        self.assertFalse(mirror._is_windows_drive_path("x://open/slide"))
-        self.assertFalse(mirror._is_windows_drive_path("中:/images/logo.png"))
-        self.assertFalse(mirror._is_windows_drive_path("C:relative/logo.png"))
-        self.assertFalse(mirror._is_windows_drive_path("file:///C:/Users/demo/logo.png"))
-        self.assertFalse(mirror._is_windows_drive_path("https://example.com/logo.png"))
-
-        # Exercise Windows file:///C:/, file://localhost/C:/, and UNC decoding on any OS.
-        captured: list[str] = []
-
-        class _FakePath:
-            def __init__(self, raw: str) -> None:
-                self.raw = raw
-                captured.append(raw)
-
-            def is_file(self) -> bool:
-                return False
-
-            def resolve(self) -> "_FakePath":
-                return self
-
-        with (
-            patch.object(mirror.os, "name", "nt"),
-            patch.object(mirror, "url2pathname", nturl2path.url2pathname),
-            patch.object(mirror, "Path", _FakePath),
-        ):
-            self.assertEqual(
-                mirror._local_asset_path("file:///C:/Users/my%23dir/logo.png", Path(".")).raw,
-                "C:\\Users\\my#dir\\logo.png",
-            )
-            self.assertEqual(
-                mirror._local_asset_path("file://localhost/C:/Users/demo/logo.png", Path(".")).raw,
-                "C:\\Users\\demo\\logo.png",
-            )
-            self.assertEqual(
-                mirror._local_asset_path("file://server/share/logo.png", Path(".")).raw,
-                "\\\\server\\share\\logo.png",
-            )
-            self.assertEqual(
-                mirror._local_asset_path("C:/Users/demo/logo.png?v=1#top", Path(".")).raw,
-                "C:/Users/demo/logo.png",
-            )
-            self.assertIsNone(
-                mirror._local_asset_path("x://open/slide", Path("."))
-            )
-
-        # On POSIX, remote file:// URIs and Windows drive paths must be rejected explicitly.
-        with patch.object(mirror.os, "name", "posix"):
-            with self.assertRaises(MirrorMaterializationError):
-                mirror._local_asset_path("file://server/share/logo.png", Path("."))
-            with self.assertRaises(MirrorMaterializationError):
-                mirror._local_asset_path("C:/Users/demo/logo.png", Path("."))

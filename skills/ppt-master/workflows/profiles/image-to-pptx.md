@@ -12,7 +12,7 @@ description: Quick-only Generate profile for reconstructing one or more source i
 
 **Hard rule — Quick only**: always load [`quick-generate.md`](./quick-generate.md), never `generate-pptx.md`, without the user saying "Quick"; skip Strategist, Confirm UI, template selection, Design Spec, lock, and the Default gate cadence. The main agent decides the reconstruction, prepares all resources, authors SVG (each page starts from the `image_ocr.py text-layer` page, finished by hand), runs Quick's checker gates, and exports.
 
-**Hard rule — source surface, not template application**: stay in Quick free design; never install or apply a Brand/Style/Layout/Deck workspace — it would compete with the canonical page geometry. A reusable-system request routes to Create Template.
+**Hard rule — source surface, not template application**: stay in Quick free design; never install or apply a Brand/Style/Layout/Deck workspace — it would compete with the canonical page geometry.
 
 ---
 
@@ -23,7 +23,6 @@ description: Quick-only Generate profile for reconstructing one or more source i
 | Image files represent pages that must become a final editable PPTX | This profile + Quick |
 | One file contains several clearly separated slide frames | Split into the ordered roster first, then reconstruct each frame |
 | Images are ordinary content assets or inspiration for a new deck | Ordinary Generate |
-| Images should define a reusable workspace | [`create-template.md`](../create-template.md) |
 | A semantic source PPTX exists and only its layout should improve | [`beautify-pptx.md`](./beautify-pptx.md) |
 
 **Hard rule — mutually exclusive fidelity profiles**: Image to PPTX and Beautify never compose — Beautify preserves semantic PPTX content while redesigning layout; this profile preserves a rendered surface while rebuilding object and image-layer boundaries.

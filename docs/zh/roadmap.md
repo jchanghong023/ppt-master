@@ -12,7 +12,7 @@
 
 项目的主轴是**原生深度**：逐版本创作或保留更多 PowerPoint 自身的对象模型、行为与可复用结构——持续向 PowerPoint 本身靠拢。完整论述见[项目定位章程](./project-positioning.md)；[PowerPoint ↔ SVG 映射指南](./powerpoint-svg-mapping.md)逐特性诚实记录当前边界。
 
-这条主轴今天体现为三条显式产物路线：**Generate PPTX** 通过受约束的 SVG → DrawingML 创作全新设计的页面；**Create Template** 产出可复用的 Brand / Style / Layout / Deck 模板工作区；**Edit Native PPTX** 把既有 deck 导入保留来源的 round-trip 工作区，只编辑计划中的页面或叠加内容。
+这条主轴今天体现为两条路线：**Generate PPTX** 通过受约束的 SVG → DrawingML 创作新页面，可自由设计或应用已有的兼容模板工作区；**Edit Native PPTX** 把既有文稿导入保留来源的 round-trip 工作区，只编辑计划中的页面或叠加内容。
 
 ---
 
@@ -104,7 +104,7 @@
 
 明确在做或下一步要做，不承诺时间窗口。
 
-- **在真实 deck 上校准新落地的体系** — 多 deck 合并 intake、材料发散度、可组合插画体系、结构化模板创作均已上线；它们现在需要的是真实使用信号，而不是更多机制。不预先加机械阈值或配额。
+- **在真实文稿上校准新落地的体系** — 多 deck 合并 intake、材料发散度、可组合插画体系需要真实使用反馈，而不是更多机制。不预先加机械阈值或配额。
 - **Prompt 精简与跨档位模型校准** — 首轮大规模 prompt 减负与正向工艺解锁已落地，在显著压缩 token 占用的同时保留精简的原生能力召回入口；后续持续按不同档位模型校准成稿质量并提升缓存命中率。与「纯速度优化」的边界见下方「明确不做」。
 
 ---
@@ -145,7 +145,7 @@ Generate PPTX 路线围绕完全可控的新形状、文字与版式创作。结
 
 **基础诉求其实很简单**：如果只是「固定位置替换 Excel 数据到 PPT 模板」，直接让 AI 写一段 `python-pptx` 脚本即可，几行代码搞定，不需要本项目这套管线。
 
-> **已支持边界**：Edit Native PPTX（`edit-native-pptx`）把既有 deck 导入 round-trip 工作区，逐字节引用未改页面，只编辑计划中的页面或叠加内容；Create Template（`create-template`）根据自然语言请求和来源证据，在内部推导重新创作或 mirror 物化实现；Strategist 再根据真实模板和当前内容推导 strict/adaptive 导出行为。仍不做未经审查、没有契约的任意第三方 placeholder 全自动替换。
+> **已支持边界**：Edit Native PPTX（`edit-native-pptx`）把已有文稿导入 round-trip 工作区，逐字节引用未改页面，只编辑计划中的页面或叠加内容。Generate 可以应用已有的兼容模板工作区，由 Strategist 根据已有原型与当前内容推导 strict/adaptive 导出行为。仍不做未经审查、没有契约的任意第三方占位符全自动替换。
 
 ### 把原生 PowerPoint 图表设为默认路线
 

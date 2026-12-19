@@ -371,23 +371,19 @@ Quick 省略独立规划阶段，但仓库没有文档化的测量或保证表�
 
 如果用户说法含糊，比如「把这份 PPT 做得更专业一点」「优化一下这个 deck」，AI 应先问一句：**要保留原页数、页序和每页文字，只做美化；还是把 PPT 当素材，重新梳理成一份新故事？**
 
-还有一条正交的路：如果你不是要现在产出一份 deck，而是想把这套设计**收成可复用模板**供以后反复用，走 **create-template**（见下面「如何制作自定义模板」）。
-
 ---
 
 ## Q: 我已经有一份做好的 `.pptx`，能不能复用它的设计、只填新内容？
 
 可以——这就是 **Edit Native PPTX** 路线，独立于 Generate。把现成的 `.pptx` 连同素材（或一个主题）给 AI，说「套模板 / 把这些填回去」。它会把 deck 导入 `projects/` 下保留来源的 round-trip 工作区，把来源页面当作原生页面库，并在编辑选中内容前选择、重排、重复或省略页面。
 
-未改的输出页面会被引用并逐字节恢复；在编辑过的页面上，未改对象恢复为原生形态，只有改过的对象会重建。`page_plan.json` 中有序的 `pages` 清单使用 `source_slide` 和可选的复制 `svg` 文件名选择、重排、重复或省略来源页面。讲稿、旁白、计时和转场都作为保留页面上的叠加内容。一份 deck 的页面结构本身承载着逻辑（总分、对比、递进），所以应挑选结构本就契合内容的页面，而不是硬塞进去。若源页面库缺少所需的新结构，请走普通 Generate，或先 Create Template、再从产出的工作区 Generate。完整步骤：[Edit Native PPTX 工作流](../../skills/ppt-master/workflows/edit-native-pptx.md)。
+未改的输出页面会被引用并逐字节恢复；在编辑过的页面上，未改对象恢复为原生形态，只有改过的对象会重建。`page_plan.json` 中有序的 `pages` 清单使用 `source_slide` 和可选的复制 `svg` 文件名选择、重排、重复或省略来源页面。讲稿、旁白、计时和转场都作为保留页面上的叠加内容。优先挑选结构本就契合新内容的页面。如果需要新结构，可以走普通 Generate，把 PPTX 当作源材料而非模板工作区。完整步骤：[Edit Native PPTX 工作流](../../skills/ppt-master/workflows/edit-native-pptx.md)。
 
 ---
 
 ## Q: 内容填到了意料之外的位置——怎么查看 PPT Master 到底识别到了什么？
 
-Edit Native PPTX 与 Create Template 都会在开始创作前写出可读清单，用它确认识别到的页面和对象。
-
-**Edit Native PPTX**：
+Edit Native PPTX 会在编辑前写出清单。可以用它确认识别到的页面和对象：
 
 ```bash
 python3 skills/ppt-master/scripts/pptx_to_svg.py <deck.pptx> \
@@ -396,30 +392,7 @@ python3 skills/ppt-master/scripts/pptx_to_svg.py <deck.pptx> \
 
 `authoring-svg-flat/authoring_summary.json` 会列出来源页面清单，以及逐页文字、图片、矢量、placeholder 和 source-reference 数量；只打开确实要判断或编辑的紧凑 SVG 页面。
 
-**Create Template**：
-
-```bash
-python3 skills/ppt-master/scripts/pptx_template_import.py <deck.pptx> --manifest-only -o <workspace>
-```
-
-`manifest.json` 逐页报告 layout / master 路径、占位符（`type`、`idx`、`semanticRole`、`shapeName`）、图片资源、文字数量与页面类型；`native_structure.json` 另外给出源结构评估。`--manifest-only` 跳过 SVG 导出，只是查看时开销很小。
-
-注意 Create Template 产出的是可复用的模板工作区，而不是填好内容的 deck：后续页面由 Generate 重新创作，因此源文件的正文与备注不会被搬运过去。如果你预期可用的某个图形没有出现在上述报告里，这才是值得写进 issue 的具体事实。
-
----
-
-## Q: 能把企业 `.pptx` 提炼成可复用工作区吗？应该选哪一种 kind？
-
-可以，但必须显式请求 `/create-template`。一份完整的来源 deck 本身不自动等于 `Deck`；应按真正要复用的合同选择：
-
-| Kind | 要复用的合同 |
-|---|---|
-| **Brand** | 只复用身份：颜色、字体、Logo、语调和图标语言；没有页面 roster |
-| **Style** | 复用沟通方法和视觉默认值，不携带身份真值、页面原型或原生结构 |
-| **Layout** | 复用品牌中立、应用中立的 Master / Layout / slot 结构 |
-| **Deck** | 复用反复出现的演示应用，或把企业身份与结构整合在一起；同时拥有身份、结构和 SVG roster |
-
-Create Template 会先确认简报，再写入已注册、可发现的 `library` 工作区，或一个不注册的已初始化 `project` 工作区。后续 Generate 应传产出的工作区根目录，而不是来源 `.pptx` 或其内层 `templates/` 目录。详见 [Create Template 路线](../../skills/ppt-master/workflows/create-template.md)与[模板指南](./templates-guide.md)。
+如果清单里缺少你要编辑的对象，提交问题时请附上清单，并注明来源页和对象。
 
 ---
 
@@ -429,37 +402,9 @@ Create Template 会先确认简报，再写入已注册、可发现的 `library`
 
 ---
 
-## Q: 如何制作自定义模板？
+## Q: 只有设计参考，没有兼容的模板工作区，怎么办？
 
-想把自己喜欢的 PPT 模板制作成 PPT Master 可调用的模板？按以下步骤操作：
-
-**第一步 — 准备参考材料**
-
-**最推荐的方式是直接给原始 `.pptx` 文件**。PPT Master 会提取包内实际存在且受支持的主题色、字体、Master/Layout、placeholder type/idx、原生形状信息和可复用图片资源。`standard` 与 `fidelity` 把完整来源清单作为证据，重新设计 SVG roster 和新的 Master/Layout/slot 系统，不保留、也不蒸馏来源拓扑。`mirror` 则为每张来源 Slide 输出一个原型，并只把这组 Slide 可达的 Layout/Master 事实物化到新工作区，不做语义归纳或缺口补造；未引用的来源 Layout/Master 只保留为分析证据，不进入 mirror 输出。由于结构层禁止 `<g>`，来源 Master/Layout 的 group wrapper 只允许机械展开成直接原子。
-
-完整导入 SVG 可以保留原生形状 metadata、隐藏 carrier 和预览指纹；这份无损表示作为来源/包证据保持不可变。模板创建使用带文档内 source ref 和紧凑路径/hash manifest 的轻量可编辑 IR。`standard` / `fidelity` 创作项目规范化 SVG，只有精确匹配已登记 preset 时才使用 compact authored-preset 组。Mirror 把审阅后的当前 IR 发布为可见树；source ref 只用于校验身份并恢复受支持的不可见语义，绝不用于回填普通可见的无损子树。不支持或已修改的对象保留 SVG fallback。
-
-没有源 PPTX 时，也可以提供关键页面类型的截图——封面、目录、章节、内容和结尾——但此时几何、字体和继承关系只能根据画面推断。这里提取的是可复用模板系统；如果目标是把每个页面画面还原成分层可编辑输出页，应改用图片还原为 PPTX（`image-to-pptx`）。
-
-**第二步 — 让 AI 创建模板**
-
-使用支持 Agent 的 AI 工具（Claude Code、Codex 等），要求它使用 **PPT Master 的 `/create-template` 工作流**，将这些参考材料转换成模板。提供的信息越详细，效果越好，例如：
-
-- 模板名称和适用场景（如政府汇报、高端咨询、产品宣讲等）
-- 期望的风格基调和配色（如"现代克制、深蓝主色调"）
-- 类别偏好（`brand` 品牌 / `general` 通用 / `scenario` 场景 / `government` 政务 / `special` 特殊）
-- 画布格式（默认 16:9，如需其他格式请注明）
-- 输出范围：进入索引的 `library`（默认）或一个已经初始化的 `project`；两者共享同一 spec schema 和素材路由，library 使用裸 spec，project 使用限定名 spec
-
-不需要一次提供所有细节——AI 代理会通过对话追问补齐缺失信息（输出范围、模板 ID、主题模式等）。
-
-**第三步 — 等待完成**
-
-AI 代理会自动完成后续工作——分析参考、写入 kind 专属规范，仅为 Layout/Deck 构建结构定义，并验证工作区。Brand/Style 不生成预览 PPTX；Layout/Deck 可按请求生成 `exports/<id>_template_preview.pptx`，多 Master 时必须生成。两种范围都要求 `templates/`；Brand/Layout/Deck 可使用包自有 `images/` 和 `icons/`，Style 只贡献自己的 Design Spec。`library` 在 `skills/ppt-master/templates/local/<kind>/<id>/` 写入裸 `templates/design_spec.md` 并注册到本地索引；`project` 在 `projects/<name>/` 写入 `templates/design_spec.<kind>.<id>.md` 并跳过注册，四种 kind 均可各自共存一份；Layout 与 Deck 同时存在时，Layout 拥有有效 SVG roster。空的可选目录直接省略。把这个工作区 root 交给 Step 3 时，项目 root 会原子贡献其中全部 spec，安装不会复制 `exports/`。旧平铺或语义旧包只能作为参考输入，必须通过 `create-template` 重建为当前工作区后才能被 Generate 选择。
-
-个人 `templates/local/` 库由 Git 忽略，模板与索引不会和仓库更新冲突。`update_repo.py` 也会把旧版本注册进内置索引的个人模板自动迁入 `local/`；遇到冲突或官方条目被修改时，会保留原状。
-
-> **提示**：对风格和使用场景描述得越具体，生成的模板就越符合你的预期。
+在生成请求里说明想要的风格并附上参考材料。这些信息是当前文稿的设计说明，不会选中工作区。要复用已有的兼容工作区，请按[模板指南](./templates-guide.md)选择模板或提供精确根目录。
 
 ---
 

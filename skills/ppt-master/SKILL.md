@@ -3,10 +3,10 @@ name: ppt-master
 disable-model-invocation: true
 description: >
   AI-driven presentation workflow for generating editable PPTX decks and slides,
-  reconstructing page visuals, creating reusable Brand/Style/Layout/Deck
-  workspaces, filling native PPTX templates, and enhancing finished PPTX files.
+  reconstructing page visuals, applying existing template workspaces, filling
+  native PPTX templates, and enhancing finished PPTX files.
   Use when the user asks to create, generate, reconstruct, regenerate, beautify,
-  redesign, template, fill, or enhance a presentation, PPT, PPTX, slide deck, or
+  redesign, fill, or enhance a presentation, PPT, PPTX, slide deck, or
   courseware — including adding narration or animation to one — requests a
   presentation-authored narrated/self-running video, or mentions ppt-master.
 metadata:
@@ -39,7 +39,6 @@ Each route owns its procedure.
 | Generate PPTX — Beautify | [`workflows/profiles/beautify-pptx.md`](workflows/profiles/beautify-pptx.md) (explicit Quick → Quick; else Default) |
 | Generate PPTX — ordinary Default | [`workflows/generate-pptx.md`](workflows/generate-pptx.md) |
 | Generate PPTX — ordinary explicit Quick | [`workflows/profiles/quick-generate.md`](workflows/profiles/quick-generate.md) |
-| Create Template | [`workflows/create-template.md`](workflows/create-template.md) |
 | Edit Native PPTX | [`workflows/edit-native-pptx.md`](workflows/edit-native-pptx.md) |
 
 **Hard rule — selected authority only**: never load a second top-level route or both Default and Quick runtimes. Image to PPTX and Beautify are mutually exclusive.

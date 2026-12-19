@@ -13,21 +13,21 @@ Brand, Style, Layout, and Deck are independent kinds, not stages of one inherita
 
 PowerPoint package objects are compilation targets, not kinds: Theme values and identity assets project from resolved identity rules (Brand, Deck, or the current project); Layout rules project into Master/Layout/Placeholder topology, semantic text roles, and spatial behavior; Deck combines both with descriptive application context and actual prototypes; Style guides method and expression without creating a package object or overriding resolved identity. Downstream planning decides which prototypes and content to use and records the exporter values, so one compiled Master may hold both structural geometry and brand visuals under separately owned rules.
 
-New workspaces enter [`Create Template`](../workflows/create-template.md), which dispatches exactly one child ([`Create Brand`](../workflows/create-template/create-brand.md), [`Create Style`](../workflows/create-template/create-style.md), [`Create Layout`](../workflows/create-template/create-layout.md), [`Create Deck`](../workflows/create-template/create-deck.md)). Selection and installation follow [`routing.md`](../workflows/routing.md) §7 and [`apply-template-workspace`](../workflows/stages/apply-template-workspace.md).
+Use [`routing.md`](../workflows/routing.md) §6 to find an existing workspace and [`apply-template-workspace`](../workflows/stages/apply-template-workspace.md) to install the selected root.
 
-Official workspaces live in `templates/<kind_dir>/<id>/` with tracked indexes above. Create Template defaults to Git-ignored `templates/local/<kind_dir>/<id>/` and its local `<kind_dir>_index.json`. Only built-in maintenance uses `--builtin`; see [`template-tools.md`](../scripts/docs/template-tools.md#register_templatepy).
+Built-in workspaces live in `templates/<kind_dir>/<id>/` with the tracked indexes above. Default Generate also discovers existing local workspaces from optional `templates/local/<kind_dir>/<kind_dir>_index.json` files. Supply the exact root of an unindexed workspace; Quick uses supplied exact roots without catalog discovery.
 
 ## Orthogonal contracts
 
 | Axis | Values | Meaning |
 |---|---|---|
 | Template kind | `brand` / `style` / `layout` / `deck` | Which reusable contract the package owns |
-| Selection source | `library` / `explicit` | Discovery provenance only (index-derived root vs exact unregistered root); no semantic effect |
-| Internal creation strategy | `standard` / `fidelity` / `mirror` | AI-derived Create Layout/Deck implementation (author a compact or broad roster, or materialize validated source facts); persisted for tools, never a user choice |
-| Internal application plan | `template_reuse_scope` plus optional `template_adherence` | Strategist-derived literal, structural, or style-only use and strict/adaptive exporter behavior |
+| Selection source | `library` / `explicit` | Discovery provenance only (index-derived root vs exact unindexed root); no semantic effect |
+| Workspace provenance | `replication_mode: standard` / `fidelity` / `mirror` | Existing Layout/Deck metadata; `mirror` permits literal reuse but does not select it |
+| Internal application plan | `template_reuse_scope` plus optional `template_adherence` | Literal, structural, or style-only use and strict/adaptive exporter behavior |
 | PPTX structure | `flat` / `structured` | Plans using template structure compile declared Masters and Layouts; Style-only, style-scope, brand-only, and free design stay Slide-local; a Style beside Layout/Deck never changes the structure plan |
 
-Never use these axes as synonyms or expose them as a mode matrix; a mirror-created deck is an ordinary reusable `deck` and forces no future page count or order.
+Never use these axes as synonyms or expose them as a mode matrix; the existing template roster does not determine the generated deck's page count or order.
 
 ## Workspace contract
 

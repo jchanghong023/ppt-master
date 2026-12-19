@@ -13,9 +13,8 @@ The source becomes a `pptx_to_svg.py --roundtrip` workspace: compact editable SV
 | Fill a raw PPTX template with new content, keep its design; add notes / narration / auto-advance / transitions; rewrite some pages and keep the rest; drop, reorder, or repeat pages without redesign | This route |
 | Regenerate every page with a new visual design (1:1) | Generate PPTX, [`beautify-pptx`](./profiles/beautify-pptx.md) |
 | Redesign the pages, or split / merge / re-outline into a newly designed deck | Generate PPTX, PPTX as source material |
-| Create a reusable brand / style / layout / deck asset | [`create-template`](./create-template.md) |
 
-**Hard rule — no Generate pipeline**: never run `pptx_template_import.py`, `project_manager.py init`, or `finalize_svg.py`, and never create `svg_output/`; the round-trip workspace is the project and `svg_to_pptx.py --roundtrip` is the only exporter that restores source slides.
+**Hard rule — no Generate pipeline**: never run `project_manager.py init` or `finalize_svg.py`, and never create `svg_output/`; the round-trip workspace is the project and `svg_to_pptx.py --roundtrip` is the only exporter that restores source slides.
 
 ---
 
@@ -172,4 +171,4 @@ Round-trip export summary: output_pages=N passthrough=P cloned_passthrough=C pat
 
 ## 8. Current Boundary
 
-Supported: byte-for-byte slide reuse (select/reorder/repeat/omit); editing text, paint, images, native tables/charts (`--native-charts-and-tables`), and adding canonical SVG elements; preserving SmartArt/complex effects/media as atomic proxies; notes, page-timed narration, standalone auto-advance/Kiosk, transitions, and object animations. Unsupported: deleting inherited notes on copies (give the copy its own file); editing proxies; resizing slides; adding Master/Layout structure (Create Template → Generate); per-object narration cue sync or trace-mixed MP4.
+Supported: byte-for-byte slide reuse (select/reorder/repeat/omit); editing text, paint, images, native tables/charts (`--native-charts-and-tables`), and adding canonical SVG elements; preserving SmartArt/complex effects/media as atomic proxies; notes, page-timed narration, standalone auto-advance/Kiosk, transitions, and object animations. Unsupported: deleting inherited notes on copies (give the copy its own file); editing proxies; resizing slides; adding Master/Layout structure; per-object narration cue sync or trace-mixed MP4.

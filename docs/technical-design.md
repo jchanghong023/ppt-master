@@ -67,9 +67,9 @@ whole-slide screenshot skin remains forbidden. Quick bypasses separate
 planning/confirmation and preview finalization; source understanding and
 resource preparation still run as needed, and the early gate on long rosters
 plus one lockless final quality gate remain. Exactly one runtime procedure is loaded.
-Create Template has its own workspace lifecycle, while Edit Native PPTX imports
-an existing deck into a source-preserving round-trip workspace; the route table
-later in this document covers all three top-level routes.
+Generate can apply built-in or existing compatible workspaces. Edit Native
+PPTX instead imports an existing deck into a source-preserving round-trip
+workspace. The route table below covers both top-level routes.
 
 ```
 User Input (PDF/DOCX/XLSX/PPTX/URL/Markdown/topic text)
@@ -157,7 +157,7 @@ For every workflow that authors or redesigns visual slides through SVG, `svg_out
 
 The always-loaded core also owns the fallback visual-quality and numeric leading defaults. Explicit user, template / brand, and locked-style requirements override compatible aesthetic defaults; when those authorities are silent, hierarchy, typography, alignment, negative space, purposeful assets, and the core's density-based leading ranges still apply. Default and Quick Generate load `svg-effects.md` inside the always-read Executor bundle, using its §6.1 capability index as recall for advanced paint, filters, crop wrappers, transforms, and geometry. None of these aesthetic choices can override a technical Required / Forbidden boundary.
 
-Minimal semantic markers do not weaken that closure. Free-design, brand/style-only, and Default `template_reuse_scope: style` pages use flat Slide-local ownership: every represented object stays on the Slide and no Master/Layout identity, layer, or placeholder metadata is authored. Default flat export materializes one clean project-owned Master plus one Blank Layout from the current color/typography lock; lockless Quick flat export uses converter-default theme scaffolding. Neither promotes Slide content. Default `template_reuse_scope: mirror|layout`, and Quick with an installed Layout/Deck structure owner, use the structured route, where every new page declares its Master/Layout identity from the first SVG draft. Fixed Master/Layout visuals are direct atomic root children, while reusable content slots are top-level groups with explicit design-zone bounds and one compatible carrier; composite `object` regions use an explicit proxy fallback, and zero-slot Layouts are valid. `data-pptx-role` is reserved for the few structural page-frame objects whose package or animation behavior is not already expressed by specialized metadata. A semantic-legacy template package is not upgraded in place or accepted as a structured Step 3 input: create a new workspace through `create-template`, using a native PPTX's still-present package facts or an old SVG's visuals only as reference, then author new pages through the AI-derived application route. A flat project is intentionally unmapped, not legacy. Export never infers, repairs, or migrates Master/Layout ownership or placeholders; Quick only infers flat versus structured packaging from an already explicit, complete all-page SVG contract.
+Minimal semantic markers do not weaken that closure. Free-design, brand/style-only, and Default `template_reuse_scope: style` pages use flat Slide-local ownership: every represented object stays on the Slide and no Master/Layout identity, layer, or placeholder metadata is authored. Default flat export materializes one clean project-owned Master plus one Blank Layout from the current color/typography lock; lockless Quick flat export uses converter-default theme scaffolding. Neither promotes Slide content. Default `template_reuse_scope: mirror|layout`, and Quick with an installed Layout/Deck structure owner, use structured packaging, where every new page declares its Master/Layout identity from the first SVG draft. Fixed Master/Layout visuals are direct atomic root children, while reusable content slots are top-level groups with explicit design-zone bounds and one compatible carrier; composite `object` regions use an explicit proxy fallback, and zero-slot Layouts are valid. `data-pptx-role` is reserved for the few structural page-frame objects whose package or animation behavior is not already expressed by specialized metadata. Template packages with legacy structural semantics are not accepted or upgraded in place. A flat project is intentionally unmapped, not legacy. Export never infers, repairs, or migrates Master/Layout ownership or placeholders; Quick only infers flat versus structured packaging from an already explicit, complete all-page SVG contract.
 
 | Domain | Authority |
 |---|---|
@@ -196,8 +196,7 @@ Use this table before reasoning about implementation details. Most failed runs s
 | Raw PPTX template plus new material/topic | Edit Native PPTX (`edit-native-pptx`) | import a round-trip workspace; select, reorder, repeat, or omit pages with `page_plan.json`; edit only planned pages |
 | Existing PPTX, preserve page count/order/wording 1:1, improve layout | Generate PPTX + `beautify-pptx` profile | content and pagination stay locked; explicit Quick intent uses Quick, otherwise Default |
 | Finished PPTX, keep content/layout stable, add notes/audio/timings/transitions | Edit Native PPTX (`edit-native-pptx`) | overlay enhancements on source-preserved slides; visible authoring is not rebuilt |
-| User wants a reusable template workspace from one or more PPTX/SVG files, images/PDFs, documents/websites, brand assets, direct text, or a mixed reference bundle | Create Template (`create-template`) | the fixed entry reads every applicable evidence channel, dispatches one Create Brand, Create Style, Create Layout, or Create Deck child workflow, then returns a workspace root as a Generate Stage-1 candidate; structured children may export a review PPTX |
-| Default Generate reaches planning; an exact current-contract workspace root or current Create Template handoff may already be present | Generate PPTX Stage 1 | Step 3 prepares candidates without interaction; Stage 1 confirms communication plus free design/template use together; ordinary requests default to free design, explicit template intent or any root defaults to template mode, and only one root is preselected; selected workspaces are validated and installed before Stage 2 |
+| Generate a new deck using an existing compatible template workspace | Generate PPTX | Default confirms communication and template choice together in Stage 1, then validates and installs the selected workspaces before Stage 2. Quick directly validates and installs exact workspace roots from the request without confirmation. |
 | User asks to tune object-level animation order/effect/timing | Generate PPTX + `customize-animations` stage | optional export policy via `animations.json` |
 | User asks to preview, select, annotate, or re-export browser edits | Generate PPTX + `live-preview` stage | annotations apply only at defined handoff points |
 
@@ -433,9 +432,8 @@ resolve every `templates/design_spec.<kind>.<id>.md`; the server parses every
 explicit root's real kinds, while the source label remains provenance only.
 Flat-root packages are not template workspaces. A free-form style brief remains
 ordinary Stage-2 input and does not activate a Style workspace. Directory shape
-never authorizes structure migration. A package with legacy
-Master/Layout/placeholder semantics must be replaced by a newly created
-template workspace before Step 3.
+never authorizes structure migration. Generate rejects packages with legacy
+Master/Layout/placeholder semantics.
 
 All current Brand/Style/Layout/Deck packages use one workspace routing contract. Brand and Style workspaces omit the SVG roster; empty optional directories are omitted:
 
@@ -443,33 +441,26 @@ All current Brand/Style/Layout/Deck packages use one workspace routing contract.
 <template_workspace>/
 ├── templates/   # library bare spec or project qualified specs; Layout / Deck also include SVG prototypes
 ├── images/      # optional; bitmap assets referenced as ../images/<name>
-├── icons/
-│   └── imported/ # optional; canonical imported vector assets
-└── exports/     # optional, on-demand review files; Git-ignored in the library
+└── icons/
+    └── imported/ # optional; canonical imported vector assets
 ```
 
 Style contributes only its Design Spec; it does not carry asset or review
 payloads. Existing project scaffolding and sibling kind files are not Style
 input.
 
-`<template_workspace>` is `skills/ppt-master/templates/<kind>/<id>/` for official
-built-ins, `skills/ppt-master/templates/local/<kind>/<id>/` for personal library
-workspaces, or another exact root such as `projects/<name>/`. Create Template
-defaults to the Git-ignored personal library and its local index; official
-tracked indexes are maintained only through explicit `--builtin` registration.
-Step 3 records the root as
-candidate input, reading only the frontmatter its kind and canvas need. Once
-Stage 1 selects it, the apply stage validates and installs it into the current
-project's `templates/`, `images/`, and `icons/`; it never copies `exports/`.
-Strategist and later roles read only that project-local copy when template-aware
-planning begins after Stage 1. A project root remains directly reusable by another
-project. Moving one contribution into the library preserves its spec schema and
-assets but changes its qualified filename to the bare single-kind library path;
-global index registration then controls whether it appears as a library choice.
-
-For Create Layout / Create Deck, `standard` and `fidelity` inspect the complete source Master/Layout inventory as structural and visual evidence, then author complete Slide SVG prototypes and a new Master/Layout/slot system. `standard` stays compact; `fidelity` covers a broader set of useful source-aligned families. Every retained authored Layout is represented by at least one Slide prototype. `mirror` emits only source Slide prototypes and preserves each Slide's reachable Layout/Master chain; each standalone SVG resolves Master + Layout + Slide context while retaining explicit ownership markers. Source structures unused by every Slide remain evidence only. Layout mirror is legal only when the retained source is already brand-neutral and application-neutral; otherwise author a new Layout or retain the facts as Deck. Fixed-layer source groups are mechanically expanded into direct atoms while preserving ownership, paint order, and appearance. Create Brand analyzes identity fragments only; Create Style extracts portable method/direction only. Neither enters structural replication strategies or produces an SVG roster.
-
-Slide-only is an SVG-roster boundary, not a ban on deterministic support data. A PPTX-backed mirror may carry per-Master source Theme and native-payload sidecars; tools validate and consume them without exposing them as prototypes or page-authoring context.
+`<template_workspace>` can be a built-in `skills/ppt-master/templates/<kind>/<id>/`,
+a personal workspace under `skills/ppt-master/templates/local/<kind>/<id>/`,
+or another compatible root such as `projects/<name>/`. Default Step 3 records
+the candidate root and reads only the frontmatter needed for kind and canvas.
+Default validates and installs the selection after Stage 1; Quick validates
+and installs exact roots from the request directly. Both consume each selected
+workspace's specs and assets without copying `exports/`. An existing
+workspace's SVG roster contains complete slide prototypes, not standalone
+Master/Layout definitions. Per-Master source Theme and native-payload sidecars
+may still be consumed by tooling without becoming prototypes or page-authoring
+context. See [Templates Architecture](./templates-architecture.md) for accepted
+workspace shapes.
 
 The four template kinds own different segments of the design contract:
 
@@ -490,7 +481,7 @@ place both rule sets into the same native Master/Layout graph.
 
 When several roots are selected, each distinct root is installed once and every contribution remains its own spec file. The complete set contains at most one contribution per kind; all four kinds may coexist, and a multi-kind project root is atomic. Ownership is resolved segment-level while reading, not field-level: Brand owns identity, Style owns direction/method defaults, Layout owns structure when present, and Deck otherwise owns structure while always retaining descriptive reusable-application context and any identity not overridden by Brand. Only the effective Layout-or-Deck structural roster is installed. Library/explicit provenance never changes that order. The current project's application contract comes only from confirmed Stage 1; Deck context is comparison input for Stage 2, not an override. User confirmation remains highest. Style palette/type defaults never override Brand/Deck identity, and its method/composition expectations must be compatible with the selected structure. A project-local Brand + Layout composition gets its application context from Stage 1 and is not automatically promoted into a reusable library Deck. Duplicate kinds are rejected before installation. This keeps template composition debuggable: the installed set is self-describing, since each file names its kind and id and retains its source body apart from provenance.
 
-**Raw PPTX files cannot be Step 3 workspaces.** Normal Generate may use a PPTX as source material, and `beautify-pptx` may redesign it while preserving page count, order, and per-page wording 1:1; neither treats the source PPTX as a Step 3 template. When a raw PPTX is used as a template or native slide shell, or its existing pages are selected, reordered, repeated, or omitted without redesign, the default route is Edit Native PPTX. Requests that split, merge, re-outline, or redesign the deck remain Generate. Only a request to create a reusable template workspace and reuse that design system in SVG-route Step 3 first runs Create Template and then supplies the generated workspace root.
+**Raw PPTX files cannot be Step 3 workspaces.** Normal Generate may use a PPTX as source material, and `beautify-pptx` may redesign it while preserving page count, order, and per-page wording 1:1; neither treats the source PPTX as a Step 3 template. To use a raw PPTX as a native slide shell or select, reorder, repeat, or omit existing pages without redesign, use Edit Native PPTX. Requests that split, merge, re-outline, or redesign the deck remain Generate.
 
 **Template contracts are opt-in; catalog references and icons are not.** The asymmetry is intentional: Layout locks reusable structure, Style locks direction/method defaults, Brand locks identity, and Deck combines a recurring application with identity and structure. Page-local Chart/Table references plus icons are reusable primitives that do not by themselves impose a deck-wide contract. Qualitative Structure is instead generated from the current page's relationships by Executor and has no catalog SVG or key. Chart/Table catalogs share the `templates/` tree with reusable workspaces, but their ownership remains page-local.
 
@@ -844,11 +835,11 @@ proxies must remain because one flat page cannot delete shared structure.
 Editing either the proxy or its preview fails closed because silently compiling
 it as a picture or SVG-derived shapes would violate round-trip intent.
 
-**Why there is only one PPTX compiler route.** Native export reads authored SVGs and translates supported SVG elements into DrawingML shapes. The normal deck path reads `svg_output/`; when requested, create-template invokes the same structured compiler on validated template prototypes to produce `exports/<id>_template_preview.pptx` as review evidence. The project does not package whole-slide SVG media or alternate raster renderings into a second PPTX. `svg_final/` is still generated on every standard deck run, but it is only a derived visual-preview / SVG-picture artifact rather than a PPTX source; PowerPoint's manual Convert to Shape command remains outside the supported contract.
+**Why Generate uses one PPTX compiler.** Native export reads authored pages in `svg_output/` and translates supported SVG elements into DrawingML shapes. The project does not package whole-slide SVG media or alternate raster renderings into a second PPTX. Default Generate still writes `svg_final/`, but only for visual preview or insertion as SVG pictures, not as a PPTX source. PowerPoint's manual Convert to Shape command remains outside the supported contract.
 
-**Why structure is authored before visual generation on structured reuse routes.** Master and Layout are not post-processing discoveries. With `template_reuse_scope: mirror|layout`, the Strategist writes unique Master/Layout definitions and complete page assignments before SVG generation; the Executor writes those identities, fixed atoms, and slots while composing each page, and export only compiles declared structure. `template_reuse_scope: style`, free-design, and brand-only decks make the opposite trade: they stay on `mode: flat`, keep every object Slide-local, author no structure metadata, and receive only a clean project-owned Master/Blank-Layout shell at export. Legacy inputs may inform a new `create-template` workspace, but they never enter an in-place structure-upgrade route; neither generation mode triggers heuristic Master/Layout promotion or placeholder inference.
+**Why structure is declared before visual generation when reusing templates.** Master and Layout are not post-processing discoveries. With `template_reuse_scope: mirror|layout`, the Strategist writes unique Master/Layout definitions and complete page assignments before SVG generation; the Executor writes those identities, fixed atoms, and slots while composing each page, and export only compiles declared structure. `template_reuse_scope: style`, free-design, and brand-only decks make the opposite trade: they stay on `mode: flat`, keep every object Slide-local, author no structure metadata, and receive only a clean project-owned Master/Blank-Layout shell at export. Neither generation mode triggers heuristic Master/Layout promotion or placeholder inference.
 
-**Why Master/Layout visuals are atomic.** A Master or fixed Layout object must be one direct root child. Group-level transforms, opacity, styles, and z-order from imported PPTX objects are pushed into individual atoms during reconstruction. This deliberately gives up source group-editing hierarchy in exchange for a simple, deterministic ownership model that can be compared across pages and rebuilt into native parts without nested structural ambiguity.
+**Why Master/Layout visuals are atomic.** A fixed Master or Layout object must be one direct root child. This gives export a deterministic ownership model: it can compare the atoms across pages and compile them into native parts without guessing the ownership of nested groups.
 
 **Why Layout slots use groups.** A reusable slot is a top-level `<g>` with semantic type and design-zone bounds. A normal slot contains exactly one compatible carrier; export unwraps it into the real Slide placeholder binding. A genuinely composite `object` region uses an explicit proxy downgrade: the visible group stays ordinary and a hidden transparent placeholder supplies PowerPoint binding. Layouts may also have zero slots, so fixed visual pages do not need fake full-page placeholders.
 
@@ -859,10 +850,6 @@ it as a picture or SVG-derived shapes would violate round-trip intent.
 **Why explicit-Layout text defaults are split between Master and Layout.** Both flat and structured export write a title anchor and a deterministic nine-level body hierarchy into Master defaults while preserving indentation and bullet settings. Default reads those anchors from the locked typography contract; lockless Quick structured export infers them from semantic slot carriers across the complete SVG roster, with deterministic fallbacks when a carrier size is absent. On structured routes, each generated Layout text slot additionally copies its carrier's first run size into the level-one default while retaining the prompt's direct size. This preserves Layout-specific scale when placeholder text is inserted or reset; direct runs on generated Slides remain unchanged.
 
 **Why structured output is read back before publication.** Metadata preflight cannot prove package serialization preserved every relationship and registration. Export therefore reopens the temporary PPTX and validates published Slides separately from the complete Master/Layout roster, including definitions unused by all Slides. It checks Presentation → Master → Layout → Slide registration, physical part/content-type rosters, picker identities, exact static-object order, placeholder type/effective index/bounds, carrier bindings, hidden proxies, and zero-slot Layouts before publishing the file.
-
-**Why Create Layout / Create Deck have authored and preservation modes.** `pptx_template_import.py` emits new compact editable Master/Layout/Slide SVG plus native structure facts. `standard` / `fidelity` inspect the complete source evidence, then author compact or broader useful prototypes and topology. Mirror reviews/authors each compact parsed source Slide and only its reachable Layout/Master chain one-to-one. It preserves structure, meaning, and similar presentation without requiring SVG-code identity; the materializer validates/composes the current authored tree and never restores ordinary visible lossless subtrees. Unreferenced source structures are not mirror output. The original PPTX remains immutable validation evidence, not a packaged dependency. Create Brand has no structural replication strategy.
-
-**Why create-template uses one workspace route in both scopes.** `create-template` keeps `library` as its default indexed output and may instead write under an initialized project. Both roots require `templates/`; `images/`, `icons/`, and on-demand `exports/` appear only when they contain real files, and existing SVG asset references follow the same rules. Library uses one bare spec inside a single-kind directory; project uses qualified specs in one shared root. The schema and asset routes remain portable, while spec placement and global index registration are scope-specific. Only Layout / Deck own a structured SVG contract; Brand and Style remain roster-free.
 
 **Why each template SVG stays complete while still compiling to native structure.** A template SVG repeats the inherited Master/Layout visuals together with sample Slide content so it opens as a complete standalone page. During generation, `page_layouts` selects that prototype and the output SVG remains complete. Export removes repeated inherited atoms, emits real Master/Layout parts, and leaves actual slot carriers and Slide-local content on the Slide.
 

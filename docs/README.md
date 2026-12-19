@@ -12,7 +12,7 @@ User-facing documentation lives in this directory: English files are the canonic
 |---|---|
 | [Getting Started](./getting-started.md) | First deck in 3 steps, plus templates, live preview, animations, narration, voice cloning |
 | [Windows Installation](./windows-installation.md) | Step-by-step setup guide for Windows users |
-| [FAQ](./faq.md) | Model selection, cost, layout troubleshooting, custom templates — updated from real user reports |
+| [FAQ](./faq.md) | Model selection, cost, layout troubleshooting, using existing templates — updated from real user reports |
 
 ## Capabilities in Depth
 
@@ -20,7 +20,7 @@ User-facing documentation lives in this directory: English files are the canonic
 |---|---|
 | [Audio Narration](./audio-narration.md) | Speaker notes to per-slide narration: providers, voice cloning, timing, PPTX embedding |
 | [Transitions & Animations](./animations.md) | Default behavior and customization for page transitions and per-element object animations |
-| [Templates Guide](./templates-guide.md) | Creating and applying brand / style / layout / deck templates |
+| [Templates Guide](./templates-guide.md) | Selecting and applying existing Brand, Style, Layout, and Deck workspaces |
 | [AI Image Generation](./image-generation.md) | Measured cost, size limits, text rendering, editing, and GIF behavior of OpenAI and Gemini image models |
 
 ## Architecture & Internals

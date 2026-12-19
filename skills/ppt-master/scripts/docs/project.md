@@ -25,9 +25,8 @@ Notes:
 
 - `import-sources --no-image-propagation` keeps extracted companion assets and
   their Markdown references in `sources/`, skipping their copy/manifest merge
-  into the runtime `images/` pool. Create Template project-scope reference
-  intake requires this switch; see [Create Template §1A](../../workflows/create-template.md#1a-pptx-reference).
-  Generate keeps the default propagation. It covers
+  into the runtime `images/` pool. Generate keeps the default propagation.
+  This switch covers
   new conversions and existing companion Markdown. Explicit bitmap inputs
   still enter `images/`; the switch does not clean up images imported earlier.
 - A moved topic-research pair `projects/<slug>.md` takes its sibling
@@ -278,46 +277,6 @@ Rebuild the examples `README.md` index. The example projects live in the separat
 ```bash
 python3 scripts/generate_examples_index.py <path-to>/ppt-master-examples/examples
 ```
-
-## `pptx_template_import.py`
-
-Unified PPTX preparation entry point for `/create-template`.
-
-```bash
-python3 scripts/pptx_template_import.py <template.pptx>
-python3 scripts/pptx_template_import.py <template.pptx> -o <output_dir>
-python3 scripts/pptx_template_import.py <template.pptx> --manifest-only
-python3 scripts/pptx_template_import.py <template.pptx> --skip-manifest
-python3 scripts/pptx_template_import.py <template.pptx> --embed-images
-python3 scripts/pptx_template_import.py <template.pptx> --inheritance-mode both
-python3 scripts/pptx_template_import.py <template.pptx> --inheritance-mode flat
-python3 scripts/pptx_template_import.py <template.pptx> --inheritance-mode layered
-```
-
-Notes:
-- Extracts package resources into semantic workspace directories
-- Summarizes slide size, theme colors, font metadata, and per-master theme metadata
-- Resolves slide / layout / master relationships from OOXML relationships; every master and layout is included even when no sample slide currently references it
-- Generates `analysis/manifest.json` (source facts and resource inventory), `analysis/native_structure.json`, `sources/source.pptx`, `validation/conversion-report.json`, populated semantic resource directories, and shape-level SVGs under `svg/`
-- **SVG output defaults to the layered authoring source** (`--inheritance-mode layered`):
-  - `svg/` — layered template view for designers: every master and layout in the deck rendered once as `svg/master_*.svg` / `svg/layout_*.svg` (including ones no sample slide currently references); `svg/slide_NN.svg` contains only that slide's own shapes; `svg/inheritance.json` records parentage plus source-owned `showInheritedShapes` / `showMasterShapes` booleans.
-  - `svg-flat/` — optional verification view emitted only by `--inheritance-mode both`: each `slide_NN.svg` is self-contained (the effective visible Master/Layout contributions plus Slide-local content painted into one file), so opening any slide in isolation shows the full page like PowerPoint would. Background inheritance remains independent of inherited-shape visibility. Useful for previews, screenshots, and "did this slide actually render correctly" sanity checks.
-- `analysis/manifest.json` records `svgFile` for slides / layouts / masters, `flatSvgFile` for slides when `svg-flat/` exists, placeholder type / index / geometry / base style, a resource map used by SVG `href` values, and common images reused through slide / layout / master inheritance. Placeholder semantics keep `subTitle`, `obj`, `media`, and `dt` distinct as `subtitle`, `object`, `media`, and `date`.
-- `validation/conversion-report.json` owns tolerant source-recovery diagnostics; it is not a cache or a duplicate of the structural manifests
-- Layered slide SVGs keep only the slide's own background; inherited master / layout backgrounds stay in the corresponding master / layout SVGs
-- Placeholder guides are intentionally lightweight in `svg/` master / layout files; `svg-flat/` hides those guides and is the visual preview source
-- Charts, SmartArt, diagrams, and OLE objects become typed placeholders in `svg/`; `svg-flat/` shows a preview image with a corner badge when one exists, otherwise a visible placeholder. Tables are converted into real SVG content.
-- Pass `--inheritance-mode both` to add `svg-flat/`, or `--inheritance-mode flat` for a self-contained projection-only `svg/` tree without master/layout/inheritance files. Imported-deck round-trip uses the separate `authoring-svg-flat/` contract.
-- SVG export reads OOXML directly via `pptx_to_svg` — no PowerPoint or Keynote dependency, runs on any platform
-- `<image>` elements in `svg/` reference files in `images/` directly; raster images and SVG/EMF/WMF image media share that directory. Pass `--embed-images` to inline them as data URIs instead.
-- External linked images and missing media are strict failures. Office vector media such as EMF / WMF are converted to PNG previews when the local toolchain can do so; otherwise the import fails instead of silently dropping content.
-- Required in `/create-template` whenever the reference source is `.pptx`
-- Default output directory is `<pptx_stem>_template_import/`
-- Use `--manifest-only` when you explicitly want only the lightweight import output without slide SVG export
-- Intended for template reference preparation, not for final 1:1 template delivery
-
-Implementation note:
-- Internal helpers for this workflow live under `scripts/template_import/`
 
 ## `error_helper.py`
 

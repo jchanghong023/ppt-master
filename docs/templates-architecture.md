@@ -12,14 +12,14 @@
 
 ## 1. The four kinds
 
-| Kind | Built-in workspace root | What it writes | What it does NOT write | Originating workflow |
-|---|---|---|---|---|
-| **Brand** | `templates/brands/<id>/` | Identity segment only: color / typography / logo / voice / icon style | No canvas, page structure, SVG roster | `workflows/create-template/create-brand.md` |
-| **Style** | `templates/styles/<id>/` | Portable direction/method: communication method, page-role vocabulary, evidence/data expression, visual defaults, image/icon direction, advisory review focus | No identity truth, application contract, canvas, page structure, or SVG roster | `workflows/create-template/create-style.md` |
-| **Layout** | `templates/layouts/<id>/` | Brand-neutral structure segment only: canvas / page structure / semantic text roles / page types / SVG roster | No brand identity and no recurring communication application | `workflows/create-template/create-layout.md` |
-| **Deck** | `templates/decks/<id>/` | A recurring presentation family: descriptive application context + integrated identity + structure | — | `workflows/create-template/create-deck.md` |
+| Kind | Built-in workspace root | Contributes | Does not contribute |
+|---|---|---|---|
+| **Brand** | `templates/brands/<id>/` | Identity: color, typography, logo, voice, icon style | Canvas, page structure, or SVG roster |
+| **Style** | `templates/styles/<id>/` | Communication method, page-role vocabulary, evidence/data expression, visual defaults, image/icon direction, advisory review focus | Identity truth, application contract, canvas, page structure, or SVG roster |
+| **Layout** | `templates/layouts/<id>/` | Brand-neutral structure: canvas, page structure, semantic text roles, page types, SVG roster | Brand identity or a recurring communication application |
+| **Deck** | `templates/decks/<id>/` | Recurring presentation family: descriptive application context, integrated identity, and structure | — |
 
-Every newly created Layout/Deck SVG is a complete preview with root Master/Layout key and picker names, direct atomic Master/Layout elements, and top-level semantic slot groups. A normal slot has positive design-zone bounds and exactly one compatible carrier; composite `object` regions use explicit proxy binding, and zero-slot Layouts are valid. These specialized markers are authoritative; minimal `data-pptx-role` hints are added only for structural page-frame behavior they cannot express. Create Template derives `standard` / `fidelity` / `mirror` internally from the natural-language intent and source evidence. Authored strategies create new SVGs and structure; mirror materializes validated source facts. Strategist later derives strict/adaptive exporter behavior from the actual prototypes and current content. None of these implementation values is a required user choice. Generate accepts only the current nested workspace contract; older flat or semantic-legacy packages must be rebuilt through Create Template and are never upgraded in place.
+A Layout/Deck SVG is a complete page prototype with root Master/Layout keys and picker names, direct atomic Master/Layout elements, and top-level semantic slot groups. A normal slot has positive design-zone bounds and exactly one compatible carrier; composite `object` regions use explicit proxy binding, and zero-slot Layouts are valid. These specialized markers are authoritative; `data-pptx-role` only covers structural page-frame behavior they cannot express. Strategist derives strict/adaptive export behavior from the actual prototypes and current content. Generate accepts only compatible nested workspaces; flat-root packages and packages with legacy structure semantics are not upgraded in place.
 
 The four are **parallel reusable-rule bundles**, not PowerPoint package-object types. In library scope, the physical directory and the frontmatter `kind` field correspond one-to-one:
 
@@ -75,49 +75,27 @@ an implementation projection of resolved identity—whether supplied by Brand,
 Deck, or the current project—not another template kind. Style fallback colors
 and fonts are proposal seeds, not Theme identity truth.
 
-### Output scope is separate from kind
+### Workspace locations and contents
 
-`create-template` confirms where a workspace is placed. This execution choice does not add another kind and does not add a PPTX structure mode:
-
-| Scope | Workspace root | Core workspace | Discovery |
-|---|---|---|---|
-| `library` (default) | `skills/ppt-master/templates/local/<kind>/<id>/` | Required `templates/`; optional `images/`, `icons/`, and on-demand `exports/` | Register in the matching local `*_index.json` |
-| `project` | `projects/<name>/` | The same routing contract | No global index update |
-
-Personal library workspaces and indexes are Git-ignored. Official built-ins retain `skills/ppt-master/templates/<kind>/<id>/` and their tracked indexes; `register_template.py --builtin` is reserved for maintaining that layer. Both library layers use the bare `templates/design_spec.md`; project roots use `templates/design_spec.<kind>.<id>.md`.
-
-Both roots have the same core shape:
+| Source | Workspace root | Design Spec |
+|---|---|---|
+| Built-in library | `skills/ppt-master/templates/<kind>/<id>/` | `templates/design_spec.md` |
+| Personal library | `skills/ppt-master/templates/local/<kind>/<id>/` | `templates/design_spec.md` |
+| Project or other compatible root | For example, `projects/<name>/` | `templates/design_spec.<kind>.<id>.md` for each contribution |
 
 ```text
 <template_workspace>/
 ├── templates/
 │   ├── design_spec.md           # library; project: design_spec.<kind>.<id>.md
-│   └── *.svg
+│   └── *.svg                   # Layout/Deck only; the effective prototype roster
 ├── images/                     # optional; SVG href uses ../images/<name>
-├── icons/
-│   └── imported/               # optional; canonical imported vector assets
-└── exports/                    # optional; requested review or required multi-Master evidence
-    └── <id>_template_preview.pptx
+└── icons/
+    └── imported/               # optional; vectors used by the workspace
 ```
 
-Empty optional directories are omitted; do not add placeholder files. A preview
-PPTX is derived review evidence, not a source template asset. It is generated
-on request and is mandatory for a multi-Master package gate. Step 3 records the
-workspace root as candidate input, reading only the frontmatter an exact root
-needs for kind and canvas. After Stage 1
-selects it, the apply stage consumes `templates/` plus any existing `images/`
-and `icons/`; it ignores `exports/`. Library `exports/` directories are
-Git-ignored.
+Imported vectors use `data-icon="imported/<name>"` and resolve to the workspace-root `icons/imported/<name>.svg`, not `templates/icons/`. Existing Layout/Deck workspaces may include `source_themes.json` and `native_payloads.json.gz` for supported native restoration; these are tool inputs, not page prototypes. Inline semantic Chart/Table JSON remains authoritative for JSON-first objects. Export compiles declared structure and never infers ownership.
 
-Imported vectors use `data-icon="imported/<name>"` and have one canonical file
-at `icons/imported/<name>.svg`. Workspace-aware validation and export resolve
-that root path directly; `templates/icons/` is not part of the package shape.
-
-PPTX import uses a two-level metadata model. The temporary lossless SVG keeps native-shape metadata, hidden carriers, and preview evidence as immutable source/package evidence; `svg_authoring_view.py` creates the editable authoring IR bundle, whose lightweight SVGs carry document-local source refs and whose manifest stores only paths and initial hashes. Authored modes use project-canonical SVG and compact authored-preset groups only for exact registered preset matches. Mirror publishes the reviewed current IR as its visible tree; source refs validate identity and recover only supported non-visible semantics, fixed structural layers remain direct atoms, unsupported or edited objects keep their SVG fallback, and final templates contain no IR-only refs. Export compiles only the declared SVG structure and never infers ownership.
-
-Both scopes retain their selected `kind` in portable frontmatter. `output_scope` and `target_project` stay in the workflow brief and are not persisted into `design_spec.md`.
-
-Before any final write, resolve the Design Spec and every real destination. Library scope requires an empty `templates/` root. Project scope requires an initialized project and rejects a bare spec, a same-kind spec, or invalid qualified naming; distinct kinds may coexist. Adding Deck beside Layout preserves the Layout roster, while adding Layout beside Deck uses isolated validation and an atomic structural replacement. Both scopes reject unrelated asset and preview collisions before writing. Never leave partial output.
+Existing workspaces can be indexed for discovery or previewed separately with the [template tools](../skills/ppt-master/scripts/docs/template-tools.md). A review PPTX under `exports/` is not an input: Generate consumes `templates/` and any package-owned assets, not `exports/`.
 
 ### Segment partition
 
@@ -138,24 +116,10 @@ serves, the audience outcomes it supports, and representative narrative/page
 roles. Identity and structure are integrated around that context, while the
 current Strategist decides which prototypes and content to use.
 
-`standard` / `fidelity` inspect the full confirmed source inventory and author a
-new complete system. Mirror emits one complete prototype per source Slide and
-preserves only that Slide roster plus each Slide's reachable Layout/Master
-parentage; source Layouts or Masters that no source Slide reaches are outside
-the mirror contract. Authored modes may re-author useful unreferenced source
-structures as new complete Slide prototypes. Mirror preserves those in-scope
-source facts but does not prove that the source is a reusable Deck: creation
-still has to identify the stable application rules.
-A source that yields only identity becomes Brand; reusable method and visual
-direction without prototypes becomes Style; a brand-neutral reusable structure
-becomes Layout; a branded structural system or scenario-bearing content grammar
-becomes Deck.
-
-This also constrains creation mode: Layout mirror is valid only when the source
-contract is already brand-neutral and application-neutral. Removing brand
-paint, fonts, logos, fixed identity objects, or reusable application rules is
-authorship, so a source outside that boundary must either use `standard` /
-`fidelity` to create a new Layout or retain those facts as Deck mirror.
+The `replication_mode` in an existing workspace is provenance. A `mirror`
+workspace can retain literal sample content and supported original structure;
+the current generation can still choose literal, structural, or visual-only
+reuse based on the actual prototypes and current content.
 
 ---
 
@@ -261,7 +225,7 @@ selection context. Layouts omit the deck-only Template Overview.
 `category: scenario` is discovery fit only. A Layout may be optimized for a
 content shape or delivery setting, but it must not prescribe the communication
 objective, audience outcome, required narrative sequence, fixed boilerplate,
-or example content. If those rules are reusable, create a Deck instead.
+or example content. Those rules belong to Deck application context.
 
 **Forbidden**: Color Scheme, brand typeface/weight identity, final resolved type scale, brand logo, brand voice & tone, Icon Style, or official-truth color (`provenance: fact`). A Layout may retain semantic text roles, alignment, wrapping, and capacity because those are structural; neutral SVG paint/font/size values are review scaffolding only. Final color and typography are resolved in the Strategist confirmation stage or supplied by another template kind.
 
@@ -412,9 +376,8 @@ prepended under its H1:
 There is no merged project spec and no combined capability label. A bare
 `<project>/templates/design_spec.md` is the older single-kind shape: that
 project is itself one workspace and is never consumed as an installed template.
-Current project-scope Create Template writes the kind-qualified name instead, so
-the two shapes never share one directory — mixing them is rejected rather than
-silently resolved.
+Project-qualified specs and the bare spec never share one directory; mixing them
+is rejected rather than silently resolved.
 
 `library` / `explicit` records discovery provenance only and never changes
 ownership.
@@ -492,8 +455,7 @@ root, the post-confirmation apply stage resolves either one library bare spec or
 all project-qualified specs. Flat-root packages are not template workspaces.
 Packages using legacy semantics such as
 `native_structure_mode: template`, missing Master identity, direct atomic
-placeholders, or distillation-era markers are rejected; `create-template` must
-produce a new workspace before generation continues. The `kind` field decides
+placeholders, or distillation-era markers are rejected. The `kind` field decides
 **how AI handles the selected path**:
 
 | User path's `kind` | Apply behavior after Stage 1 confirmation (per-kind branch) |
@@ -530,17 +492,9 @@ SVG structure contract directly.
 
 ---
 
-## 6. Relationship with routes and child workflows
+## 6. Library and project workspace shapes
 
-| Route or child workflow | Produces |
-|---|---|
-| `workflows/create-template.md` | Fixed Create Template entry and shared scope, confirmation, preflight, structured-authoring, registration, completion, and handoff contract; dispatches exactly one child workflow |
-| `workflows/create-template/create-brand.md` | Identity-only Brand workspace; no SVG roster and empty optional directories are omitted |
-| `workflows/create-template/create-style.md` | Direction/method-only Style workspace; no SVG roster, identity truth, application contract, native structure, or preview PPTX |
-| `workflows/create-template/create-layout.md` | Brand-neutral structural Layout workspace with a structured SVG roster |
-| `workflows/create-template/create-deck.md` | Recurring application contract with integrated identity/structure and a structured SVG roster; selected when the reusable artifact is branded or scenario-bearing, not merely because the source is a complete PPTX |
-
-**One schema, two landing points.** Templates are a single contract that lands at two layers, and the only difference is what names the Design Spec:
+The Design Spec schema is shared, but the filename differs:
 
 | Layer | Container | Design Spec |
 |---|---|---|
@@ -551,7 +505,7 @@ The container disambiguates, and the filename carries only what the container ca
 
 Selection follows the same principle: the unit is the workspace **root**, not the kind. A root contributes every kind it exposes, so pointing at a project that holds a Brand plus a Style applies both. Browsing the library by kind is only a way to find a root — `library` and `explicit` record how a root was discovered, never what it owns.
 
-In library scope, the frontmatter `kind` selects `brands/`, `styles/`, `layouts/`, or `decks/` under `templates/local/` by default; official built-ins use the same kind directories under `templates/`. Project scope keeps the same kind semantics at the project workspace root. Project-to-project reuse preserves the complete root. Moving one contribution into or out of the single-kind library preserves its spec schema and assets but changes the spec filename placement and index registration.
+The library uses `brands/`, `styles/`, `layouts/`, and `decks/` under `templates/` for built-ins and `templates/local/` for personal workspaces. Project-to-project reuse consumes the complete compatible root.
 
 ---
 
@@ -560,7 +514,7 @@ In library scope, the frontmatter `kind` selects `brands/`, `styles/`, `layouts/
 - **No field-level override syntax in the installation layer** — field-level adjustment uses the existing Strategist confirmation stage path
 - **No duplicate-kind selection** — narrow the chosen roots before installation; Layout plus Deck is resolved by structural precedence
 - **No bilingual name mapping table** — templates are named in their brand / scenario's native language (Chinese templates use Chinese names; English templates use snake_case); no forced unification
-- **No output-scope structure fork or CLI flag** — output scope is a `create-template` brief decision; both layout/deck scopes declare `native_structure_mode: structured`, while Brand/Style remain roster-free
+- **No structure fork between locations** — Layout/Deck declare `native_structure_mode: structured` in either location, while Brand/Style carry no roster
 - **No Theme kind** — Theme projects resolved identity from Brand, Deck, or the current project; Style fallback values are not identity truth
 - **No automatic visual review from Style** — Review Focus supplements an already-enabled review pass and never triggers it
 - **No automatic promotion of Brand + Layout into a reusable library Deck** — the composition may route as a project-local deck-capability bundle, while a reusable Deck still requires an application contract

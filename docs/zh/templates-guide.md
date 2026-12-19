@@ -1,4 +1,4 @@
-# 模板指南：选用、派生与边界
+# 模板指南：选用已有工作区
 
 [English](../templates-guide.md) | [中文](./templates-guide.md)
 
@@ -9,7 +9,7 @@ PPT Master 模板是一种可复用工作区，明确分为四类：**Brand** �
 本文回答三个问题：
 
 1. [怎么用已有模板？](#一选用已有模板)
-2. [怎么把别人的 PPT / 自己的品牌做成模板？（重点）](#二派生新模板重点)
+2. [怎么确认复用了原生母版与版式？](#二验证原生母版与版式复用)
 3. [模板的边界是什么？](#三模板的边界)
 
 ## 60 秒选对模板路线
@@ -19,10 +19,9 @@ PPT Master 模板是一种可复用工作区，明确分为四类：**Brand** �
 | 起点与目标 | 路线 | 可直接复制的请求 |
 |---|---|---|
 | 手里是原始 `.pptx`，想保留现有页面壳并替换内容 | **Edit Native PPTX** | `把 projects/source/content.md 的内容套进 projects/source/template.pptx；保留原设计，只选适合的页面。` |
-| 已有可复用 Brand/Style/Layout/Deck 工作区，想生成一份全新 deck | **Generate PPTX → Stage 1 模板选择控件** | `用 sources/report.pdf 做 deck，模板用 skills/ppt-master/templates/layouts/presentation_core/。` |
-| 手里是 PPTX、SVG、品牌手册、网站、图片或混合参考，想先建立可复用系统 | **Create Template → Generate PPTX** | `用 /create-template 从 projects/brand/our_deck.pptx 创建一个可复用 Deck 工作区。` |
+| 已有可复用 Brand/Style/Layout/Deck 工作区，想生成一份全新文稿 | **Generate PPTX** | `用 sources/report.pdf 做 PPT，模板用 skills/ppt-master/templates/layouts/presentation_core/。` |
 
-不要把原始 `.pptx` 当作 Generate PPTX 的模板路径。想沿用它的现有页面就直接回填；想建立可复用系统，就先运行 Create Template。
+不要把原始 `.pptx` 当作 Generate PPTX 的模板路径。要保留既有页的设计并填入新内容，用 Edit Native PPTX；要重新设计，可以在 Generate 中把它作为源材料。
 
 再按需要复用的内容选择工作区 kind：
 
@@ -75,13 +74,12 @@ Layout 提供结构，否则由 Deck 提供。指定地址最多选一个，并�
 > "用上次那个模板：`projects/last_deck/`" ✅
 > "做一份产品介绍，模板用 `/Users/me/Desktop/our_brand_v3/`" ✅
 
-对于当前所有模板类型，显式路径都是**模板工作区根目录**。若精确路径与索引中的注册 root 一致，页面可以把它显示为 `library`；未注册 root 则单独标为 `explicit`，并由服务端解析其中真实的限定名 spec。`explicit` 只是来源，不是第五种类型，也不提高优先级。Stage 1 会原子校验每个已选 root；确认后，每个不同 root 的 spec 和真实包自有 `images/`、`icons/` 只映射一次，并只安装有效结构 roster（有 Layout 时用 Layout，否则用 Deck），始终不复制 `exports/`。Deck/Layout root 会在应用优先级前各自校验 structured SVG 合同；Brand/Style 校验各自无 roster 的 spec。路径可以指向 `skills/ppt-master/templates/<kind>/<id>/` 下的内置工作区、`skills/ppt-master/templates/local/<kind>/<id>/` 下的个人库工作区、`projects/<name>/` 下的项目工作区，或其他保持同样路由的工作区。当前对话刚完成 Create Template 时，可把精确的已验证工作区根目录直接交给下一次 Stage-1 选择器。
+任何类型都要提供**模板工作区根目录**，不要提供内层 `templates/`。与索引匹配的根目录可显示为 `library`，未注册的则标为 `explicit`；这些标签只表示发现来源，不改变优先级。路径可指向 `skills/ppt-master/templates/<kind>/<id>/` 下的内置工作区、`skills/ppt-master/templates/local/<kind>/<id>/` 下已有的个人工作区、`projects/<name>/` 等项目根目录，或其他兼容工作区。每个选中的根目录都整体验证；安装时只映射一次规范和素材，只安装有效的结构原型（有 Layout 时用 Layout，否则用 Deck），并忽略 `exports/`。
 
 模板选择与 Stage 1 共用页面和提交动作，但仍作为独立 sidecar 决策保存。
 沟通目标（受众、意图、结果、核心信息、交付场景与成品后续生命）只来自当前请求、
 源材料事实、对话约束和项目初始化状态；候选模板的存在、摘要或原型都不会扭曲它。
-上下文中已有的模板事实——本次对话中由 Create Template 交接的 root，或精确 root
-的 kind 与画布——只可影响推荐画布与页数范围；与项目初始化不同的画布是 Stage 1
+上下文中已有的模板事实，例如精确根目录对应的类型与画布，只可影响推荐画布与页数范围；与项目初始化不同的画布是 Stage 1
 中可见的决定。合并确认后，非自由设计选择才
 运行统一 apply 阶段，把所选工作区分别校验并安装到当前项目的 `templates/`、
 `images/`、`icons/`。最终 Stage 2 再把已确认沟通契约与安装状态适配；
@@ -96,7 +94,7 @@ Layout 提供结构，否则由 Deck 提供。指定地址最多选一个，并�
 也形成并冻结同样的一段方案，只是保留在当前上下文，不写确认页、Design Spec
 或 lock。
 
-> **当前工作区预检：** Step 3 只接受在 `templates/` 下提供 Design Spec 的工作区根目录。根目录平铺、旧的原子 placeholder、未映射 Master/Layout 等语义旧包都会被拒绝。先运行 `create-template` 创建新工作区，再从该工作区生成新的 structured 页面；不会原地升级旧包。
+> **兼容边界：** 工作区必须在 `templates/` 下提供 Design Spec。根目录平铺、旧的原子占位符、未映射 Master/Layout 等旧格式会被拒绝，不会原地升级。详见[工作区结构](./templates-architecture.md)。
 
 ### 什么**不会**自动选中模板
 
@@ -124,7 +122,7 @@ Brand 工作区：skills/ppt-master/templates/brands/anthropic/
 Layout 工作区：skills/ppt-master/templates/layouts/presentation_core/
 ```
 
-使用之前创建的项目级模板：
+复用另一项目中的兼容工作区：
 
 ```text
 用 projects/annual-report/sources/report.md 做一份 deck。
@@ -158,11 +156,11 @@ Layout 工作区：skills/ppt-master/templates/layouts/presentation_core/
 
 ### 风格说明不是 Style 工作区
 
-**风格说明**是解释性语言（“极简风” / “Keynote 风” / “杂志风”），由 Strategist 转化为当前 deck 的具体设计选择。**Style 工作区**则是真实存在的 `kind: style` 模板，预写可复用沟通方法与视觉默认值；只有用户选择注册项、提供精确工作区 root，或接到当前 Create Template 交接后才会消费。
+**风格说明**是解释性语言（“极简风” / “Keynote 风” / “杂志风”），由 Strategist 转化为当前文稿的具体设计选择。**Style 工作区**是已有的 `kind: style` 模板，提供可复用的沟通方法与视觉默认值。可以在 Default 中选择，或提供精确工作区根目录。
 
 | | Style 工作区 | 风格说明 |
 |---|---|---|
-| 怎么启用 | 在 Stage 1 选择模板、消息里给出精确目录路径，或当前 Create Template 交接 | 消息里写自由描述；不选择工作区 |
+| 怎么启用 | 在 Stage 1 选择模板或在消息里给出精确工作区根目录 | 消息里写自由描述；不选择工作区 |
 | 提供什么 | 可复用方法、角色/证据纪律和视觉默认值；无身份真值或页面原型 | 由 Strategist 解释为 mode、visual style、色彩、字体、图标与图片方向 |
 | 如何确认 | 已存值作为最终 Stage 2 起点；Brand/Deck 身份和用户最终确认仍然权威 | 没有预写数值；Strategist 给出具体候选，由用户确认 |
 | 适用场景 | 跨项目复用论证与设计方法，但不锁页面 | 只表达当前项目想要的感觉 |
@@ -180,106 +178,7 @@ Strategist 会把方向拆成两个彼此独立的选择：
 
 ---
 
-## 二、派生新模板（重点）
-
-把一个或多个 PPTX/SVG、图片/PDF、文档/网站、品牌资产或直接文字要求，做成 PPT Master 可调用的模板。参考材料可以混合使用，也可以不提供外部来源，仅根据确认后的简报从零设计。这是本文的核心。
-
-### 入口：`/create-template` 工作流
-
-完整规范见 [`workflows/create-template.md`](../../skills/ppt-master/workflows/create-template.md)。本节是面向用户的简要版本——你只需要在 IDE 对话里说：
-
-```
-请用 /create-template 工作流，基于下面的参考材料生成一个新模板。
-```
-
-接下来工作流会**强制**先和你确认一份模板简报（不允许跳过）。
-
-入口名称始终保持 **Create Template**。它只分派一个子工作流：仅复用身份走 Create Brand；复用无页面原型的可移植方法/方向走 Create Style；复用品牌中立结构、且沟通应用保持开放时走 Create Layout；复用品牌化结构或可重复演示应用时走 Create Deck。来源是一份完整 PPTX 并不会自动决定 kind，工作流只按真正稳定、值得重复使用的规则分类。子工作流一旦选定，不会在简报里再次选 kind。
-
-### 第一步：准备参考材料包或简报
-
-你可以直接在对话中输入文字或粘贴要求，也可以提供 Markdown/TXT、DOCX/PDF/HTML/URL、网站、图片/截图、logo/icon/字体资产、PPTX/SVG，或这些材料的任意组合。工作流会分析每个适用通道，保留来源，并在强制简报中暴露冲突，而不是静默选择某一个来源。凡是你本人明确写出的值，无论来自对话、粘贴文字还是你编写的简报文件，都属于决策；文件载体本身不会把它变成事实。事实必须来自可独立追溯的外部权威，或可由机器直接观察的源文件/包元数据。视觉估算与模糊文字的解释在确认前都只是建议。
-
-**当现有演示文稿的原生结构很重要时，请直接提供原始 `.pptx` 文件。** 导入器会读取 OOXML，把包内实际存在且受支持的 Master、Layout、placeholder、主题、原生形状与可复用素材事实提取成分层分析参考。你只需用普通语言说明想要的结果，例如“原样保留”“提取成可复用母版和版式”或“保留视觉语言但重做结构”；AI 会据此选择兼容的内部实现。原 PPTX 始终是不可变的分析证据，不进入新模板包。
-
-也可以基于品牌指南从零设计：提供 logo、主色 HEX、字体、调性描述、几张氛围参考图，AI 会现场设计页面骨架。适合品牌方还没有成型 PPT、只有 VI 手册的场景。
-
-> **证据边界：** 图片、截图、文字、文档、网站和零散资产可以驱动重新创作；更广的来源对齐需要 PPTX/SVG 页面证据；字面保留原生结构需要原始 PPTX 或完整的当前结构化 SVG 合同。补充来源可以解释保留意图，但不能补造或改变原生拓扑。
-
-### 第二步：模板简报（强制确认环节）
-
-工作流会在动手前写出一份简洁的自然语言方案，等待你修正或确认；不会要求你选择模板模式、保真枚举或页面/内容政策。
-
-| 字段 | 说明 |
-|------|------|
-| **输出范围** | `library`（默认）或 `project`；两者使用相同 spec schema，但 library 在单 kind 目录使用裸 spec，project 在共享根使用限定名 spec |
-| **目标项目** | 仅 `project` 必填；必须给出已初始化项目的精确路径 |
-| **已选子工作流** | Create Brand / Create Style / Create Layout / Create Deck，由入口分派后固定 |
-| **模板 ID** | 模板的可移植身份；在 `library` 下同时也是目录名 / 索引键。优先 ASCII slug，如 `acme_consulting`；中文品牌名也行，但要文件系统安全 |
-| **显示名称** | 文档中的人类可读名 |
-| **kind 专属语境** | Brand：身份适用场景和调性。Style：宽泛适用语境与发现关键词。Layout：结构可承载场景及 category/keywords。Deck：重复应用场景及 category/keywords。你可直接修改文字 |
-| **方法与视觉默认值** | 仅 Create Style：沟通方法、开放页面角色词汇、证据/数据表达、视觉默认值、图片/图标方向和审阅关注点；不写受众/页序/结构契约 |
-| **身份** | 仅 Create Brand/Create Deck：色板、字体、Logo、voice 与 icon identity |
-| **画布与结构** | 仅 Create Layout/Create Deck：画布、页面语法、Master/Layout/slot 方案、密度行为和来源结构规则 |
-| **来源处理** | 每个子工作流只说明如何提取自己拥有的片段；仅 Layout/Deck 描述原型覆盖范围、保留/重建策略和原生结构 |
-| **来源事实与素材** | Brand/Layout/Deck 列出采用或排除的素材；Layout/Deck 另报告可观察的 Master/Layout 事实和受支持原生能力。Style 只保留文字 provenance |
-
-确认后，工作流会回显一份完整简报并写入标记 `[TEMPLATE_BRIEF_CONFIRMED]`，从这一刻起后续步骤才会启动。**这是一个硬门——简报没确认，不会开始生成**。
-
-无论选择哪种范围，第一次写最终文件前都会做一次完整预检，解析 Design Spec 和全部真实素材目标。Library 范围要求 `templates/` 为空。Project 范围要求目标项目已初始化，并拒绝裸 spec、同 kind spec 或无效限定名集合；不同 kind 可以共存。新增 Deck 而项目已有 Layout 时，不改变 Layout roster；新增 Layout 而项目已有 Deck 时，先隔离校验，再原子替换 Deck 的结构载荷。两种范围都会在写入前拒绝位图、导入向量、审阅导出及其他计划目标冲突。已有空脚手架会原样保留，Create Template 不会只为保留空路径创建可选目录。任一检查失败都会在写入前停止且不覆盖。
-
-> 为什么这么严？无论模板进入全局库，还是只服务当前项目，它都是可复用的所有权契约。先确认所拥有的片段和目标位置，并且只为 Layout/Deck 确认几何，可避免半成品或资产落错目录。
-
-### 第三步：AI 推导内部实现
-
-Create Style 会直接写入已确认的方向/方法 spec，不进入 SVG 创建模式。对 Create Layout/Create Deck，你不需要选择创建模式；AI 会把已确认的自然语言方案转换成一个内部策略，供确定性工具执行：
-
-- 需要精炼时，创建紧凑的可复用系统；
-- 来源本身包含有价值的多种版式时，创建更广的来源对齐原型；
-- 明确保留且来源结构完整受支持时，基于解析证据创作紧凑 mirror。
-
-Layout/Deck frontmatter 仍会记录 `replication_mode: standard|fidelity|mirror` 以兼容工具并保留审计信息；它是实现记录，不是用户选项。Style frontmatter 有意不写 replication/native-structure 字段。品牌中立的 Layout 不能同时字面保留品牌/应用事实，AI 会按目标重新创作 Layout，或把这些事实留在 Deck 中。
-
-**关于精灵图**：PPTX 导出的素材常常是**一张大图 + 多页通过 viewBox 裁剪不同区域**。`fidelity` 和 `mirror` 模式下必须保留这层嵌套 `<svg viewBox=...>` 包装，不能扁平化为单张 `<image>`——否则裁剪信息丢失，画面会错位。工作流会自动校验这一点。
-
-**关于 PowerPoint 原生形状**：完整导入 SVG 作为不可变来源/包证据与受支持非可见载荷后备；模板创建使用新生成的紧凑可编辑 `authoring-svg/` 及其 source-ref/hash manifest。Template_Designer 会实际审阅/创作该 SVG，保持结构、语义和相似展示，但不要求代码同构。publisher 只校验、合成并发布当前可见作者树，绝不回填普通 lossless 可见子树。导入/模板拥有的 Chart/Table JSON 始终内嵌且为权威，其 preview 可以近似。
-
-对于 PPTX 来源的 Type A mirror，完成作者审阅后，最终校验/发布统一使用一个确定性命令：
-
-```bash
-python3 skills/ppt-master/scripts/mirror_template_materialize.py \
-  "<import_workspace>" "<template_workspace>"
-```
-
-它会先校验来源 SHA/已知 ref、作者 manifest、可达原生图谱、
-可见性/分配事实和导入向量闭包，再原子发布当前按源顺序排列的 SVG roster 及
-`icons/imported/`、`images/` 素材。它不要求、也不会把按需生成的
-`svg-flat/` 校验视图当成模板来源，并且不会生成 Design Spec；设计角色必须针对物化后的 roster 写入已解析的 spec 路径。
-
-**Mirror 图谱边界**：mirror 为每张来源 Slide 输出一个完整原型，并只保留该 Slide 引用的 Layout 及其父 Master。SVG 会补齐 Master + Layout + Slide 上下文，同时保留显式层归属。未被任何 Slide 引用的来源 Master/Layout 不由 mirror 物化；`standard` / `fidelity` 可读取完整来源清单，并把有用结构重新创作为 Slide 原型。
-
-Design Spec 对每个输出 Slide 原型按正常 roster 说明。若来源还存在未被引用的 Master/Layout，可用一句范围说明指出它们存在、但未由 mirror 物化，不逐个推断用途。
-
-模板使用以 Slide 为主：生成页面 SVG 已经补齐 Master 与 Layout 视觉，正常创作直接选择完整 Slide 原型；工作区不再存放独立 Master/Layout 定义 SVG。
-
-“只生成 Slide”描述的是可编辑 SVG roster。PPTX 来源的 mirror 仍可携带 `source_themes.json`、`native_payloads.json.gz` 等仅供工具使用的结构 sidecar，用于保存可达结构的精确 Theme 及受支持的不透明恢复 payload/属性记录；它们不是页面原型，也不进入 AI 创作上下文。语义 Chart/Table JSON 始终内联在对应 SVG marker 中。
-
-**按 mirror 创建的工作区怎么消费**：从来源到工作区的 `replication_mode: mirror` 是一种能力，不是项目选择。Strategist 会读取真实原型、当前内容和用户明确要求，自动决定选哪些页、哪些重复/跳过/重排，以及采用字面、结构还是仅视觉参考。字面复用时，Executor 复制完整 SVG，只修改允许变更的可见文字，同时保留装饰、精灵图裁剪、几何坐标和规范化结构声明；仍不要求沿用来源页数或页序。
-
-### 第四步：验证、预览导出、注册与发现
-
-模板生成完，两种范围都会先跑 [`svg_quality_checker.py`](../../skills/ppt-master/scripts/svg_quality_checker.py) 作为硬门：Brand 校验仅含身份的 spec，Style 校验仅含方法/方向的 spec，Layout/Deck 校验 SVG roster 和 structured 合同。Brand/Style 不生成预览 PPTX；Layout/Deck 可按需创建 `exports/<id>_template_preview.pptx`，多 Master 时必须创建。创作型模板只在临时预览副本中使用简短占位示例，避免较长的 canonical marker 换行，不会修改源 SVG。唯一按范围分流的动作是全局注册：
-
-| 范围 | 工作区根目录 | 预览 | 发现行为 |
-|---|---|---|---|
-| `library`（默认） | `skills/ppt-master/templates/local/<kind>/<id>/` | Create Brand/Create Style：不适用；Create Layout/Create Deck：单 Master 可选、多 Master 必须 | 校验后注册到对应本地 `*_index.json` |
-| `project` | `projects/<name>/` | 沿用同一套 kind-specific 审阅规则 | 跳过全局索引注册 |
-
-全局注册会让模板出现在 Default Stage-1 模板控件中，也可在聊天中发现，因为两者都读取同一个索引。项目范围或精确交接则提供工作区 root，例如 `用这个模板：projects/<name>/`；这会默认展开模板模式，只提供一个 root 时页面会预选，多 root 保持未选候选，未注册 root 仍标记为 `explicit`。项目 root 可被其他项目直接复用，并原子贡献其中全部限定名 spec。要把其中一项移入单 kind 全局库，则保持 spec 内容不变，把它放到该库工作区的裸 `templates/design_spec.md` 路径后再注册。
-
-选择 Deck/Layout 模板后，Strategist 会自动生成页面/原型应用计划：可以使用全套或子集，重复或重排原型，并按内容需要重组。`strict` / `adaptive` 只作为内部导出值，不再出现在确认选项中。
-
-### 如何确认母版与版式真的生效
+## 二、验证原生母版与版式复用
 
 使用 Layout 或 Deck 工作区生成后，在 Microsoft PowerPoint 中检查发布文件：
 
@@ -293,51 +192,7 @@ Design Spec 对每个输出 Slide 原型按正常 roster 说明。若来源还�
 
 Brand/Style 的目标不同：两者都让创作内容保持 Slide 本地，因此不应期待除干净包脚手架之外的可复用 Layout roster；Brand 提供身份，Style 提供方法/方向默认值。
 
-`exports/<id>_template_preview.pptx` 是 Create Template 按需或按规则生成的审阅证据，不是模板输入；真正生成时始终传工作区根目录。
-
 Master/Layout 行为以 Microsoft PowerPoint 为验收目标。Keynote、WPS 与 LibreOffice 可以打开 PPTX，但可能归一化模板结构。
-
-### 派生后的模板工作区长什么样
-
-全局库与项目范围使用相同的 spec schema 和素材路由；库工作区用裸 spec，项目共享根则用限定名 spec。新建个人模板时，把下面的 `<template_workspace>` 替换为 `skills/ppt-master/templates/local/<kind>/<id>/` 或 `projects/<name>/`；内置工作区仍位于 `skills/ppt-master/templates/<kind>/<id>/`：
-
-Brand 与 Style 只写 `templates/design_spec.md`（Brand 可带真实身份资产），
-不会生成下面的 SVG 或 `exports/` 行。
-
-```
-<template_workspace>/
-├── templates/
-│   ├── design_spec.md
-│   ├── 01_cover.svg
-│   ├── 02_toc.svg              # 可选；不含时为 02_chapter、03_content、04_ending
-│   ├── 03_chapter.svg
-│   ├── 04_content.svg          # 同类有多个变体时改用 04a/04b 兄弟命名
-│   └── 05_ending.svg
-├── images/                         # 可选
-│   └── *.png / *.jpg           # SVG 统一引用 ../images/<name>
-├── icons/                          # 可选
-│   └── imported/
-│       └── *.svg               # 导入向量素材的唯一规范副本
-└── exports/                        # 可选；按需生成审阅文件
-    └── <id>_template_preview.pptx
-```
-
-`standard` 和 `fidelity` 模式下的页面 SVG 使用统一的占位符约定（`{{TITLE}}`、`{{CHAPTER_TITLE}}`、`{{PAGE_TITLE}}`、`{{CONTENT_AREA}}` 等）。每个原生槽位都是带语义类型与正数 bounds 的顶层 `<g>`，普通槽位恰好包含一个 carrier；固定 Master/Layout 视觉是根级直接原子元素，绝不使用层级 `<g>`。Layout 可以有意保持零槽位。
-
-`mirror` 工作区使用同一棵目录树，只是把按源页排序的 `001_cover.svg`、`002_toc.svg` 等文件放进 `templates/`。它可以保留原示例文字而不写 `{{...}}`，但导入识别出的原生内容槽仍带语义 metadata。
-
-导入向量占位符统一写成 `data-icon="imported/<name>"`。校验、预览导出与最终导出都解析工作区根目录下同一份 `icons/imported/<name>.svg`；不需要、也不允许再创建 `templates/icons/` 副本。
-
-### 全局注册与项目放置
-
-- **全局库范围（`library`，默认）**把工作区写入由 Git 忽略的 `skills/ppt-master/templates/local/<kind>/<id>/`，并注册到对应本地索引。内置工作区及 Git 跟踪的索引仍位于 `skills/ppt-master/templates/<kind>/`；维护者仅在维护官方库时使用 `register_template.py --builtin`。
-- **项目范围（`project`）**把限定名 spec 写入 `projects/<name>/templates/design_spec.<kind>.<id>.md` 并跳过注册，因此同一个项目根可以分多次积累四种 kind 各一份，并把整套 bundle 交给任何指向该 root 的项目。Layout 与 Deck 同时存在时，Layout 拥有有效 roster。
-
-项目范围不是私有或缩减格式。提供精确工作区根目录会把它加入 Step 3
-候选输入，并让 Stage 1 默认展开模板模式；只有该 root 是唯一输入时才会预选。
-每个不同 root 只迁移一次：携带其暴露的全部限定名 spec 及真实包自有
-`images/`、`icons/`，并只安装有效 Layout-or-Deck SVG roster；忽略无关项目脚手架和 `exports/`。
-若把其中一项迁入全局库，应将其放入单类型库工作区并执行对应注册命令，使发现结果反映新位置。
 
 ---
 
@@ -345,17 +200,14 @@ Brand 与 Style 只写 `templates/design_spec.md`（Brand 可带真实身份资�
 
 避免常见误解：
 
-- **可复用模板是一份显式工作区，不是打包后的源 PPTX。** Brand 与 Style 无 roster；Layout 与 Deck 才增加 structured SVG 合同。创作模式建立这份合同，mirror 则把经过验证的来源归属事实映射进去；导出只编译已声明的结构
+- **可复用模板是兼容的工作区，不是原始 `.pptx` 或审阅文件。** Brand 与 Style 没有 SVG 原型；Layout 与 Deck 通过 SVG 原型声明结构。导出只编译已声明的结构。
 - **模板不是一张不可拆分的“风格皮肤”。** Brand、Style、Layout 与 Deck 有意拆开身份、方向/方法、结构和应用，使每个片段都能单独复用；同时安装多个工作区时，各片段按明确的所有权规则生效
 - **模板不会替你做内容决策**。Strategist 仍然会按内容判断每页用哪个版式、要不要扩展为变体，模板提供候选，不预设结果
-- **`fidelity` 模式不等于像素级搬运**。即便是 `literal` 保真，AI 仍会把杂质和不必要的重复结构清理掉——载体保留几何，但不照抄冗余
-- **`mirror` 的目标是受支持范围内的视觉及每张来源 Slide 的可达拓扑忠实，不是字节级 OOXML**。它继承源 PPT 的导入限制，只允许继承补全、固定结构层 group 展开等机械归一化。不支持的原生对象保留可用 SVG fallback 或明确报告；mirror 不会自行归纳替代性的所有权划分。
+- **从模板工作区生成新文稿，不会逐字节保留源 PowerPoint。** 要保留现有 `.pptx` 及其原生页面设计，用 Edit Native PPTX。
 
 ---
 
 ## 相关文档
 
-- [`workflows/create-template.md`](../../skills/ppt-master/workflows/create-template.md) — 完整工作流规范（面向 AI 执行）
-- [`templates/README.md`](../../skills/ppt-master/templates/README.md) — 四类模板及其发现索引
-- [`references/template-designer.md`](../../skills/ppt-master/references/template-designer.md) — 模板设计师角色定义和 SVG 技术约束
-- [常见问题：如何制作自定义模板](./faq.md#q-如何制作自定义模板) — FAQ 简版
+- [模板体系架构](./templates-architecture.md) — 工作区结构与安装规则
+- [Edit Native PPTX](../../skills/ppt-master/workflows/edit-native-pptx.md) — 保留现有 PowerPoint 的设计并编辑内容

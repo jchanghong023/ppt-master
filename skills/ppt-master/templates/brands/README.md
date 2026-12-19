@@ -4,14 +4,12 @@
 
 ## How brands are consumed
 
-Selection and installation follow [`routing.md`](../../workflows/routing.md) §7 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md). This file owns only the Brand schema.
+Selection and installation follow [`routing.md`](../../workflows/routing.md) §6 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md). This file owns only the Brand schema.
 
-## Creating a new brand
-
-Enter [`create-template.md`](../../workflows/create-template.md), which dispatches `kind: brand` to [`create-brand.md`](../../workflows/create-template/create-brand.md), from a brand asset (logo / site / branded PPTX / PDF), a verbal spec, or an explicitly requested empty skeleton.
+## Workspace contract
 
 ```text
-templates/local/brands/<brand_id>/
+<brand_workspace>/
 ├── templates/design_spec.md   # required — identity spec with YAML frontmatter `kind: brand`
 ├── images/                    # optional — logo.<ext>, alternate lockups, visual assets
 ├── icons/                     # optional — branded icon overrides
@@ -22,4 +20,4 @@ Logo filenames are descriptive; `design_spec.md` §IV lists the exact `../images
 
 ## Discovery index
 
-Official `templates/brands/<brand_id>/` workspaces use tracked [`brands_index.json`](./brands_index.json), mapping `brand_id → { summary, primary_color }`. Create Template defaults to Git-ignored `templates/local/brands/<brand_id>/`; `register_template.py <brand_id> --kind brand` updates its local `brands_index.json`. Use `--builtin` only for official maintenance ([`template-tools.md`](../../scripts/docs/template-tools.md#register_templatepy)).
+The built-in [`brands_index.json`](./brands_index.json) maps `brand_id → { summary, primary_color }`. The optional local index uses the same fields.

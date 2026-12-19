@@ -20,7 +20,7 @@ python3 skills/ppt-master/scripts/icon_sync.py <project_path> tabler-outline/hom
 
 Missing names or mixing the four stylistic libraries exit non-zero (`simple-icons` may coexist).
 - **Custom icons & reusable vector diagrams**: place project `.svg` drawings in `<project>/icons/custom/` (or another custom namespace) and reference `data-icon="custom/<name>"`. `custom/` coexists freely with any chosen primary stylistic library without triggering a mixed-library error. Mark `data-icon-style="preserve-color"` on either the custom `<svg>` root or the `<use>` placement so `<use fill>` is not required and per-element strokes/fills plus arbitrary non-square `viewBox` proportions export intact as native editable shapes (preserving grouping for multi-element drawings; single-shape drawings without description or animation flatten cleanly); pass matching `width`/`height`, one dimension alone (scales proportionally), or `size="..."` (scales the longest edge), and keep `clip-path` off its groups. Reserve `icons/custom/` for reusable project marks or multi-slide schematic diagrams — never to fabricate a missing bundled icon lookup.
-- **Imported vectors**: `create-template` reserves `icons/imported/` (`data-icon="imported/<name>"`); never duplicate under `templates/`.
+- **Imported vectors**: existing template and round-trip workspaces may carry reusable vectors under `icons/imported/` (`data-icon="imported/<name>"`); never duplicate them under `templates/`.
 
 ## Authoring Syntax
 

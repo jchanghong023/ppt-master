@@ -16,7 +16,7 @@ body:
         - PPTX export (svg_to_pptx.py)
         - Post-processing (finalize_svg.py / total_md_split.py)
         - Source conversion (PDF / DOCX / PPTX / URL to Markdown)
-        - Template (create-template / template selection)
+        - Template selection / application
         - Image generation
         - Installation / dependencies
         - Other

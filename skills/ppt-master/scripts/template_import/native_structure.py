@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-PPT Master - Native Template Structure Contract
+PPT Master - Native PPTX Source Structure Contract
 
-Build a portable master/layout contract from the PPTX template import manifest.
+Build the source Master/Layout contract for a native PPTX round-trip workspace.
 
 Usage:
-    Imported by pptx_template_import.py.
+    Imported by the PPTX to SVG converter.
 
 Examples:
-    write_native_structure_bundle(source_pptx, output_dir, manifest)
+    build_native_structure(source_pptx, manifest)
 
 Dependencies:
     None (only uses standard library)
@@ -17,8 +17,6 @@ Dependencies:
 from __future__ import annotations
 
 import hashlib
-import json
-import shutil
 from pathlib import Path
 from typing import Any
 
@@ -36,40 +34,6 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def _copy_source_template(source: Path, destination: Path) -> None:
-    if source.resolve() == destination.resolve():
-        return
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, destination)
-
-
-def _has_reusable_structure(manifest: dict[str, Any]) -> bool:
-    layouts = manifest.get("layouts", [])
-    masters = manifest.get("masters", [])
-    slides = manifest.get("slides", [])
-    used_layouts = [layout for layout in layouts if layout.get("usedBySlides")]
-    candidate_layouts = used_layouts or layouts
-    if any(
-        layout.get("backgroundAsset")
-        or int(layout.get("drawableShapeCount") or 0) > 0
-        or any(
-            placeholder.get("semanticRole")
-            not in {"date", "footer", "slide-number", "other"}
-            for placeholder in layout.get("placeholders", [])
-        )
-        for layout in candidate_layouts
-    ):
-        return True
-    if any(
-        master.get("backgroundAsset")
-        or int(master.get("drawableShapeCount") or 0) > 0
-        or master.get("imageAssets")
-        for master in masters
-    ):
-        return True
-    return any(slide.get("placeholders") for slide in slides)
 
 
 def build_native_structure(
@@ -100,18 +64,6 @@ def build_native_structure(
             for slide in slides
         )
     )
-    reusable_structure = _has_reusable_structure(manifest)
-    recommended_mode = "preserve" if complete_graph and reusable_structure else "template"
-    reasons: list[str] = []
-    if not complete_graph:
-        reasons.append("incomplete-master-layout-graph")
-    if not reusable_structure:
-        reasons.append("source-structure-is-minimal")
-    if complete_graph and reusable_structure:
-        reasons.append("source-master-layout-contract-is-reusable")
-    if len(masters) > 1:
-        reasons.append("source-uses-multiple-masters")
-
     master_contracts = []
     for master in masters:
         key = master_key_by_path[master["path"]]
@@ -176,13 +128,7 @@ def build_native_structure(
         "slideSize": manifest.get("slideSize", {}),
         "strategy": {
             "preservationEligible": complete_graph,
-            "reusableStructureDetected": reusable_structure,
-            "recommendedMode": recommended_mode,
-            "recommendationScope": "source-structure-assessment",
-            "templateOutputMode": "template",
-            "downstreamTemplateAdherence": "strategist-confirmed-explicit-structure",
             "hasMultipleMasters": len(masters) > 1,
-            "reasonCodes": reasons,
         },
         "masters": master_contracts,
         "layouts": layout_contracts,
@@ -190,19 +136,3 @@ def build_native_structure(
     }
 
 
-def write_native_structure_bundle(
-    source_pptx: Path,
-    output_dir: Path,
-    manifest: dict[str, Any],
-) -> dict[str, Any]:
-    """Copy the source template and write its portable structure contract."""
-    source_copy = output_dir / SOURCE_TEMPLATE_NAME
-    _copy_source_template(source_pptx, source_copy)
-    contract = build_native_structure(source_pptx, manifest)
-    contract_path = output_dir / CONTRACT_NAME
-    contract_path.parent.mkdir(parents=True, exist_ok=True)
-    contract_path.write_text(
-        json.dumps(contract, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    return contract

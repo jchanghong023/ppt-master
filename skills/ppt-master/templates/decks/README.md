@@ -1,11 +1,11 @@
 # Deck Templates
 
-**Deck = a reusable solution for a recurring presentation family**: descriptive application context (which situations it serves, which outcomes it supports, which narrative/page roles commonly appear) together with presentation identity and reusable structure. It describes the resource without deciding which pages or content a future presentation must keep; a deck template is not a finished content deck, and `kind: deck` does not mean "mirror the source PPT" — the creation strategy decides whether the system is newly authored or materialized from validated facts. The shared kind and workspace model lives in the parent [`README.md`](../README.md).
+**Deck = a reusable solution for a recurring presentation family**: descriptive application context (which situations it serves, which outcomes it supports, which narrative/page roles commonly appear) together with presentation identity and reusable structure. It describes the resource without deciding which pages or content a future presentation must keep. `kind: deck` does not imply literal mirror reuse. The shared kind and workspace model lives in the parent [`README.md`](../README.md).
 
 | Axis | Deck behavior |
 |---|---|
 | Template kind | `deck`: application context + integrated identity + structure |
-| Internal creation strategy | AI-derived `standard` / `fidelity` for a new system or `mirror` for validated source materialization; tool provenance, not a user choice |
+| Workspace provenance | Existing `replication_mode` metadata; `mirror` permits literal reuse but does not select it |
 | Application planning | Strategist decides which prototypes to select, repeat, skip, or reorganize and derives the exporter behavior |
 | PPTX structure | The workspace is `structured`; the plan decides whether pages compile its structure or use it as visual reference |
 
@@ -13,11 +13,11 @@ The tracked built-in [`decks_index.json`](./decks_index.json) maps `deck_id → 
 
 ## Selection and installation
 
-Selection and installation follow [`routing.md`](../../workflows/routing.md) §7 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md).
+Selection and installation follow [`routing.md`](../../workflows/routing.md) §6 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md).
 
 ## `design_spec.md` contract
 
-Portable metadata plus package-owned application, identity, and structure rules; no generic SVG rules, spacing libraries, font-ratio bands, or the canonical placeholder table.
+Portable metadata plus package-owned application, identity, and structure rules, not generic authoring guidance.
 
 ```markdown
 ---
@@ -50,10 +50,6 @@ page_count: <N>
 
 ## Structured SVG contract
 
-Every SVG is a complete Slide preview under the contract of [`pptx-structure-interface.md`](../../references/pptx-structure-interface.md) §2; `{{...}}` is the authoring vocabulary and `data-pptx-placeholder*` the native contract. `standard` / `fidelity` author new SVGs and structure; `mirror` preserves source identities, parentage, assignments, placeholder facts, and supported visuals without synthesis; legacy contracts are never upgraded in place, and a flat directory shape alone is not a legacy signal.
+Every SVG is a complete Slide prototype under [`pptx-structure-interface.md`](../../references/pptx-structure-interface.md) §2. `{{...}}` strings are prototype copy; the native binding comes from `data-pptx-placeholder`. For the legacy boundary see §3 of the same interface.
 
-## Workspace and creation
-
-`templates/` (spec + prototypes), optional `images/` (`../images/<name>`), optional `icons/imported/`, and `exports/<deck_id>_template_preview.pptx` as review evidence. Official workspaces live in `skills/ppt-master/templates/decks/<deck_id>/`. Library creation defaults to Git-ignored `skills/ppt-master/templates/local/decks/<deck_id>/` and its local `decks_index.json`; project scope uses an initialized `projects/<name>/` root without registration.
-
-Enter [`create-template.md`](../../workflows/create-template.md) (dispatching to [`create-deck.md`](../../workflows/create-template/create-deck.md)), validate with `svg_quality_checker.py --template-mode`, run `template_preview_pptx.py` on request and always for multiple Masters, and in library scope register with `register_template.py <id> --kind deck`. Maintain official entries with `--builtin` only ([`template-tools.md`](../../scripts/docs/template-tools.md#register_templatepy)). See [`styles/`](../styles/), [`layouts/`](../layouts/), and [`brands/`](../brands/) for the other kinds.
+For workspace paths, optional assets, and the other kinds, see the parent [`README.md`](../README.md).

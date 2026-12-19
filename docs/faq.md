@@ -423,23 +423,19 @@ The one-line test between beautify and ordinary Generate applies when the visibl
 
 If your request is ambiguous, for example "make this PPT more professional" or "optimize this deck", the AI should ask one clarification before routing: **keep the original page count/order and each slide's wording, or treat the PPT as source material and restructure it into a new story?**
 
-There is also one orthogonal route: if you don't want to produce a deck right now but want to **harvest the design into a reusable template** for future use, use **create-template** (see "How do I create a custom template?" below).
-
 ---
 
 ## Q: I already have a finished `.pptx` — can I reuse its design and just fill in new content?
 
 Yes — this is the **Edit Native PPTX** route, separate from Generate. Give the AI your existing `.pptx` plus your material (or a topic) and ask it to "fill this deck with the new content" or "fill this back into the template". It imports the deck into a source-preserving round-trip workspace under `projects/`, treats the source pages as a native slide library, and lets you choose, reorder, repeat, or omit pages before editing selected content.
 
-Unchanged output pages are referenced and restored byte-for-byte. On an edited page, unchanged objects restore in their native form and only changed objects are rebuilt. The ordered `pages` roster in `page_plan.json` uses `source_slide` plus an optional copied `svg` filename to select, reorder, repeat, or omit source pages. Notes, narration, timings, and transitions are overlays on the preserved slide. A deck's page structure encodes its logic (lead-then-detail, comparison, progression), so pick pages whose structure already fits your content rather than forcing it in. When the source library lacks a required new structure, use ordinary Generate, or run Create Template first and then Generate from the resulting workspace. Full steps: [Edit Native PPTX workflow](../skills/ppt-master/workflows/edit-native-pptx.md).
+Unchanged output pages are referenced and restored byte-for-byte. On an edited page, unchanged objects restore in their native form and only changed objects are rebuilt. The ordered `pages` roster in `page_plan.json` uses `source_slide` plus an optional copied `svg` filename to select, reorder, repeat, or omit source pages. Notes, narration, timings, and transitions are overlays on the preserved slide. Pick pages whose structure already fits your content. If you need a new structure, use ordinary Generate; it can use a PPTX as source material, but not as a template workspace. Full steps: [Edit Native PPTX workflow](../skills/ppt-master/workflows/edit-native-pptx.md).
 
 ---
 
 ## Q: Content landed in unexpected places — how do I see what PPT Master detected in my `.pptx`?
 
-Edit Native PPTX and Create Template each write a readable inventory before authoring begins. Read it to see which pages and objects were recognized.
-
-For **Edit Native PPTX**:
+Edit Native PPTX writes an inventory before editing begins. Read it to see which pages and objects were recognized:
 
 ```bash
 python3 skills/ppt-master/scripts/pptx_to_svg.py <deck.pptx> \
@@ -448,30 +444,7 @@ python3 skills/ppt-master/scripts/pptx_to_svg.py <deck.pptx> \
 
 `authoring-svg-flat/authoring_summary.json` lists the source page roster and per-page text, image, vector, placeholder, and source-reference counts. Open only the selected compact SVG pages you need to inspect or edit.
 
-For **Create Template**:
-
-```bash
-python3 skills/ppt-master/scripts/pptx_template_import.py <deck.pptx> --manifest-only -o <workspace>
-```
-
-`manifest.json` reports, per slide, the layout and master paths, placeholders (`type`, `idx`, `semanticRole`, `shapeName`), image assets, text counts, and page type; `native_structure.json` adds the source structure assessment. `--manifest-only` skips SVG export, so it is cheap to run just to look.
-
-Note that Create Template produces a reusable template workspace, not a filled deck: the pages that follow are newly authored by Generate, so the source's body copy and speaker notes are deliberately not carried onto them. If a shape you expected to be usable is missing from these reports, that is the concrete thing to include in an issue.
-
----
-
-## Q: Can I turn a company `.pptx` into a reusable workspace? Which kind should I choose?
-
-Yes, through an explicit `/create-template` request. A complete source deck does not by itself imply `Deck`; choose the kind by what must remain reusable:
-
-| Kind | Reusable contract |
-|---|---|
-| **Brand** | Identity only: colors, type, logo, voice, and icon language; no page roster |
-| **Style** | Communication method and visual defaults without identity truth, page prototypes, or native structure |
-| **Layout** | Brand-neutral and application-neutral Master/Layout/slot structure |
-| **Deck** | A recurring application or branded structure that integrates identity, structure, and an SVG roster |
-
-Create Template confirms the brief before writing either an indexed `library` workspace or a non-registered initialized `project` workspace. For later Generate runs, pass the resulting workspace root—not the source `.pptx` or its inner `templates/` directory. See the [Create Template route](../skills/ppt-master/workflows/create-template.md) and [Templates Guide](./templates-guide.md).
+If an object you expected to edit is missing, report the source slide and object alongside the inventory.
 
 ---
 
@@ -481,37 +454,9 @@ No. Registration makes a workspace discoverable; it does not select it. In Defau
 
 ---
 
-## Q: How do I create a custom template?
+## Q: What if I only have design references, not a compatible template workspace?
 
-Want to turn a PPT you love into a reusable template for PPT Master? Here's how:
-
-**Step 1 — Prepare Reference Material**
-
-The recommended input is the original `.pptx`. PPT Master extracts theme identity, declared Master/Layout topology, placeholder metadata, native-shape evidence, and reusable assets that are actually present and supported. `standard` and `fidelity` inspect the complete source inventory as evidence and author a new SVG roster plus a new Master/Layout/slot system; they neither preserve nor distill source topology. `mirror` instead materializes one prototype per source Slide together with only that Slide roster's reachable Layout/Master facts, without semantic synthesis or gap filling. Unreferenced source Layouts/Masters remain analysis evidence rather than mirror output. Fixed Master/Layout group wrappers are mechanically expanded into direct atoms because structural layers cannot be `<g>`.
-
-Large imported SVGs may contain native-shape metadata, hidden carriers, and preview fingerprints. That lossless representation stays immutable as source/package evidence. Template creation uses a lightweight editable IR with document-local source refs and a compact path/hash manifest. `standard` / `fidelity` author project-canonical SVG and use compact authored-preset groups only for exact registered preset matches. Mirror publishes the reviewed current IR as the visible tree; it uses source refs only to validate identity and recover supported non-visible semantics, never to restore ordinary visible lossless subtrees. Unsupported or edited objects keep an SVG fallback.
-
-If no source PPTX exists, screenshots of the key page types still work — cover, TOC, chapter, content, and closing — but geometry, fonts, and inheritance must then be inferred visually. This path extracts a reusable template system; when the desired output is one layered editable slide per represented page frame, use Image to PPTX (`image-to-pptx`) instead.
-
-**Step 2 — Let AI Create the Template**
-
-Use an agent-capable AI tool (Claude Code, Codex, etc.) and ask it to use the **PPT Master `/create-template` workflow** to convert your reference material into a template. The more context you give, the better the result — for example:
-
-- Template name and intended use case (e.g., government reports, premium consulting)
-- Desired tone and color palette (e.g., "modern and restrained, dark blue primary")
-- Category preference (`brand` / `general` / `scenario` / `government` / `special`)
-- Canvas format, if not the default 16:9
-- Output scope: indexed `library` (default) or one already initialized `project`; both share one spec schema and asset routing, while library uses a bare spec and project uses qualified specs
-
-You don't need to supply every detail upfront — the AI agent will ask follow-up questions to fill in anything missing (output scope, template ID, theme mode, etc.).
-
-**Step 3 — Wait for the Result**
-
-The AI agent will handle the rest — analyzing your references, writing the kind-specific specification, building structured layout definitions only for Layout/Deck, and validating the workspace. Brand/Style never create a preview PPTX; Layout/Deck generate `exports/<id>_template_preview.pptx` on request and require it for multiple Masters. Both scopes require `templates/`; Brand/Layout/Deck may use package-owned `images/` and `icons/`, while Style contributes only its Design Spec. Library scope writes a bare `templates/design_spec.md` under `skills/ppt-master/templates/local/<kind>/<id>/` and registers it in the local index; project scope writes `templates/design_spec.<kind>.<id>.md` under `projects/<name>/` and skips registration, allowing one contribution of every kind to coexist. Layout owns the active SVG roster when Layout and Deck are both present. Empty optional directories are omitted. Give that workspace root to Step 3; a project root contributes all of its specs atomically, and installation never copies `exports/`. Older flat or semantic-legacy packages are reference inputs only and must be rebuilt through `create-template` before Generate can select them.
-
-The personal `templates/local/` library is Git-ignored, so its templates and indexes do not conflict with repository updates. `update_repo.py` also migrates personal templates registered in built-in indexes by older versions into `local/`; conflicting or modified official entries are left unchanged.
-
-> **Tip**: The more specific you are about the style and use case, the better the generated template will match your expectations.
+Describe the desired look and provide the references with a Generate request. This is a design brief for the current deck, not a workspace selection. To reuse a compatible workspace, select it or provide its exact root as described in the [Templates Guide](./templates-guide.md).
 
 ---
 

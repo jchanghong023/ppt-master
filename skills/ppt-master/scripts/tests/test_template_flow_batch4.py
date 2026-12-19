@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regressions for dogfood template publication, typography and geometry.
+"""Regressions for template validation, typography and geometry.
 
 Usage:
     python3 -m unittest tests.test_template_flow_batch4
@@ -18,15 +18,12 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
-from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-import mirror_template_materialize as mirror  # noqa: E402
-import pptx_template_import  # noqa: E402
 from svg_quality.checker import SVGQualityChecker  # noqa: E402
 from svg_quality.slot_capacity import slot_capacity_report  # noqa: E402
 from svg_to_pptx.drawingml.utils import parse_font_family, unsafe_exported_font_faces  # noqa: E402
@@ -59,39 +56,6 @@ class TemplateFlowBatch4Tests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding='utf-8')
         return path
-
-    def test_s1_materializer_uses_resolved_workspace_scope(self) -> None:
-        svg = self._write('source.svg', _page(
-            '<text x="100" y="100" font-size="24">Source</text>'))
-        pptx = self.root / 'source.pptx'
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertTrue(create_pptx_with_native_svg(
-                [svg], pptx, resource_root=self.root, verbose=False, use_compat_mode=False,
-                master_text_style_spec=MasterTextStyleSpec(3000, 1800)))
-            imported = self.root / 'imported'
-            with patch.object(sys, 'argv', ['pptx_template_import.py', str(pptx),
-                                           '-o', str(imported), '--inheritance-mode', 'both']):
-                self.assertEqual(pptx_template_import.main(), 0)
-        fake_script = self.root / 'skill/scripts/mirror_template_materialize.py'
-        library = self.root / 'skill/templates/decks'
-        library.mkdir(parents=True)
-        outside = self.root / 'outside'
-        outside.mkdir()
-        (library / 'escaped').symlink_to(outside, target_is_directory=True)
-        with patch.object(mirror, '__file__', str(fake_script)):
-            for destination, kind, expected in (
-                (self.root / 'project', 'deck', 'design_spec.deck.TODO.md'),
-                (self.root / 'project-layout', 'layout', 'design_spec.layout.TODO.md'),
-                (library / 'example', 'deck', 'design_spec.md'),
-                (library.parent / 'layouts/example', 'layout', 'design_spec.md'),
-                (library.parent / 'local/decks/example', 'deck', 'design_spec.md'),
-                (library.parent / 'local/layouts/example', 'layout', 'design_spec.md'),
-                (library / 'escaped/project', 'deck', 'design_spec.deck.TODO.md'),
-            ):
-                with self.subTest(destination=destination):
-                    receipt = mirror.materialize_mirror_template(imported, destination, kind=kind)
-                    self.assertEqual(receipt['spec_skeleton'], f'templates/{expected}')
-                    self.assertTrue((destination / 'templates' / expected).is_file())
 
     def test_s2_mirror_capacity_resolves_sidecar_selectors_and_effective_fonts(self) -> None:
         path = self._write('templates/01.svg', _page(
@@ -215,12 +179,3 @@ class TemplateFlowBatch4Tests(unittest.TestCase):
                 self.assertEqual(bool(recurrence), layer is None, result)
 
 
-class SlideClassificationKeywordTests(unittest.TestCase):
-    def test_latin_keywords_do_not_fire_inside_other_words(self) -> None:
-        from template_import.manifest import classify_slide
-
-        body = ["Revenue", "Costs", "Profit"]
-        for title in ("Qatar economy", "Discontent among workers", "Department results"):
-            with self.subTest(title=title):
-                self.assertEqual(classify_slide(2, 8, [title, *body], 0, 20), "content_candidate")
-        self.assertEqual(classify_slide(2, 8, ["Q&A", *body], 0, 20), "ending_candidate")

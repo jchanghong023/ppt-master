@@ -78,33 +78,12 @@ Choose one of two clean single-directory layouts:
 
 **Optional.** By default PPT Master uses **free design** — you don't need a template, and you can skip to the next section. Reach for one when a deck must reuse a brand identity, a communication/design method, a fixed layout set, or a recurring deck application.
 
-**Two ways to reuse an existing `.pptx`, depending on what you want back:**
+| What you have | What to ask for |
+|---|---|
+| An existing `.pptx` whose native page designs you want to keep | Give the AI the `.pptx` and the new material, and ask it to "fill this deck with the new content". [Edit Native PPTX](../skills/ppt-master/workflows/edit-native-pptx.md) edits only planned pages and preserves unchanged pages byte-for-byte. |
+| A built-in template or an existing compatible Brand, Style, Layout, or Deck workspace | Choose a registered template in Default Generate or supply the exact workspace root. A raw `.pptx` is not a Generate template workspace. |
 
-| You want… | Route | What happens |
-|---|---|---|
-| **Use this deck's native slide shells with new content** | Edit Native PPTX | Imports a round-trip workspace; unchanged pages restore byte-for-byte, `page_plan.json` may select/reorder/repeat/omit pages, and only planned pages are edited. |
-| **Build a reusable design system, then generate a new deck** | Create Template → Generate PPTX | Creates a validated Brand, Style, Layout, or Deck workspace from the reference, then authors a fresh deck. The new story, structure, and page count can differ from the source. |
-
-For the first, give the AI your `.pptx` plus your material (or a topic) and ask it to "fill this deck with the new content" — see the [Edit Native PPTX workflow](../skills/ppt-master/workflows/edit-native-pptx.md). The rest of this section covers create-template.
-
-**To build a reusable workspace from an existing PowerPoint, explicitly request the Create Template route.** A raw `.pptx` plus new material otherwise belongs to Edit Native PPTX; it is not a Generate template workspace. Create the workspace first:
-
-```
-You: Create a reusable Deck template from projects/brand/our_deck.pptx via /create-template
-```
-
-Create Template analyzes the reference, confirms whether the result is a Brand, Style, Layout, or Deck, and then authors or materializes a new validated workspace. The importer supplies source evidence; a library workspace owns `templates/design_spec.md`, while a shared project root owns `templates/design_spec.<kind>.<id>.md`, plus any prototypes and assets required by that kind. Brand and Style are roster-free; Layout and Deck own structured SVG prototypes. If you want a PowerPoint review file for Layout or Deck, run the optional preview export; it creates `exports/<id>_template_preview.pptx` on demand. The workspace root is what you point to at generation time.
-
-During the create-template brief, choose `library` (the existing default) or `project`. Both require `templates/` and use optional `images/`, `icons/`, and on-demand `exports/`; empty optional directories are omitted. Project scope requires an initialized target project; library scope alone adds global registration.
-
-A created template lives in one of two places:
-
-| Location | Path | Notes |
-|---|---|---|
-| **Registered in the skill library** | `skills/ppt-master/templates/local/<kind>/<id>/` | Git-ignored personal workspace plus local index registration, so it appears when you ask "what templates are available?" |
-| **Under projects** | `projects/<name>/` | A shared qualified-spec root without global registration; all four kinds may coexist, with Layout taking structural precedence over Deck |
-
-Default Generate shows the template choice inside Stage 1, beside the communication contract. A template never rewrites the communication goal; template facts already in context, such as an exact root's kind and canvas, may inform only the recommended canvas and page range. Ordinary requests start with free design; explicit template intent or any exact root starts in template mode, and the user can always switch. To offer another result, supply its exact **workspace-root path** in chat: an unregistered root appears in the specified-root dropdown, while an exact registered match resolves back to its kind dropdown. Exactly one supplied root may be preselected; multiple supplied roots remain unselected candidates. Each kind may appear once; Layout and Deck may coexist, with Layout supplying structure. A multi-kind project root is selected atomically. One confirmation closes communication and template choice together. Only then are selected roots validated and installed; template-aware planning begins in final Stage 2. A bare template name never resolves to a workspace. A project root can be reused directly by another project; moving one contribution into the library changes its spec filename placement and adds registration.
+Default Generate confirms template selection alongside the communication contract in Stage 1 and installs selected workspaces before final Stage 2. A single supplied root can be preselected; multiple roots remain unselected candidates. Quick skips the selector and validates and uses exact roots supplied in the request; without one, it uses free design. In either profile, a bare template name or an inner `templates/` directory does not select a workspace.
 
 ```
 You: Make a deck from sources/report.pdf with template skills/ppt-master/templates/layouts/presentation_core/
@@ -225,4 +204,4 @@ The [FAQ](./faq.md) is the living troubleshooting reference — continuously upd
 | Animations or some effects look off in another app | Microsoft PowerPoint is the primary motion-validation target. Keynote / WPS / LibreOffice can open the `.pptx`, but may remap or omit individual effects or Start semantics; validate motion-critical delivery in PowerPoint. |
 | A long deck might blow the context window | Generation can run in split mode; details in the [FAQ](./faq.md). |
 
-For model choice, cost, chart editability, custom templates, and more, the [FAQ](./faq.md) is the place to look.
+For model choice, cost, chart editability, template selection, and more, the [FAQ](./faq.md) is the place to look.

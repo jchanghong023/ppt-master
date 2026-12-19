@@ -107,13 +107,13 @@ Thanks to [Kimi](https://www.kimi.com/code/?aff=ppt-master) for sponsoring this 
 
 ## Product Positioning
 
-**Native depth means how much of PowerPoint's real object model you actually get.** Native shapes and connectors with live adjustment handles, data-backed charts and tables on demand, and the full text, picture, fill, and effect system — click any element and edit it as a first-class PowerPoint object. Through the template or structured route, it also produces decks with real slide masters and layouts (`p:sldMaster` / `p:sldLayout` inheritance).
+**Native depth means how much of PowerPoint's real object model you actually get.** Native shapes and connectors with live adjustment handles, data-backed charts and tables on demand, and the full text, picture, fill, and effect system — click any element and edit it as a first-class PowerPoint object. When Generate reuses structure from a compatible Layout or Deck workspace, it also produces real slide masters and layouts (`p:sldMaster` / `p:sldLayout` inheritance).
 
 That depth is **a direction of travel, not a static checklist.** PPT Master's north star is steady convergence with PowerPoint itself — integrating more native capabilities release after release to narrow the gap between what AI generates and what you would build by hand. The [PowerPoint ↔ SVG Mapping Guide](./docs/powerpoint-svg-mapping.md) documents exact coverage feature by feature — SmartArt is a deliberate omission, not a gap.
 
 In practice, it runs as a workflow ("skill") inside any agent-capable AI tool: ask in chat — "make a deck from this PDF" — and it handles analysis, design, and export locally into a natively editable `.pptx`. No coding required; you do three things — install Python, open an AI tool, drop in your material.
 
-Generating a new deck from source documents is the main pipeline, but not the only route: PPT Master can also distill reusable brand, style, layout, or deck templates from your references, fill an existing `.pptx` with new content while preserving its design, or add native transitions, animations, and narration to a finished deck — each route with an explicit preservation contract. How to use each capability → [Getting Started](./docs/getting-started.md).
+Generate a new deck from source documents with free design or an [existing template workspace](./docs/templates-guide.md). To keep the design of an existing `.pptx`, use Edit Native PPTX to fill it with new content or add native transitions, animations, and narration. How to use each route → [Getting Started](./docs/getting-started.md).
 
 On top of that native depth, this form comes with three promises:
 
@@ -374,7 +374,7 @@ PPT Master reads the current process environment first, then the first `.env` fo
 | 🛠️ | [Scripts & Tools](./skills/ppt-master/scripts/README.md) | All scripts and commands |
 | 💼 | [Examples](https://hugohe3.github.io/ppt-master-examples/) | All example projects |
 | 🏗️ | [Technical Design](./docs/technical-design.md) | Architecture, design philosophy, why SVG |
-| ❓ | [FAQ](./docs/faq.md) | Model selection, cost, layout troubleshooting, custom templates |
+| ❓ | [FAQ](./docs/faq.md) | Model selection, cost, layout troubleshooting, using existing templates |
 
 <sub>Full documentation index → [`docs/`](./docs/README.md)</sub>
 

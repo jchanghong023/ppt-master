@@ -1,10 +1,6 @@
 # Native Preset Shape Vocabulary
 
-This is Executor's complete authoring-side map of the 187 registered DrawingML
-preset names. Read it once, completely, with the executor core before the first page
-(Generate) or at authored-mode entry (Create Template). The Office categories and family descriptions expose what exists and
-what each contour objectively depicts; the current page's meaning, visual
-system, and composition determine whether and how to use it.
+This is the complete authoring-side map of the 187 registered DrawingML preset names. Generate reads it with the Executor bundle; Edit Native PPTX follows its [route authority](../workflows/edit-native-pptx.md) for new presets and Booleans. The Office categories and family descriptions expose what exists and what each contour depicts; the current page's meaning, visual system, and composition determine whether and how to use it.
 
 **Reference — not a constraint**: the order and families are browse aids, not
 rankings, recommendations, whitelists, quotas, or automatic selections. Choose

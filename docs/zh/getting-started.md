@@ -78,33 +78,12 @@ python3 -m pip install -r "<installed-skill-dir>/requirements.txt"
 
 **可选。** 默认走**自由设计**——不需要模板,可以直接跳到下一节。只有当 deck 必须复用品牌身份、沟通与设计方法、固定版式或重复使用的 Deck 应用时,才需要模板。
 
-**复用现成 `.pptx` 有两条路,取决于你想要什么结果:**
+| 手里有什么 | 怎么用 |
+|---|---|
+| 已有 `.pptx`，想保留原生页面设计 | 把 `.pptx` 和新材料交给 AI，说「把这些内容填进这份 PPT，保留原设计」。[Edit Native PPTX](../../skills/ppt-master/workflows/edit-native-pptx.md) 只编辑计划中的页面，未改页面逐字节保留。 |
+| 内置模板或已有的兼容 Brand、Style、Layout、Deck 工作区 | 在 Default Generate 中选择已登记的模板，或提供精确工作区根目录。原始 `.pptx` 不是 Generate 模板工作区。 |
 
-| 你想要… | 路径 | 会发生什么 |
-|---|---|---|
-| **用这份 deck 的原生页面壳承载新内容** | Edit Native PPTX | 导入 round-trip 工作区；未改页面逐字节恢复，`page_plan.json` 可选页、重排、重复或省略，且只编辑计划中的页面。 |
-| **先建立可复用设计系统，再生成新 deck** | Create Template → Generate PPTX | 从参考材料创建经过验证的 Brand、Style、Layout 或 Deck 工作区，再创作一份新 deck。新故事、结构与页数都可以不同于来源。 |
-
-前者：把 `.pptx` 连同素材（或一个主题）给 AI，说「套模板」——见 [Edit Native PPTX 工作流](../../skills/ppt-master/workflows/edit-native-pptx.md)。本节其余部分讲 create-template。
-
-**想把某份现成 PowerPoint 做成可复用工作区，必须显式请求 Create Template 路线。** 未经处理的 `.pptx` 加新材料则属于 Edit Native PPTX，它不是 Generate 可直接消费的模板工作区。先创建工作区：
-
-```
-你：用 /create-template 从 projects/brand/our_deck.pptx 创建一个可复用 Deck 模板
-```
-
-Create Template 会分析参考材料，确认结果属于 Brand、Style、Layout 还是 Deck，再创作或物化一个经过验证的新工作区。导入器只提供来源证据；library 工作区拥有 `templates/design_spec.md`，共享 project root 则拥有 `templates/design_spec.<kind>.<id>.md`，以及该 kind 真正需要的原型和素材。Brand 与 Style 不含 roster；Layout 与 Deck 拥有 structured SVG 原型。如果需要 Layout 或 Deck 的 PowerPoint 评审文件，再显式运行可选预览导出；它会按需创建 `exports/<id>_template_preview.pptx`。生成时引用的是工作区根目录。
-
-在 create-template 简报中选择 `library`（沿用原默认）或 `project`。两种范围都要求 `templates/`，并使用可选的 `images/`、`icons/` 和按需生成的 `exports/`；空的可选目录直接省略。项目范围要求给出已初始化的目标项目；只有全局库范围会执行注册。
-
-复刻出的模板可以放在两个位置之一:
-
-| 位置 | 路径 | 说明 |
-|---|---|---|
-| **注册进 skill 库** | `skills/ppt-master/templates/local/<kind>/<id>/` | 由 Git 忽略的个人工作区并注册到本地索引；问“有哪些模板”时会被列出来 |
-| **放在 projects 下** | `projects/<name>/` | 不执行全局注册的共享限定名 spec root；四种 kind 均可共存，结构由 Layout 优先于 Deck |
-
-Default Generate 把模板选择放在 Stage 1，与沟通契约同屏确认；模板不会改写沟通目标，上下文中已有的模板事实（如精确 root 的 kind 与画布）只可影响推荐画布与页数范围。普通请求默认自由设计；用户明确要求模板或提供任意精确 root 时，默认进入模板模式，但界面始终允许切换。未注册 root 会进入指定地址下拉框；与注册 canonical root 完全相同的路径会归回对应 kind 下拉框。只提供一个 root 时可预选它；提供多个 root 时都只作为候选、不预选。完整选择中每个 kind 最多一份；Layout 与 Deck 可以共存，结构由 Layout 提供。多 kind project root 必须原子选择。一次确认同时闭合沟通与模板选择，随后才校验、安装所选 root；最终 Stage 2 才读取安装结果。裸模板名不会被解析为工作区。Project root 可直接被其他项目复用；把其中一项迁入 library 时，需要改变 spec 文件名落点并完成注册。
+Default Generate 在 Stage 1 同屏确认模板选择与沟通契约，在最终 Stage 2 之前安装所选工作区。只提供一个根目录时可预选；多个根目录只作为未选候选。Quick 跳过选择界面，直接校验并使用请求中给出的精确根目录；没有就走自由设计。两种模式都不会把裸模板名或内层 `templates/` 目录当作工作区选择。
 
 ```
 你：用 sources/report.pdf 做 deck,模板用 skills/ppt-master/templates/layouts/presentation_core/
@@ -222,4 +201,4 @@ PPT Master 最初是纯对话设计;可视化编辑是在很多用户提出后�
 | 动画或部分效果在别的软件里不对 | Microsoft PowerPoint 是动效行为的主要验证目标。Keynote / WPS / LibreOffice 可以打开 `.pptx`，但可能重新映射或省略个别效果或 Start 语义；动效关键交付应在 PowerPoint 中验证。 |
 | 担心长 deck 撑爆上下文 | 生成可走分段模式;详见 [FAQ](./faq.md)。 |
 
-模型选择、费用、图表可编辑性、自定义模板等,都在 [FAQ](./faq.md) 里。
+模型选择、费用、图表可编辑性、模板选择等问题，见[常见问题](./faq.md)。

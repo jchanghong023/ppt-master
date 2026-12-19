@@ -1218,8 +1218,8 @@ def _extract_entry(
 
     if fm.get(f"{kind}_id") == "TODO" or "<!-- TODO -->" in body:
         raise SpecParseError(
-            "incomplete Design Spec skeleton: finish the TODO identity and design "
-            "sections before registration, then rerun --dry-run"
+            "incomplete Design Spec: select a compatible workspace with a "
+            "completed identity and design specification"
         )
 
     declared_kind = fm.get("kind")

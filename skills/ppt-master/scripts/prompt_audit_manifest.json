@@ -66,12 +66,6 @@
     "skills/ppt-master/workflows/profiles/beautify-pptx.md": 5000,
     "skills/ppt-master/workflows/profiles/image-to-pptx.md": 4250,
     "skills/ppt-master/workflows/edit-native-pptx.md": 4500,
-    "skills/ppt-master/workflows/create-template.md": 10000,
-    "skills/ppt-master/references/template-designer.md": 7000,
-    "skills/ppt-master/workflows/create-template/create-brand.md": 1500,
-    "skills/ppt-master/workflows/create-template/create-style.md": 2000,
-    "skills/ppt-master/workflows/create-template/create-layout.md": 1500,
-    "skills/ppt-master/workflows/create-template/create-deck.md": 1500,
     "skills/ppt-master/workflows/stages/customize-animations.md": 4250,
     "skills/ppt-master/references/svg-image-embedding.md": 1750,
     "skills/ppt-master/references/image-layout-spec.md": 2500,
@@ -108,74 +102,6 @@
         "skills/ppt-master/SPONSORS_CN.md"
       ],
       "max_tokens": 1500
-    },
-    "route.create-template.brand": {
-      "description": "Create Brand path; it authors no SVG and does not activate Template_Designer or SVG modules.",
-      "scope": "cumulative",
-      "include": [
-        "bootstrap.routing"
-      ],
-      "files": [
-        "skills/ppt-master/workflows/create-template.md",
-        "skills/ppt-master/workflows/create-template/create-brand.md",
-        "skills/ppt-master/templates/README.md",
-        "skills/ppt-master/templates/brands/README.md"
-      ],
-      "max_tokens": 36000
-    },
-    "route.create-template.style": {
-      "description": "Create Style path; it authors a roster-free direction/method spec and does not activate Template_Designer or SVG modules.",
-      "scope": "cumulative",
-      "include": [
-        "bootstrap.routing"
-      ],
-      "files": [
-        "skills/ppt-master/workflows/create-template.md",
-        "skills/ppt-master/workflows/create-template/create-style.md",
-        "skills/ppt-master/templates/README.md",
-        "skills/ppt-master/templates/styles/README.md"
-      ],
-      "max_tokens": 38000
-    },
-    "route.create-template.deck": {
-      "description": "Create Deck standard/fidelity path through Template_Designer, the strategy-triggered native-shape bundle, SVG core, and the structured PPTX interface; mirror excludes the authored bundle.",
-      "scope": "cumulative",
-      "include": [
-        "bootstrap.routing"
-      ],
-      "files": [
-        "skills/ppt-master/workflows/create-template.md",
-        "skills/ppt-master/workflows/create-template/create-deck.md",
-        "skills/ppt-master/references/template-designer.md",
-        "skills/ppt-master/references/native-shape-authoring.md",
-        "skills/ppt-master/references/preset-shape-vocabulary.md",
-        "skills/ppt-master/references/shared-standards-core.md",
-        "skills/ppt-master/references/pptx-structure-interface.md",
-        "skills/ppt-master/references/canvas-formats.md",
-        "skills/ppt-master/templates/README.md",
-        "skills/ppt-master/templates/decks/README.md"
-      ],
-      "max_tokens": 83000
-    },
-    "route.create-template.layout": {
-      "description": "Create Layout standard/fidelity path through Template_Designer, the strategy-triggered native-shape bundle, SVG core, and the structured PPTX interface; mirror excludes the authored bundle. Ceiling raised after BUDGET_LOAD_SET reported 76053 tokens.",
-      "scope": "cumulative",
-      "include": [
-        "bootstrap.routing"
-      ],
-      "files": [
-        "skills/ppt-master/workflows/create-template.md",
-        "skills/ppt-master/workflows/create-template/create-layout.md",
-        "skills/ppt-master/references/template-designer.md",
-        "skills/ppt-master/references/native-shape-authoring.md",
-        "skills/ppt-master/references/preset-shape-vocabulary.md",
-        "skills/ppt-master/references/shared-standards-core.md",
-        "skills/ppt-master/references/pptx-structure-interface.md",
-        "skills/ppt-master/references/canvas-formats.md",
-        "skills/ppt-master/templates/README.md",
-        "skills/ppt-master/templates/layouts/README.md"
-      ],
-      "max_tokens": 77000
     },
     "route.edit-native-pptx": {
       "description": "Edit Native PPTX route: fill, edit, restructure, or enhance an existing deck through the source-preserving round-trip workspace.",
@@ -1147,15 +1073,6 @@
       ],
       "max_tokens": 1000
     },
-    "stage.create-template.authored-preset": {
-      "description": "Conditional native-shape and complete preset-vocabulary bundle loaded when Create Layout/Create Deck resolves to standard/fidelity, before any contour selection; mirror excludes it. Ceiling raised after BUDGET_LOAD_SET reported 9139 tokens.",
-      "scope": "incremental",
-      "files": [
-        "skills/ppt-master/references/native-shape-authoring.md",
-        "skills/ppt-master/references/preset-shape-vocabulary.md"
-      ],
-      "max_tokens": 10000
-    },
     "route.generate.planning-template": {
       "description": "Generate-PPTX planning context after an explicit template workspace is installed. Ceiling raised after BUDGET_LOAD_SET reported 119170 tokens.",
       "scope": "cumulative",
@@ -1278,7 +1195,7 @@
       "max_tokens": 5000
     },
     "stage.shared.svg-effects": {
-      "description": "Advanced SVG paint, effects, transforms, and geometry authority; resident in the 20-file Generate Executor bundle and loaded conditionally by Create Template and Edit Native PPTX.",
+      "description": "Advanced SVG paint, effects, transforms, and geometry authority; resident in the 20-file Generate Executor bundle and loaded conditionally by Edit Native PPTX.",
       "scope": "incremental",
       "files": [
         "skills/ppt-master/references/svg-effects.md"
@@ -1553,12 +1470,12 @@
       },
       {
         "kind": "exact",
-        "fingerprint": "b720d5918a4f",
+        "fingerprint": "da64b6c88eb1",
         "paths": [
           "skills/ppt-master/templates/decks/README.md",
           "skills/ppt-master/templates/layouts/README.md"
         ],
-        "reason": "Identical one-line pointer to routing.md §7 and apply-template-workspace in the kind READMEs; the rule owner is routing.md §7 (rule-owners R22)."
+        "reason": "Identical one-line pointer to routing.md §6 and apply-template-workspace in the kind READMEs; the rule owner is routing.md §6 (rule-owners R22)."
       },
       {
         "kind": "exact",
@@ -1598,15 +1515,6 @@
       },
       {
         "kind": "exact",
-        "fingerprint": "2b12c90b8142",
-        "paths": [
-          "skills/ppt-master/workflows/create-template/create-deck.md",
-          "skills/ppt-master/workflows/create-template/create-layout.md"
-        ],
-        "reason": "create-deck and create-layout share the same child-workflow entry contract under Create Template by design."
-      },
-      {
-        "kind": "exact",
         "fingerprint": "fcc902f6644a",
         "paths": [
           "skills/ppt-master/SPONSORS.md",
@@ -1631,15 +1539,6 @@
           "skills/ppt-master/SPONSORS_CN.md"
         ],
         "reason": "Sponsor badge markup is identical across the English and Chinese sponsor pages by design."
-      },
-      {
-        "kind": "exact",
-        "fingerprint": "8fa66eadd0ba",
-        "paths": [
-          "skills/ppt-master/workflows/create-template/create-deck.md",
-          "skills/ppt-master/workflows/create-template/create-layout.md"
-        ],
-        "reason": "create-deck and create-layout share the same child-workflow entry contract under Create Template by design."
       }
     ]
   },
@@ -1805,11 +1704,6 @@
       "to": "skills/ppt-master/templates/schemas/spec_lock.schema.json"
     },
     {
-      "concern": "create-template-workflow",
-      "from": "skills/ppt-master/workflows/routing.md",
-      "to": "skills/ppt-master/workflows/create-template.md"
-    },
-    {
       "concern": "edit-native-pptx-workflow",
       "from": "skills/ppt-master/workflows/routing.md",
       "to": "skills/ppt-master/workflows/edit-native-pptx.md"
@@ -1823,26 +1717,6 @@
       "concern": "beautify-profile",
       "from": "skills/ppt-master/workflows/routing.md",
       "to": "skills/ppt-master/workflows/profiles/beautify-pptx.md"
-    },
-    {
-      "concern": "create-brand-dispatch",
-      "from": "skills/ppt-master/workflows/create-template.md",
-      "to": "skills/ppt-master/workflows/create-template/create-brand.md"
-    },
-    {
-      "concern": "create-style-dispatch",
-      "from": "skills/ppt-master/workflows/create-template.md",
-      "to": "skills/ppt-master/workflows/create-template/create-style.md"
-    },
-    {
-      "concern": "create-layout-dispatch",
-      "from": "skills/ppt-master/workflows/create-template.md",
-      "to": "skills/ppt-master/workflows/create-template/create-layout.md"
-    },
-    {
-      "concern": "create-deck-dispatch",
-      "from": "skills/ppt-master/workflows/create-template.md",
-      "to": "skills/ppt-master/workflows/create-template/create-deck.md"
     },
     {
       "concern": "quick-artifact-ownership",
@@ -1890,9 +1764,9 @@
       "to": "skills/ppt-master/references/semantic-svg.md"
     },
     {
-      "concern": "structured-interface-routing",
+      "concern": "roundtrip-module-routing",
       "from": "skills/ppt-master/references/shared-standards-core.md",
-      "to": "skills/ppt-master/references/pptx-structure-interface.md"
+      "to": "skills/ppt-master/workflows/edit-native-pptx.md"
     },
     {
       "concern": "executor-effects-routing",
@@ -2188,7 +2062,7 @@
             {
               "path": "skills/ppt-master/references/executor-structured.md",
               "role": "consumer",
-              "fingerprint": "b3fa9b13f1a3",
+              "fingerprint": "e4d24f8d57ff",
               "reason": "This consumer needs the field contract for deterministic execution."
             },
             {
@@ -2296,7 +2170,7 @@
             {
               "path": "skills/ppt-master/references/executor-structured.md",
               "role": "consumer",
-              "fingerprint": "ca1b1f2fb576",
+              "fingerprint": "5286666992f9",
               "reason": "This consumer needs the field contract for deterministic execution."
             },
             {
@@ -2326,7 +2200,7 @@
             {
               "path": "skills/ppt-master/references/executor-structured.md",
               "role": "consumer",
-              "fingerprint": "d3487eb32e2a",
+              "fingerprint": "5a82c7c07e7a",
               "reason": "This consumer needs the field contract for deterministic execution."
             },
             {
@@ -2517,7 +2391,7 @@
       },
       {
         "glob": "skills/ppt-master/scripts/docs/template-tools.md",
-        "reason": "Template creation tool behavior reference; create-template.md and template-designer.md carry the procedure and contract."
+        "reason": "Tool reference for validating, applying, registering, and previewing existing workspaces; the apply-template-workspace stage owns Generate installation."
       },
       {
         "glob": "skills/ppt-master/scripts/docs/native-data.md",

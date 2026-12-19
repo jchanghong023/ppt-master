@@ -1,5 +1,5 @@
 ---
-description: Deterministic selection among PPT Master's three top-level artifact routes.
+description: Deterministic selection between PPT Master's two top-level artifact routes.
 ---
 
 # Routing Rules
@@ -8,7 +8,7 @@ Sole route-selection authority for PPT Master. Pick exactly one top-level route,
 
 ## 1. Routing Discipline
 
-- **Three routes only**: Generate PPTX, Create Template, or Edit Native PPTX. Profiles, child workflows, stages, and governance files refine one selected route and never compete as routes.
+- **Two routes only**: Generate PPTX or Edit Native PPTX. Profiles, stages, and governance files refine one selected route and never compete as routes.
 - **No route menus**: when §2 resolves the request, enter it directly. Ask one discriminator question only on an ambiguous existing-deck request: visually regenerate (Generate) or preserve the native deck and edit it (Edit Native PPTX)?
 - **Preconditions**: honor explicit route overrides only when preconditions hold; if a prerequisite is missing, state it and stop that route.
 
@@ -17,7 +17,6 @@ Sole route-selection authority for PPT Master. Pick exactly one top-level route,
 | Route | Request shape | Authority | Preconditions | Mutation & Output |
 |---|---|---|---|---|
 | **Generate PPTX** | Create, reconstruct, or visually regenerate a presentation/video from sources or topic; templates optional | [`image-to-pptx`](./profiles/image-to-pptx.md) (always Quick); [`beautify-pptx`](./profiles/beautify-pptx.md) (Default or Quick); ordinary [`generate-pptx`](./generate-pptx.md) / [`quick-generate`](./profiles/quick-generate.md) | Facts exist or research can gather them; Image to PPTX needs a vision host + ordered page frames | Hand-author SVG pages → export new PPTX (Default writes spec/lock; Quick skips them; either may add narrated PPTX/MP4) |
-| **Create Template** | Build a reusable `brand` / `style` / `layout` / `deck` workspace from PPTX/SVG, images/PDFs, text, docs/URLs, brand assets, or mixed bundle | [`create-template`](./create-template.md) | Reusable-template request (references optional; project scope needs an initialized project) | New portable workspace (`templates/`, optional `images/`/`icons/`/`exports/`); never edits references in place |
 | **Edit Native PPTX** | Keep an existing PPTX's native design: fill with new content, edit/restructure slides, or add notes/narration/timings/transitions with slides untouched | [`edit-native-pptx`](./edit-native-pptx.md) | Source PPTX exists (new material only when content changes) | `pptx_to_svg.py --roundtrip`: unchanged slides byte-for-byte, edited slides rebuild only edited objects → new PPTX in `exports/` |
 
 ## 3. Generate PPTX Profiles and Stages
@@ -45,27 +44,19 @@ Sole route-selection authority for PPT Master. Pick exactly one top-level route,
 
 ## 4. Template and Master/Layout Boundary
 
-**Hard rule — no direct structure grafting or in-place legacy upgrade**: never add Master/Layout/placeholder structure directly to an existing PPTX/SVG or migrate legacy contracts in place ([`pptx-structure-interface.md`](../references/pptx-structure-interface.md) §3). Run [`create-template`](./create-template.md) to build a new workspace, then author structured pages from it. Free-design, brand-only, and style-only runs stay `pptx_structure.mode: flat`.
+**Hard rule — no direct structure grafting or in-place legacy upgrade**: never add Master/Layout/placeholder structure directly to an existing PPTX/SVG or migrate legacy contracts in place ([`pptx-structure-interface.md`](../references/pptx-structure-interface.md) §3). Structured generation requires an existing compatible Layout or Deck workspace. Free-design, brand-only, and style-only runs stay `pptx_structure.mode: flat`.
 
-- **Raw PPTX called a template + new content** → Edit Native PPTX (unless user explicitly wants a reusable workspace → Create Template).
+- **Raw PPTX called a template + new content** → Edit Native PPTX.
 - **Current workspace root + content** → Default Stage-1 candidate or explicit Quick direct application.
+- **Request to create a reusable template workspace** → Unsupported; do not substitute a different output.
 
-## 5. Create Template Child Workflows
-
-Create Template owns the shared contract and dispatches one mutually exclusive child workflow based on **what rules should travel** (not source completeness):
-
-- [`create-brand`](./create-template/create-brand.md): visual identity only, no SVG roster.
-- [`create-style`](./create-template/create-style.md): reusable communication method & visual direction only, no identity truth, roster, or native structure.
-- [`create-layout`](./create-template/create-layout.md): brand-neutral, application-neutral structure + SVG roster.
-- [`create-deck`](./create-template/create-deck.md): recurring application context with integrated identity, structure, and SVG roster.
-
-## 6. Native and Shared Post-Processing Boundary
+## 5. Native and Shared Post-Processing Boundary
 
 Generated projects run [`generate-audio`](./stages/generate-audio.md) and [`customize-animations`](./stages/customize-animations.md) on their project tree; finished PPTXs whose visible slides must stay intact use Edit Native PPTX (which invokes the same audio rules and writes requested motion as an overlay per [`animations.md`](../references/animations.md)).
 
-## 7. Template Selection Boundary
+## 6. Template Selection Boundary
 
-**Hard rule — index-derived roots only**: template discovery reads only `templates/{brands,styles,layouts,decks}/*_index.json` and optional `templates/local/{brands,styles,layouts,decks}/*_index.json`. Never scan directories to build a catalog or resolve a bare name/brand/style label to a local path on the user's behalf (treat bare labels as style brief unless the user explicitly asks to use templates). Unregistered workspaces require an explicit root (including one returned by Create Template in this chat).
+**Hard rule — index-derived roots only**: template discovery reads only `templates/{brands,styles,layouts,decks}/*_index.json` and optional `templates/local/{brands,styles,layouts,decks}/*_index.json`. Never scan directories to build a catalog or resolve a bare name/brand/style label to a local path on the user's behalf (treat bare labels as style brief unless the user explicitly asks to use templates). Unregistered workspaces require an explicit root.
 
 - **Default Stage 1**: ordinary request initializes `free_design`; explicit template intent or any supplied exact root initializes `templates` (sole supplied root may preselect; multiple stay unselected). "What templates exist?" lists indexed workspace paths while keeping the explicit Stage-1 choice. Stage-1 ordering and delayed reading live in [`generate-pptx`](./generate-pptx.md) Steps 3–4.
 - **Composition**: at most one root per kind (`brand`, `style`, `layout`, `deck`); Layout precedes Deck for structure.

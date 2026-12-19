@@ -12,14 +12,14 @@
 
 ## 一、四分类
 
-| 分类 | 内置工作区根目录 | 写什么 | 不写什么 | 出处工作流 |
-|---|---|---|---|---|
-| **Brand** | `templates/brands/<id>/` | 仅身份段：color / typography / logo / voice / icon style | 不写 canvas、page structure、SVG roster | `workflows/create-template/create-brand.md` |
-| **Style** | `templates/styles/<id>/` | 可移植方向/方法段：沟通方法、页面角色词汇、证据/数据表达、视觉默认值、图片/图标方向、审阅关注点 | 不写身份真值、应用契约、canvas、页面结构或 SVG roster | `workflows/create-template/create-style.md` |
-| **Layout** | `templates/layouts/<id>/` | 仅品牌中立的结构段：canvas / page structure / 语义文字角色 / page types / SVG roster | 不写品牌身份，也不拥有可重复沟通场景 | `workflows/create-template/create-layout.md` |
-| **Deck** | `templates/decks/<id>/` | 一类可重复演示：描述性应用语境 + 一体化身份与结构 | —— | `workflows/create-template/create-deck.md` |
+| 分类 | 内置工作区根目录 | 提供什么 | 不提供什么 |
+|---|---|---|---|
+| **Brand** | `templates/brands/<id>/` | 身份：色彩、字体、标志、语调、图标风格 | 画布、页面结构或 SVG 原型 |
+| **Style** | `templates/styles/<id>/` | 沟通方法、页面角色词汇、证据与数据表达、视觉默认值、图片与图标方向、审阅关注点 | 身份真值、应用契约、画布、页面结构或 SVG 原型 |
+| **Layout** | `templates/layouts/<id>/` | 品牌中立结构：画布、页面结构、语义文字角色、页面类型、SVG 原型 | 品牌身份或可重复沟通场景 |
+| **Deck** | `templates/decks/<id>/` | 可重复演示类型：描述性应用语境、一体化身份与结构 | — |
 
-每张新建的 Layout/Deck SVG 都是完整预览，并在根节点声明 Master/Layout key 与选择器名称；固定 Master/Layout 视觉是直接原子元素；语义槽位是顶层 group。普通槽位必须有正数设计区域 bounds 和恰好一个兼容 carrier；复合 `object` 区域走显式 proxy 绑定，零槽 Layout 也合法。这些专用标记具有最高优先级；最小 `data-pptx-role` 只补充它们无法表达的页面框架行为。Create Template 根据自然语言意图与来源证据在内部推导 `standard` / `fidelity` / `mirror`：创作策略生成新的 SVG 与结构，mirror 则物化已验证的来源事实；Strategist 再根据真实原型与当前内容推导 strict/adaptive 导出行为。这些实现值都不是用户必选项。Generate 只接受当前嵌套工作区合同；旧平铺或带旧结构语义的包必须通过 Create Template 重建，不能原地升级。
+Layout/Deck 的每张 SVG 都是完整页面原型，根节点声明 Master/Layout 键与选择器名称。固定 Master/Layout 视觉是直接原子元素，语义槽位是顶层组。普通槽位必须有正数设计区域边界和恰好一个兼容载体；复合 `object` 区域走显式代理绑定，Layout 也可以没有槽位。专用标记具有最高优先级；`data-pptx-role` 仅补充它们无法表达的页面框架行为。Strategist 根据已有原型与当前内容推导 strict/adaptive 导出行为。Generate 只接受兼容的嵌套工作区；旧平铺或带旧结构语义的包不会原地升级。
 
 四者是**四种并列的可复用规则包**，不是 PowerPoint 包对象类型。在全局库范围内，物理目录与前置元数据中的 `kind` 字段双向对齐：
 
@@ -66,44 +66,27 @@ native_structure_mode: structured
 
 一个 Slide Master 可以同时包含结构几何和品牌视觉。来源规则仍分开归属：Layout 决定拓扑、位置、语义文字角色与空间行为，Brand 决定身份值与资产。下游选择 `layout` 时，导出结合已确认的阅读模式和字号体系解析最终 placeholder 格式；选择 `mirror` 时则保留来源的字面格式与文字拓扑。最后再把适用规则编译进同一套 Master/Layout 图谱。因此 Theme 是已解析身份的实现投影——身份可以来自 Brand、Deck 或当前项目——而不是另一种模板 kind；Style 的色彩/字体 fallback 也不是 Theme 身份真值。
 
-### 输出范围与 kind 相互独立
+### 工作区位置与内容
 
-`create-template` 会确认工作区放在哪里。这个执行选择不会增加另一种 kind，也不会增加新的 PPTX 结构模式：
-
-| 范围 | 工作区根目录 | 核心结构 | 发现行为 |
-|---|---|---|---|
-| `library`（默认） | `skills/ppt-master/templates/local/<kind>/<id>/` | 必需 `templates/`；可选 `images/`、`icons/` 与按需 `exports/` | 写入对应本地 `*_index.json` |
-| `project` | `projects/<name>/` | 完全相同的路由合同 | 不更新全局索引 |
-
-个人库工作区和索引由 Git 忽略。官方内置库仍位于 `skills/ppt-master/templates/<kind>/<id>/`，索引仍由 Git 跟踪；`register_template.py --builtin` 仅用于维护这一层。两层 library 都使用裸 `templates/design_spec.md`，项目 root 则使用 `templates/design_spec.<kind>.<id>.md`。
-
-两种根目录都保持相同的核心形态：
+| 来源 | 工作区根目录 | Design Spec |
+|---|---|---|
+| 内置库 | `skills/ppt-master/templates/<kind>/<id>/` | `templates/design_spec.md` |
+| 个人库 | `skills/ppt-master/templates/local/<kind>/<id>/` | `templates/design_spec.md` |
+| 项目或其他兼容工作区 | 例如 `projects/<name>/` | 每项使用 `templates/design_spec.<kind>.<id>.md` |
 
 ```text
 <template_workspace>/
 ├── templates/
-│   ├── design_spec.md           # library；project：design_spec.<kind>.<id>.md
-│   └── *.svg
-├── images/                     # 可选；SVG 统一引用 ../images/<name>
-├── icons/
-│   └── imported/               # 可选；导入向量素材的唯一规范副本
-└── exports/                    # 可选；用户要求审阅或多 Master 包需要证据时创建
-    └── <id>_template_preview.pptx
+│   ├── design_spec.md           # 库工作区；项目使用 design_spec.<kind>.<id>.md
+│   └── *.svg                   # 仅 Layout/Deck；有效页面原型清单
+├── images/                     # 可选；SVG 引用 ../images/<name>
+└── icons/
+    └── imported/               # 可选；工作区使用的矢量素材
 ```
 
-空的可选目录直接省略，不添加占位文件。预览 PPTX 是派生审阅证据，不是模板
-源资产；单 Master 按需生成，多 Master 必须通过该 package gate。Step 3 只把
-工作区 root 记录为候选输入，只读取精确 root 确定 kind 与画布所需的 frontmatter；Stage 1 选中后，apply 阶段才消费
-`templates/` 及实际存在的 `images/`、`icons/`，不会复制或使用 `exports/`；
-全局库下的 `exports/` 统一由 Git 忽略。
+导入矢量统一使用 `data-icon="imported/<name>"`，解析到工作区根目录下的 `icons/imported/<name>.svg`，而非 `templates/icons/`。已有 Layout/Deck 工作区可含 `source_themes.json` 与 `native_payloads.json.gz`，供工具恢复受支持的原生结构；这两个文件不是页面原型。以 JSON 为权威的原生图表或表格仍以内联语义 JSON 为准。导出只编译已声明的结构，不推断归属。
 
-导入向量统一使用 `data-icon="imported/<name>"`，唯一规范文件位于 `icons/imported/<name>.svg`。具备工作区感知的校验与导出会直接解析这个根目录路径；`templates/icons/` 不属于模板包结构。
-
-PPTX 导入采用两级 metadata 模型。临时的完整导入 SVG 保存 native metadata、隐藏 carrier 和预览证据，并作为不可变的来源/包证据；`svg_authoring_view.py` 生成可编辑 authoring IR，其中轻量 SVG 使用文档内 source ref 标识对象，manifest 只保存路径和初始 hash。创作模式使用项目规范化 SVG，只有精确匹配已登记 preset 时才使用 compact authored-preset 组。Mirror 把审阅后的当前 IR 发布为可见树；source ref 只用于校验身份并恢复受支持的非可见语义，固定结构层保持直接原子，不支持或已修改的对象保留 SVG fallback，最终模板不包含 IR 专用 ref。导出只编译声明的结构，不推断归属。
-
-两种范围都在可移植前置元数据中保留所选 `kind`。`output_scope` 与 `target_project` 只属于工作流简报，不写入 `design_spec.md`。
-
-任何范围第一次写最终文件前，都必须解析 Design Spec 和全部真实目标。Library 范围要求 `templates/` 为空。Project 范围要求目标项目已初始化，并拒绝裸 spec、同 kind spec 或无效的限定名集合；不同 kind 可以共存。Layout 与 Deck 同时存在时，Layout 拥有有效 roster：新增 Deck 不改变已有 Layout roster，新增 Layout 则先隔离校验，再原子替换已有 Deck 结构载荷。两种范围都会检查计划素材和预览目标冲突。任一失败都在写入前停止，不覆盖、不留下半套输出。
+可以用[模板工具](../../skills/ppt-master/scripts/docs/template-tools.md)为已有兼容工作区登记索引或单独导出预览。`exports/` 下的审阅 PPTX 不是输入；Generate 只使用 `templates/` 和工作区自有素材，忽略 `exports/`。
 
 ### 四段的字段切分
 
@@ -120,9 +103,7 @@ PPTX 导入采用两级 metadata 模型。临时的完整导入 SVG 保存 nativ
 
 Deck 编码的是**一类可重复演示**，而不只是预先组合好的 Brand 和 Layout。它描述模板服务哪些沟通场景、支持哪些受众结果，以及常见的叙事或页面角色。身份与结构围绕这份语境形成一个整体；具体选哪些原型、如何处理内容，由当前 Strategist 决定。
 
-`standard` / `fidelity` 检查完整的已确认来源清单并创作新完整系统。Mirror 为每张来源 Slide 输出一个完整原型，只保留这组 Slide 及每张 Slide 可达的 Layout/Master 父子关系；没有被任何来源 Slide 引用的 Layout 或 Master 不属于 mirror 合同。创作模式可以把其中有用的未引用来源结构重新创作为新的完整 Slide 原型。Mirror 能保留这部分范围内的来源事实，但不能单独证明来源就是可复用 Deck：创建时仍要识别稳定的应用规则。只得到身份时创建 Brand；方法与视觉方向需要脱离原型复用时创建 Style；得到品牌中立的可复用结构时创建 Layout；结构带品牌身份，或者包含场景叙事与内容语法时创建 Deck。
-
-这也约束创建模式：只有来源合同本身已经品牌中立且应用中立时，Layout mirror 才成立。删除品牌色、字体、Logo、固定身份对象或可复用应用规则都属于重新创作；越过这条边界的来源要么使用 `standard` / `fidelity` 创作新的 Layout，要么保留这些事实并创建 Deck mirror。
+已有工作区中的 `replication_mode` 记录来源。`mirror` 工作区可以保留字面示例内容与受支持的原生结构；当前生成仍根据实际原型和内容，选择字面复用、结构复用或仅作视觉参考。
 
 ---
 
@@ -222,7 +203,7 @@ page_types: [<cover, toc, chapter, content, ending, ...>]
 只有 Layout 改写规范占位词汇时才增加 `Placeholder Overrides`。前置元数据
 `summary` 承担简短的选型语境；Layout 不写 deck 独有的 Template Overview。
 
-`category: scenario` 只表示发现时的适配标签。Layout 可以针对某种内容形态或交付环境优化几何，但不能规定沟通目的、受众结果、必需叙事顺序、固定措辞或示例内容；如果这些规则也要重复使用，应创建 Deck。
+`category: scenario` 只表示发现时的适配标签。Layout 可以针对某种内容形态或交付环境优化几何，但不能规定沟通目的、受众结果、必需叙事顺序、固定措辞或示例内容。这些规则属于 Deck 的应用语境。
 
 **不允许出现**：Color Scheme、品牌字体家族/字重身份、最终字号体系、品牌 logo、品牌 voice & tone、Icon Style 或官方真值色（`provenance: fact`）。Layout 可以保留语义文字角色、对齐、换行与容量规则，因为它们属于结构；SVG 中性 paint、字体和字号只用于审阅。最终色彩与字体由 Strategist 确认阶段或其他模板 kind 解析。
 
@@ -361,8 +342,7 @@ Stage 1 确认已注册和/或指定工作区根目录后，确认后的 apply �
 
 不存在合并后的项目 spec，也没有组合出来的能力标签。裸的
 `<project>/templates/design_spec.md` 是较早的单类型形态：该项目本身就是一个工作区，
-永远不会被当作已安装模板消费。当前 project scope 的 Create Template 改为写入按类型限定命名的文件，
-因此两种形态不会共处一个目录——混用会被拒绝，而不是被静默解析。
+不会被当作已安装模板使用。项目限定名规范与裸规范不能共处一个目录；混用会被拒绝。
 
 `library` / `explicit` 只记录发现来源，不改变所有权。
 
@@ -421,7 +401,7 @@ Default Generate 的 [Step 3](../../skills/ppt-master/workflows/generate-pptx.md
 普通请求默认自由设计并收起详细控件；明确要求使用模板或提供任意精确 root 时
 默认展开模板模式。只提供一个 root 时会预选，多 root 仍只作为未选候选。裸
 模板/品牌名称或风格词不会解析或预选工作区。对于每个已选 root，确认后的
-apply 阶段解析一份 library 裸 spec 或全部 project 限定名 spec；根目录直接包含 `<workspace>/design_spec.md` 的平铺包不是模板工作区。若包仍使用 `native_structure_mode: template`、缺 Master 身份、原子 placeholder 或蒸馏时代标记等旧语义，apply 阶段必须拒绝；先由 `create-template` 产出新工作区，再继续生成。`kind` 字段决定**AI 如何处理已选路径**：
+apply 阶段解析一份 library 裸 spec 或全部 project 限定名 spec。根目录直接包含 `<workspace>/design_spec.md` 的平铺包不是模板工作区。`native_structure_mode: template`、缺 Master 身份、原子 placeholder 等旧结构语义会被拒绝。`kind` 字段决定**如何处理已选路径**：
 
 | 用户路径指向 | Stage-1 确认后的 apply 行为（按 kind 分支）|
 |---|---|
@@ -444,17 +424,9 @@ Default 确认一段自然语言 `template_application`；Quick 形成同样的�
 
 ---
 
-## 六、与路线和子工作流的关系
+## 六、库与项目的工作区形态
 
-| 路线或子工作流 | 产出 |
-|---|---|
-| `workflows/create-template.md` | 固定 Create Template 入口，以及范围、确认、预检、结构创作、注册、完成和交接的共享合同；只分派一个子工作流 |
-| `workflows/create-template/create-brand.md` | 仅身份的 Brand 工作区；无 SVG roster，空的可选目录省略 |
-| `workflows/create-template/create-style.md` | 仅方向/方法的 Style 工作区；无 SVG roster、身份真值、应用契约、原生结构或预览 PPTX |
-| `workflows/create-template/create-layout.md` | 品牌中立、带结构化 SVG roster 的 Layout 工作区 |
-| `workflows/create-template/create-deck.md` | 应用契约与身份/结构一体化、带结构化 SVG roster 的 Deck 工作区；可复用成果带品牌身份或场景语义时选择，不能只因来源是一份完整 PPTX 就默认选择 |
-
-**一套结构定义，两个落点。** 模板是同一份合同落在两个层面，唯一的差别是 Design Spec 叫什么：
+Design Spec 共用同一结构定义，文件名随位置而异：
 
 | 层 | 容器 | Design Spec |
 |---|---|---|
@@ -465,7 +437,7 @@ Default 确认一段自然语言 `template_application`；Quick 形成同样的�
 
 选择遵循同一条原则：单位是工作区 **root**，不是 kind。一个 root 会贡献它暴露的全部 kind，所以指向一个同时装了 Brand 和 Style 的项目，两者都会生效。按 kind 浏览全局库只是找到 root 的一种方式——`library` 与 `explicit` 记录的是 root 如何被发现，而不是它拥有什么。
 
-在全局库范围，前置元数据中的 `kind` 默认选择 `templates/local/` 下的 `brands/`、`styles/`、`layouts/` 或 `decks/`；官方内置库在 `templates/` 下使用相同类型目录。项目范围在项目工作区根目录保留同一 kind 语义。项目到项目复用保持完整 root；单项进出全局库时保留 spec 的结构定义与素材，但会改变 spec 文件名落点及索引注册。
+内置库与个人库分别在 `templates/` 和 `templates/local/` 下使用 `brands/`、`styles/`、`layouts/` 与 `decks/` 分类。跨项目复用时使用完整的兼容工作区根目录。
 
 ---
 
@@ -474,7 +446,7 @@ Default 确认一段自然语言 `template_application`；Quick 形成同样的�
 - **不在安装层支持字段级覆盖语法** —— 字段级微调走 Strategist 确认阶段这条已有路径
 - **不接受同 kind 重复** —— 安装前先缩小 root 集合；Layout + Deck 按结构优先级解析
 - **不引入双名映射表** —— 模板命名按其品牌/场景母语（中文模板用中文名，英文模板用 snake_case），不强制统一
-- **不为输出范围新增结构分支或 CLI flag** —— 输出范围是 `create-template` 简报里的执行选择；两种范围的 Layout/Deck 都声明 `native_structure_mode: structured`，Brand/Style 均无 roster
+- **不因工作区位置改变原生结构** —— Layout/Deck 在库和项目中都声明 `native_structure_mode: structured`，Brand/Style 均无 SVG 原型
 - **不增加 Theme kind** —— Theme 投影 Brand、Deck 或当前项目解析后的身份；Style fallback 不是身份真值
 - **不让 Style 自动触发 visual review** —— Review Focus 只补充已启用的审阅阶段
 - **不把 Brand + Layout 自动提升成可注册的 Deck** —— 项目内组合可以按同时具备身份/结构能力来路由，但可复用 Deck 仍必须包含应用契约

@@ -35,8 +35,8 @@ structure/topology, formulas, hyperlinks, and notes), while only mutually
 exclusive structured-template files (`executor-structured.md`,
 `pptx-structure-interface.md`), confirmed catalog leaves (`modes/<id>.md`,
 `visual-styles/<id>.md`, resolved Chart/Table files), and independent pre/post
-stages load conditionally. Non-Generate SVG routes (`Create Template`, `Edit
-Native PPTX`) keep deeper modules behind their route triggers. The owning rule
+stages load conditionally. Edit Native PPTX keeps deeper modules behind its
+route triggers. The owning rule
 is [`prompt-layers.md`](prompt-layers.md) §2.
 
 **Hard rule — resident bundle ceiling**: the resident authoring bundle stays

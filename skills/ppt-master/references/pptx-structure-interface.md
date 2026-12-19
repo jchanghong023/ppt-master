@@ -17,7 +17,7 @@ Every new SVG project declares one deterministic route:
 
 **Quick exception**: Lock-row/Strategist statements in this file are Default-only. Quick keeps free/Brand/Style-only flat; an installed Layout/Deck owner is structured unless visual-only, with identities on SVG roots and title/body anchors inferred from slot carriers.
 
-**Hard rule — no structure inference**: Flat export promotes and deduplicates nothing. Structured export compiles only declared root identities, atomic fixed layers, and slot groups; it never assigns Layout families, clusters pages, infers placeholders, repairs missing metadata, or migrates legacy contracts. Create a current workspace through [`create-template`](../workflows/create-template.md) before generating structured pages.
+**Hard rule — no structure inference**: Flat export promotes and deduplicates nothing. Structured export compiles only declared root identities, atomic fixed layers, and slot groups; it never assigns Layout families, clusters pages, infers placeholders, repairs missing metadata, or migrates legacy contracts.
 
 **Layout reuse**: Reuse one Layout key only when its ordered fixed Layout atoms and slot ids/types/effective indices/default bounds/binding modes are identical. Different wording, data, imagery, crop, or Slide-local carrier geometry does not create a new Layout; a genuinely different reusable contract gets a new key even when both pages are semantically `content`. A Layout may have zero slots and zero fixed atoms — valid for a cover, poster, or full-visual page; do not manufacture an empty `utility` kind or a full-page fake `object` slot.
 
@@ -29,7 +29,7 @@ Every new SVG project declares one deterministic route:
 
 **Project lock rows**: Master `<master_key>: <PowerPoint picker name>`; unique Layout `<layout_key>: <master_key> | <PowerPoint picker name> | <prototype source>` where the source is a generated `P<NN>` or installed `template:<basename>`; page assignment `P<NN>: <layout_key>` under `page_pptx_layouts`. SVG root values MUST match the assigned definition. A Layout key belongs to exactly one Master and is globally unique; an unused Layout is compiled only when explicitly listed in `pptx_layouts` with a template SVG source; it has no published carrier slide. Every structured route requires numeric `spec_lock.md` typography `title` / `body` rows — they become the Master text styles.
 
-**Template behavior**: Strict preserves the selected prototype's Master/Layout/slot contract. Adaptive realizes only a Layout allowed by §1 and never mutates a reused key. Mirror-created prototypes preserve validated source identity, parentage, slots, meaning, and similar presentation in compact new SVG; paint/geometry nodes need not be isomorphic. `standard` / `fidelity` never make source topology authoritative; mirror does not synthesize replacement topology or fill missing facts. Imported inherited-shape visibility is an analysis fact carried by the two optional root booleans below; authored `standard` / `fidelity` templates normally omit both (see [`conversion.md`](../scripts/docs/conversion.md#import-compatibility-and-recovery-boundary)).
+**Template behavior**: Strict preserves the selected prototype's Master/Layout/slot contract. Adaptive realizes only a Layout allowed by §1 and never mutates a reused key. For literal mirror reuse, follow [`executor-structured.md`](./executor-structured.md) §1.1. An existing prototype may record inherited-shape visibility with the optional root booleans below.
 
 | Metadata | Placement | Behavior |
 |---|---|---|
@@ -68,18 +68,12 @@ Every new SVG project declares one deterministic route:
 
 **Morph endpoints**: a slot becomes a Layout placeholder at export and cannot pair; template prototypes supply only fixed layers and slots, so a Morph pair is a Slide-local group authored beside them, decided before P01.
 
-**Text carriers**: a multiline placeholder stays one native text frame, so leave strict-line text Slide-local when separate frames are required. Leave a carrier empty or whitespace-only when the placeholder must be visually blank — export materializes an invisible run; never insert a dummy dash, sub-1pt text, or an opacity-hidden glyph. A uniquely tracked `slide-number` carrier matching the slide index in one run compiles to an automatic updating `slidenum` field without zero padding. A materialized mirror carrier may keep the source `data-pptx-frame`; do not add it to an authored `standard` / `fidelity` carrier merely to duplicate its bounds. `object` is the generic content slot; `media` binds an authored image/crop and does not synthesize video or audio from a decorative group.
+**Text carriers**: a multiline placeholder stays one native text frame, so leave strict-line text Slide-local when separate frames are required. Leave a carrier empty or whitespace-only when the placeholder must be visually blank — export materializes an invisible run; never insert a dummy dash, sub-1pt text, or an opacity-hidden glyph. A uniquely tracked `slide-number` carrier matching the slide index in one run compiles to an automatic updating `slidenum` field without zero padding. Keep any source `data-pptx-frame` on an existing mirror carrier; do not author it to duplicate slot bounds. `object` is the generic content slot; `media` binds an authored image/crop and does not synthesize video or audio from a decorative group.
 
 ## 3. Legacy Template Input Boundary
 
-Projects or analysis packages carrying `analysis/native_structure.json` / `sources/source.pptx`, `pptx_structure.mode: baseline|template|preserve`, `layout_strategy`, `data-pptx-layout-kind`, `distilled` / `utility`, direct atomic placeholders, or an incomplete root Master identity are not generation/export inputs and are never upgraded in place; create a separate current workspace through [`create-template`](../workflows/create-template.md). A project explicitly declaring `mode: flat` is the current free-design/brand-only route and needs no conversion.
+**Hard rule — compatible workspace required**: Reject analysis-only packages (`analysis/native_structure.json` / `sources/source.pptx`) that lack a complete current workspace, as well as legacy structured contracts (`pptx_structure.mode: baseline|template|preserve`, `layout_strategy`, `data-pptx-layout-kind`, `distilled` / `utility`, direct atomic placeholders, or incomplete root identities). Generate and its exporter do not upgrade them in place. A project explicitly declaring `mode: flat` is current and needs no conversion.
 
-| Available source | Allowed create-template behavior |
-|---|---|
-| Original PPTX Type A | `standard` / `fidelity` author new topology; `mirror` authors compact SVG from parsed evidence while preserving supported Master/Layout/placeholder facts that still exist in the package |
-| Legacy or unstructured SVG Type B | `standard` / `fidelity` use pages as visual/contextual reference and author a complete new contract; old metadata is not output topology |
-| Complete current SVG Type B | Reuse directly via its exact workspace root ([`apply-template-workspace`](../workflows/stages/apply-template-workspace.md)); inside Create Template, use only authored `standard` / `fidelity` (Type B never enters `mirror` publication — see [`create-template.md`](../workflows/create-template.md) §1) |
-
-Without an original PPTX (Type A), do not claim `mirror` or source-topology recovery. After template creation, Generate Step 6 (or Quick §3) authors new structured `svg_output/` pages; the exporter only compiles those declarations.
+Apply an existing compatible Layout/Deck via [`apply-template-workspace.md`](../workflows/stages/apply-template-workspace.md). Route a raw PPTX that must retain its native structure through [`routing.md`](../workflows/routing.md) §4.
 
 ---

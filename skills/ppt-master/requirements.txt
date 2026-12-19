@@ -8,7 +8,7 @@
 # Install / 安装方式：
 #   pip install -r requirements.txt
 
-# Template registration / 模板注册 (scripts/register_template.py)
+# Template workspace specifications / 模板工作区规范
 PyYAML>=6.0
 
 # ─────────────────────────────────────────────────────────────

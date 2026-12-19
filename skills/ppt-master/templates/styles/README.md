@@ -8,7 +8,7 @@
 
 ## Selection, Precedence, and Installation
 
-Selection and installation follow [`routing.md`](../../workflows/routing.md) §7 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md); a consulting label or visual description is a brief and never activates a workspace.
+Selection and installation follow [`routing.md`](../../workflows/routing.md) §6 and [`apply-template-workspace`](../../workflows/stages/apply-template-workspace.md); a consulting label or visual description is a brief and never activates a workspace.
 
 | Decision | Precedence |
 |---|---|
@@ -27,8 +27,8 @@ Frontmatter: `style_id`, `kind: style`, `summary`, `keywords` (three to five) on
 
 **Forbidden — identity, structure, or application ownership**: no `primary_color`, color provenance, Logo, Voice & Tone, Icon Style, canvas fields, page count/types, `replication_mode`, `native_structure_mode`, or placeholder fields; no Template Overview, Signature Design Elements, Page Roster, SVG filenames, Master/Layout identities, slot geometry, fixed sequences, or application audience/outcome rules; no current-project audience, objective, outcome, core message, delivery context, afterlife, outline, page assignments, icon inventory, or image list.
 
-## Workspace and Creation
+## Workspace and Discovery
 
-A Style workspace is one file — `<template_workspace>/templates/design_spec.md` — with no page or asset payload; never create empty `images/`, `icons/`, or `exports/`. Enter [`create-template.md`](../../workflows/create-template.md), which dispatches to [`create-style.md`](../../workflows/create-template/create-style.md); validate with `svg_quality_checker.py --template-mode`.
+A standalone Style workspace contributes only `<template_workspace>/templates/design_spec.md`, with no page or asset payload.
 
-Official `templates/styles/<id>/` workspaces use tracked [`styles_index.json`](./styles_index.json), mapping `style_id → { summary, keywords }`. Library creation defaults to Git-ignored `templates/local/styles/<id>/`; `register_template.py <id> --kind style` writes the local `styles_index.json`. Reserve `--builtin` for official maintenance; see [`template-tools.md`](../../scripts/docs/template-tools.md#register_templatepy).
+The built-in [`styles_index.json`](./styles_index.json) maps `style_id → { summary, keywords }`. The optional local index uses the same fields.

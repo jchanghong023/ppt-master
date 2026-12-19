@@ -6,7 +6,7 @@ Own the semantic on-disk paths and package-resource inventory shared by PPTX
 import, template preparation, and source-preserving SVG round trips.
 
 Usage:
-    Imported by pptx_to_svg.py, pptx_template_import.py, and svg_to_pptx.py.
+    Imported by pptx_to_svg.py and svg_to_pptx.py.
 
 Examples:
     inventory = inventory_package_resources(package)
@@ -34,10 +34,8 @@ SOURCE_PPTX_PATH = Path("sources/source.pptx")
 NATIVE_STRUCTURE_PATH = Path("analysis/native_structure.json")
 ROUNDTRIP_MANIFEST_PATH = Path("analysis/roundtrip_manifest.json")
 ROUNDTRIP_PAGE_PLAN_PATH = Path("page_plan.json")
-TEMPLATE_MANIFEST_PATH = Path("analysis/manifest.json")
 CONVERSION_REPORT_PATH = Path("validation/conversion-report.json")
 AUTHORING_SVG_FLAT_DIR = Path("authoring-svg-flat")
-AUTHORING_SVG_DIR = Path("authoring-svg")
 ROUNDTRIP_SVG_ROOT = Path("analysis/roundtrip-svg")
 ROUNDTRIP_LAYERED_SVG_DIR = ROUNDTRIP_SVG_ROOT / "layered"
 ROUNDTRIP_FLAT_SVG_DIR = ROUNDTRIP_SVG_ROOT / "flat"
@@ -232,11 +230,6 @@ def native_structure_path(workspace: Path) -> Path:
 def roundtrip_page_plan_path(workspace: Path) -> Path:
     """Return the optional deck-level round-trip page-plan path."""
     return workspace / ROUNDTRIP_PAGE_PLAN_PATH
-
-
-def template_manifest_path(workspace: Path) -> Path:
-    """Return the semantic template-import manifest path."""
-    return workspace / TEMPLATE_MANIFEST_PATH
 
 
 def conversion_report_path(workspace: Path) -> Path:
@@ -1005,7 +998,6 @@ __all__ = [
     "ROUNDTRIP_MANIFEST_PATH",
     "ROUNDTRIP_PAGE_PLAN_PATH",
     "SOURCE_PPTX_PATH",
-    "TEMPLATE_MANIFEST_PATH",
     "VIDEO_EXTENSIONS",
     "WorkspaceResourceSpec",
     "conversion_report_path",
@@ -1016,7 +1008,6 @@ __all__ = [
     "roundtrip_page_plan_path",
     "source_pptx_path",
     "slide_animation_config_sha256",
-    "template_manifest_path",
     "write_workspace_resources",
     "workspace_resource_specs",
 ]

@@ -107,13 +107,13 @@
 
 ## 产品定位
 
-**所谓原生深度，是指你能拿到多少真正的 PowerPoint 对象模型。** 带调节手柄的原生形状与连接符、按需开启的数据驱动图表与表格、完整的文本 / 图片 / 填充 / 效果体系——点开任意元素，都能作为原生 PowerPoint 对象继续编辑；走模板或结构化路线时，还能直接产出带真正母版与版式继承（`p:sldMaster` / `p:sldLayout`）的演示文稿。
+**所谓原生深度，是指你能拿到多少真正的 PowerPoint 对象模型。** 带调节手柄的原生形状与连接符、按需开启的数据驱动图表与表格、完整的文本 / 图片 / 填充 / 效果体系——点开任意元素，都能作为原生 PowerPoint 对象继续编辑。Generate 复用兼容 Layout 或 Deck 工作区的结构时，还能产出带真正母版与版式继承（`p:sldMaster` / `p:sldLayout`）的演示文稿。
 
 这份深度也是**一个持续演进的方向，而非静态清单。** PPT Master 的北极星是不断向 PowerPoint 本身靠拢，逐版本集成更多原生能力，持续缩小「AI 生成」与「手工精做」之间的差距。[PowerPoint ↔ SVG 映射指南](./docs/zh/powerpoint-svg-mapping.md) 逐条、诚实地记录了当前的覆盖范围——其中 SmartArt 是刻意的取舍，而非缺口。
 
 使用方式上，它作为一套工作流运行在具备 Agent 能力的 AI 工具中：只需在对话框里说一句"用这份 PDF 做一份 PPT"，它就会在本机完成分析、设计与导出，生成原生可编辑的 `.pptx`。全程无需写代码，你只做三件事——装 Python、装一个 AI 工具、把材料放进来。
 
-从源材料生成新演示文稿是主管线，但不是唯一路线：PPT Master 还能从你的参考资料中提炼可复用的品牌 / 风格 / 版式 / 成品模板，把新内容填进已有的 `.pptx` 并保留原设计，或为成品文稿追加原生转场、动画和旁白——每条路线都有明确的保留契约。每项能力怎么用 → [快速入门](./docs/zh/getting-started.md)。
+从源材料生成新演示文稿时，可以自由设计，也可以选用[已有模板工作区](./docs/zh/templates-guide.md)。如果要保留现有 `.pptx` 的设计，就用 Edit Native PPTX 填入新内容，或为成品追加原生转场、动画和旁白。每条路线怎么用 → [快速入门](./docs/zh/getting-started.md)。
 
 在这份原生深度之上，这个形态还带来三个承诺：
 
@@ -379,7 +379,7 @@ PPT Master 会优先读取当前进程环境变量，然后按顺序读取第一
 | 🛠️ | [脚本与工具](./skills/ppt-master/scripts/README.md) | 所有脚本和命令 |
 | 💼 | [示例](https://hugohe3.github.io/ppt-master-examples/) | 所有示例项目 |
 | 🏗️ | [技术路线](./docs/zh/technical-design.md) | 架构、设计哲学、为什么选 SVG |
-| ❓ | [常见问题](./docs/zh/faq.md) | 模型选择、费用、排版问题排查、自定义模板 |
+| ❓ | [常见问题](./docs/zh/faq.md) | 模型选择、费用、排版问题排查、选用已有模板 |
 
 <sub>完整文档索引 → [`docs/zh/`](./docs/zh/README.md)</sub>
 

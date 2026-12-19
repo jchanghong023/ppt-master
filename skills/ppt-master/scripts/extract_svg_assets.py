@@ -28,7 +28,7 @@ Examples:
 Dependencies:
     None (standard library only).
 
-See workflows/create-template.md and svg_finalize/embed_icons.py.
+See scripts/docs/svg-pipeline.md and svg_finalize/embed_icons.py.
 """
 
 from __future__ import annotations
@@ -982,7 +982,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         help=(
             "Optional lower-case subdirectory and data-icon prefix for extracted "
-            "assets (create-template uses: imported)"
+            "assets (use imported for source-owned decoration)"
         ),
     )
     parser.add_argument(

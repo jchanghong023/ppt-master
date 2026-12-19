@@ -4,7 +4,7 @@ description: Cross-route stop/continue governance with a concrete recovery matri
 
 # Failure Recovery Governance
 
-Global stop/continue rules for all three routes plus concrete Generate PPTX handling. §2 applies across routes; §1 and §3 apply only to Generate PPTX. Owning route and stage documents may add narrower handling but never weaken these rules or duplicate the matrix.
+Global stop/continue rules for both routes plus concrete Generate PPTX handling. §2 applies across routes; §1 and §3 apply only to Generate PPTX. Owning route and stage documents may add narrower handling but never weaken these rules or duplicate the matrix.
 
 **Hard rule**: a failed required artifact blocks the next gate. A failed convenience surface falls back to the canonical channel and does not block the route.
 
@@ -23,7 +23,7 @@ Global stop/continue rules for all three routes plus concrete Generate PPTX hand
 | `spec_lock.md` changes confirmed identity or omits a required anchor/routing decision | Yes | Re-author the affected rows from the completed Design Spec and context; do not enumerate page-local literals | No unless the Design Spec is incomplete | Step 4 Gate 2 |
 | Execution exposes a missing Strategist-owned role/plan detail | Yes for the page | Repair the Design Spec/lock fragments under [`executor-base.md`](../../references/executor-base.md) §2.1 | Only if confirmed intent changes | Step 4 Gate 1/2 → Step 6 current page |
 | Execution context is fresh, resumed, compacted, external, or unknown | Yes until rebuilt | Default: read complete Design Spec, then lock, once; reload triggered inputs and latest completed SVG when mid-deck. Quick: restart a clean Quick run (`quick-generate.md` §1) | No | Default: Step 6 current page; Quick: §2 restart |
-| `apply-template-workspace` rejects a legacy or incomplete template | Yes | Stop template consumption; create a new workspace through Create Template from the original PPTX/reference and return with its exact root | Only when source evidence or template choices are unavailable | Create Template → Step 4 Stage 1 |
+| `apply-template-workspace` rejects a legacy or incomplete template | Yes | Stop template consumption and report the incompatibility | Choose an existing compatible workspace or approve free design | Step 4 Stage 1 (Default); Quick §2 restart |
 | Native formula marker validation or LaTeX compilation failure | Yes for the page | Repair the marker or LaTeX and rerun the checker; no formula-image fallback | Clarify the equation only when the source is ambiguous | Active SVG authoring step |
 | AI image generation failure | Default blocks at the recovery decision; Quick does not | Default `auto`: try A → B, then ask once to repair/retry, generate manually, or cancel/replan; explicit `api` / `host-native`: retry that path, then ask. Quick removes exhausted AI/dependent-slice jobs, replans with native text/SVG or prepared non-AI assets, and continues | Default chooses one outcome; manual files still required before export | Default: Step 5 decision, Step 4 plan repair, or Step 7 image readiness gate; Quick: current resource plan |
 | Web image search/download failure | No | Adjust query/source per image-searcher rules, then `Needs-Manual` if unresolved | Only if required with no substitute | Step 5 |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regressions for deterministic template publication and confirmation.
+"""Regressions for template selection, validation and export.
 
 Usage:
     python3 -m unittest tests.test_template_flow_batch3
@@ -10,8 +10,6 @@ Dependencies:
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import os
 import sys
@@ -25,7 +23,6 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-import mirror_template_materialize as mirror  # noqa: E402
 import apply_template  # noqa: E402
 from confirm_ui import server  # noqa: E402
 from project_management.cli import ProjectManager  # noqa: E402
@@ -96,127 +93,6 @@ class TemplateFlowBatch3Tests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
-    def test_a_mirror_keeps_zero_height_source_line(self) -> None:
-        empty = ET.fromstring(f'<svg xmlns="{SVG_NS}"/>')
-        slide = ET.fromstring(
-            f'<svg xmlns="{SVG_NS}"><g id="line" data-pptx-prst="line" '
-            'data-pptx-frame="0 80 1280 0"><path d="M 0 80 L 1280 80" '
-            'stroke="#000000" fill="none"/></g></svg>'
-        )
-        result = mirror._compose_template(
-            native={'slideSize': {'width_px': 1280, 'height_px': 720}},
-            master={'key': 'm', 'name': 'Master'},
-            layout={'key': 'l', 'name': 'Layout', 'showMasterShapes': True},
-            master_root=empty, layout_root=empty,
-            slide={'index': 1, 'showInheritedShapes': True}, slide_root=slide,
-            slot_plans=[],
-        )
-        line = next(e for e in result.iter() if e.get('id') == 'line')
-        self.assertEqual(line.tag, f'{{{SVG_NS}}}path')
-        self.assertEqual(line.get('d'), 'M 0 80 L 1280 80')
-
-    def _compose_slide(self, content: str) -> ET.Element:
-        empty = ET.fromstring(f'<svg xmlns="{SVG_NS}"/>')
-        return mirror._compose_template(
-            native={'slideSize': {'width_px': 1280, 'height_px': 720}},
-            master={'key': 'm', 'name': 'Master'},
-            layout={'key': 'l', 'name': 'Layout', 'showMasterShapes': True},
-            master_root=empty, layout_root=empty,
-            slide={'index': 1, 'showInheritedShapes': True},
-            slide_root=ET.fromstring(f'<svg xmlns="{SVG_NS}">{content}</svg>'),
-            slot_plans=[],
-        )
-
-    def test_a_mirror_bounds_zero_axis_connectors_and_collinear_groups(self) -> None:
-        result = self._compose_slide(
-            '<g id="rule" data-pptx-object="connector" '
-            'data-pptx-prst="straightConnector1" data-pptx-frame="100 200 400 0">'
-            '<path d="M 100 200 L 500 200" stroke="#000000" stroke-width="4" '
-            'fill="none"/></g>'
-            '<g id="rules" data-pptx-object="group" data-pptx-frame="96 300 744 0">'
-            '<g data-pptx-object="connector" data-pptx-prst="line" '
-            'data-pptx-frame="96 300 429 0"><path d="M 96 300 L 525 300" '
-            'stroke="#000000" stroke-width="2" fill="none"/></g>'
-            '<g data-pptx-object="connector" data-pptx-prst="line" '
-            'data-pptx-frame="546 300 294 0"><path d="M 546 300 L 840 300" '
-            'stroke="#000000" stroke-width="2" fill="none"/></g></g>'
-        )
-        by_id = {e.get('id'): e for e in result.iter() if e.get('id')}
-        self.assertEqual(by_id['rule'].get('data-pptx-bounds'), '100 198 400 4')
-        self.assertEqual(by_id['rule'].get('data-pptx-frame'), '100 200 400 0')
-        self.assertEqual(by_id['rules'].get('data-pptx-bounds'), '96 299 744 2')
-        self.assertEqual(by_id['rules'].get('data-pptx-frame'), '96 300 744 0')
-
-    def test_a_mirror_still_rejects_unknown_degenerate_groups(self) -> None:
-        for frame in ('', ' data-pptx-frame="100 200 0 0"'):
-            with self.subTest(frame=frame), self.assertRaisesRegex(
-                mirror.MirrorMaterializationError, 'no positive source frame'
-            ):
-                self._compose_slide(
-                    f'<g id="lost" data-pptx-object="group"{frame}>'
-                    '<path d="M 100 200 L 500 200" stroke="#000000" '
-                    'fill="none"/></g>'
-                )
-
-    def test_a_mirror_bounds_stroked_zero_axis_ordinary_shapes(self) -> None:
-        for geometry in ('data-pptx-prst="rect"', 'data-pptx-geometry-kind="custom"'):
-            for frame, path, expected in (
-                ('100 200 400 0', 'M 100 200 L 500 200', '100 198 400 4'),
-                ('100 200 0 300', 'M 100 200 L 100 500', '98 200 4 300'),
-            ):
-                with self.subTest(geometry=geometry, frame=frame):
-                    result = self._compose_slide(
-                        f'<g id="rule" data-pptx-object="shape" {geometry} '
-                        f'data-pptx-frame="{frame}"><path d="{path}" '
-                        'stroke="#123456" stroke-width="4" fill="none"/></g>'
-                    )
-                    group = next(element for element in result.iter() if element.get('id') == 'rule')
-                    self.assertEqual(group.get('data-pptx-bounds'), expected)
-                    self.assertEqual(group.get('data-pptx-frame'), frame)
-                    self.assertEqual(group.find(f'{{{SVG_NS}}}path').get('d'), path)
-
-    def test_a_mirror_transforms_and_clips_stroked_shape_validation_bounds_only(self) -> None:
-        for transform, expected in (('', '0 0 400 2'), ('translate(10 20)', '10 18 400 4')):
-            with self.subTest(transform=transform):
-                result = self._compose_slide(
-                    '<g id="rule" data-pptx-object="shape" data-pptx-prst="rect" '
-                    f'data-pptx-frame="0 0 400 0" transform="{transform}" '
-                    'style="stroke:#123456;stroke-width:4"><path d="M 0 0 L 400 0" '
-                    'fill="none"/></g>'
-                )
-                group = next(element for element in result.iter() if element.get('id') == 'rule')
-                self.assertEqual(group.get('data-pptx-bounds'), expected)
-                self.assertEqual(group.get('data-pptx-frame'), '0 0 400 0')
-                self.assertEqual(group.get('transform'), transform)
-
-    def test_a_mirror_keeps_degenerate_ordinary_shape_refusal_boundaries(self) -> None:
-        for frame, paint, content in (
-            ('100 200 400 0', 'stroke="none"', '<path d="M 100 200 L 500 200"/>'),
-            ('100 200 400 0', 'stroke="#000000" stroke-width="0"', '<path d="M 100 200 L 500 200"/>'),
-            ('100 200 400 0', 'stroke="#000000" stroke-opacity="0"', '<path d="M 100 200 L 500 200"/>'),
-            ('100 200 0 0', 'stroke="#000000"', '<path d="M 100 200 L 500 200"/>'),
-            ('100 200 -1 100', 'stroke="#000000"', '<path d="M 100 200 L 500 200"/>'),
-            ('100 200 400 0', 'stroke="#000000"', '<text x="100" y="200">Text</text>'),
-        ):
-            with self.subTest(frame=frame, paint=paint, content=content):
-                element = ET.fromstring(
-                    f'<g xmlns="{SVG_NS}" data-pptx-object="shape" data-pptx-prst="rect" '
-                    f'data-pptx-frame="{frame}" {paint}>{content}</g>'
-                )
-                self.assertIsNone(mirror._root_group_bounds(element, 1280, 720))
-
-    def test_a_mirror_bounds_retained_unpainted_positive_frame(self) -> None:
-        result = self._compose_slide(
-            '<g id="text-outline" data-pptx-object="shape" '
-            'data-pptx-frame="120 180 80 320">'
-            '<path d="M 120 180 L 200 180 L 200 500 L 120 500 Z" fill="none"/></g>'
-            '<g id="vertical-text" data-pptx-frame="120 180 80 320">'
-            '<text x="160" y="205" fill="#000000" font-size="24">A</text></g>'
-        )
-        by_id = {element.get('id'): element for element in result.iter() if element.get('id')}
-        self.assertEqual(by_id['text-outline'].get('data-pptx-bounds'), '120 180 80 320')
-        self.assertEqual(by_id['vertical-text'].get('data-pptx-bounds'), '120 180 80 320')
-
     def test_a_export_accepts_native_group_with_one_zero_axis(self) -> None:
         from svg_to_pptx.drawingml.elements import (
             _parse_preset_geometry_metadata,
@@ -232,20 +108,6 @@ class TemplateFlowBatch3Tests(unittest.TestCase):
         group.set('data-pptx-frame', '96 300 0 0')
         with self.assertRaisesRegex(ValueError, 'not both zero'):
             _parse_preset_geometry_metadata(group)
-
-    def test_a_type_b_has_actionable_rejection(self) -> None:
-        stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
-            code = mirror.main([str(self.root), str(self.root / 'destination')])
-        self.assertEqual(code, 1)
-        self.assertIn('mirror publishes only pptx_template_import.py workspaces', stderr.getvalue())
-        self.assertIn('apply_template.py', stderr.getvalue())
-        self.assertNotIn('Traceback', stderr.getvalue())
-        _write_json(self.root / 'authoring-svg' / mirror.AUTHORING_MANIFEST_NAME, {
-            'schema': mirror.AUTHORING_SCHEMA, 'projection_kind': 'generic',
-        })
-        with self.assertRaisesRegex(mirror.MirrorMaterializationError, 'apply_template.py'):
-            mirror._load_authoring_documents(self.root, set())
 
     def test_b_language_normalization_keeps_the_confirmed_round(self) -> None:
         confirm = self.root / 'confirm_ui'
@@ -389,35 +251,6 @@ class TemplateFlowBatch3Tests(unittest.TestCase):
         result.update(source_sha256=digest, errors=[geometry], info={})
         checker._classify_preserved_mirror_geometry(svg, result)
         self.assertEqual(result['errors'], [geometry])
-
-    def test_a_edited_import_cannot_receive_source_geometry_provenance(self) -> None:
-        import hashlib
-
-        source = self.root / 'source.svg'
-        source.write_text('<svg/>', encoding='utf-8')
-        doc = mirror.AuthoringDocument(
-            source.name, source, source, '', {}, hashlib.sha256(source.read_bytes()).hexdigest(),
-        )
-        self.assertTrue(mirror._source_geometry_is_unchanged({source.name: doc}))
-        source.write_text('<svg>edited</svg>', encoding='utf-8')
-        self.assertFalse(mirror._source_geometry_is_unchanged({source.name: doc}))
-
-    def test_a_spec_skeleton_is_factual_and_registration_rejects_todos(self) -> None:
-        from register_template import SpecParseError, _extract_entry
-
-        root = ET.fromstring(_structured_page('body'))
-        native = {'slideSize': {'width_px': 1280, 'height_px': 720},
-                  'source': {'sha256': 'a' * 64}, 'slides': [{'index': 1}]}
-        spec = mirror._spec_skeleton(native, [(Path('templates/001_content.svg'), root)], 'deck')
-        self.assertIn('deck_id: TODO', spec)
-        self.assertIn('page_count: 1', spec)
-        self.assertIn('canvas_format: ppt169', spec)
-        self.assertIn('### Source Preservation Map', spec)
-        templates = self.root / 'templates'
-        templates.mkdir()
-        (templates / 'design_spec.md').write_text(spec, encoding='utf-8')
-        with self.assertRaisesRegex(SpecParseError, 'incomplete Design Spec skeleton'):
-            _extract_entry('deck', self.root.name, self.root)
 
     def test_d_pptx_new_and_existing_companions_honor_switch(self) -> None:
         source = self.root / 'reference.pptx'

@@ -178,8 +178,7 @@ def print_usage() -> None:
     print("                                  enforce roster consistency, and emit placeholder hints.")
     print("                                  native_structure_mode: structured also enables complete")
     print("                                  per-file and cross-page structure validation. Legacy")
-    print("                                  native_structure_mode: template fails and must be")
-    print("                                  re-created through create-template before validation.")
+    print("                                  native_structure_mode: template is unsupported.")
     print("  Warnings are advisory: they require no modification and do not affect exit status;")
     print("  only errors make the command exit with status 1.")
 

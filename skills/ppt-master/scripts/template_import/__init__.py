@@ -1,1 +1,1 @@
-"""Internal helpers for pptx_template_import.py."""
+"""Internal readers for the native PPTX source-structure contract."""

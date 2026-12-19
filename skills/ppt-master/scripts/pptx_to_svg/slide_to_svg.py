@@ -251,8 +251,8 @@ def assemble_slide(
           source ``showMasterSp`` flags. This view is used for round-trip
           fidelity with svg_to_pptx.
         - "layered": skip inherited shapes entirely. The slide SVG contains
-          only its own shapes. Callers (e.g. /create-template's PPTX import)
-          render master/layout once each as separate SVGs and record the
+          only its own shapes. The converter renders each Master/Layout once
+          as a separate SVG and records the
           inheritance graph in inheritance.json.
     """
     ctx = AssemblyContext(

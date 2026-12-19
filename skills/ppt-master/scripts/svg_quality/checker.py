@@ -471,7 +471,7 @@ HEX_VALUE_RE = re.compile(
 # structure metadata. Template roster/placeholder checks always run. Current
 # bundled templates opt in to complete structure validation through their
 # native_structure_mode: structured declaration. Legacy template-mode packages
-# fail closed; Create Template must author a new current-contract workspace.
+# fail closed.
 _CHECK_PPTX_STRUCTURED_PROJECT = True
 
 _SPEC_RELATIONSHIPS_LINE_RE = re.compile(
@@ -1251,8 +1251,7 @@ class SVGQualityChecker:
 
     # Default placeholder convention per page-type prefix. This is a *hint*,
     # not a hard contract: templates may define their own placeholder vocabulary
-    # via `placeholders:` in design_spec.md frontmatter (see
-    # references/template-designer.md §4). Missing default placeholders surface
+    # via `placeholders:` in design_spec.md frontmatter. Missing defaults surface
     # as warnings, never errors — designers may legitimately swap
     # `{{THANK_YOU}}` for `{{CLOSING_MESSAGE}}`, omit `{{DATE}}` when irrelevant,
     # or build content variants with bespoke slot vocabularies.
@@ -9017,10 +9016,9 @@ class SVGQualityChecker:
                 'error',
                 'release SVG projects require spec_lock.md pptx_structure.mode: '
                 'flat (free design / brand-only) or structured (deck/layout '
-                f'template); found {declared_mode!r}. Create a template '
-                'workspace through skills/ppt-master/workflows/create-template.md '
-                'before generating structured SVG pages. Existing PPTX/SVG files '
-                'are not upgraded in place.',
+                f'template); found {declared_mode!r}. Use a compatible Layout or '
+                'Deck workspace for template-based structured generation. '
+                'Existing PPTX/SVG files are not upgraded in place.',
             ))
             return
 
@@ -10543,7 +10541,7 @@ class SVGQualityChecker:
         - **Explicit structure gaps** are errors when positive structure checks
           are enabled: every current reusable SVG declares its Master and Layout
           identity. Zero-placeholder Layouts are valid. Legacy template-mode
-          packages fail and must be replaced by a new create-template workspace.
+          packages are not compatible.
         - **Placeholder gaps** are reported as *warnings*. Templates may
           legitimately omit conventional placeholders or swap them out (e.g.
           ``{{CLOSING_MESSAGE}}`` instead of ``{{THANK_YOU}}``), and a content
@@ -10568,8 +10566,8 @@ class SVGQualityChecker:
                 'error',
                 'explicit_structure_mode',
                 "design_spec.md frontmatter must declare "
-                "native_structure_mode: structured; legacy template-mode "
-                "workspaces must be re-created through create-template",
+                "native_structure_mode: structured; select a compatible "
+                "Layout or Deck workspace",
             ))
         if check_structure:
             native_contract_path = dir_path / NATIVE_STRUCTURE_PATH
@@ -10645,9 +10643,8 @@ class SVGQualityChecker:
                     'error',
                     'legacy_native_structure_pair',
                     "source-analysis native_structure/source.pptx contracts "
-                    "must not be packaged as reusable template inputs; rebuild "
-                    "through "
-                    "skills/ppt-master/workflows/create-template.md",
+                    "are not reusable template inputs; select a compatible "
+                    "Layout or Deck workspace",
                 ))
 
             if declared_structure_mode != 'structured':
@@ -10663,9 +10660,8 @@ class SVGQualityChecker:
                 self._template_issues.append((
                     'error',
                     'legacy_structure_contract',
-                    "legacy template structure detected; create a new current "
-                    "workspace through skills/ppt-master/workflows/"
-                    "create-template.md before Step 3 consumption",
+                    "legacy template structure detected; select a compatible "
+                    "Layout or Deck workspace",
                 ))
         spec_pages = self._extract_spec_roster(spec_text) if spec_text else []
         custom_contract = self._extract_frontmatter_placeholders(spec_text) if spec_text else {}

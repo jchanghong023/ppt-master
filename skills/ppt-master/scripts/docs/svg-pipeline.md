@@ -165,13 +165,8 @@ Models read the summary and editable SVGs; they do not read the machine
 manifest. The manifest stores relative source/authoring filenames, source and initial authoring
 hashes, source element paths, and immutable preview hashes for source proxies.
 It deliberately does not copy the opaque payload.
-The layered authoring bundle remains the editable source for template creation;
-the complete imported SVG remains immutable native-payload backing. Final
-`templates/*.svg` files are materialized and validated from that pair. A
-complete-page `authoring-svg-flat/` bundle is the user's editable source for an
-imported-deck round-trip. `pptx_template_import.py` publishes its compact
-layered authoring bundle and decoration inventory in the same transaction as
-its immutable backing. `pptx_to_svg.py --roundtrip` places image media in
+The complete-page `authoring-svg-flat/` bundle is the editable source for a
+native PPTX round trip. `pptx_to_svg.py --roundtrip` places image media in
 `images/`, decoration-only vectors in `icons/imported/`, cues/audio/video/notes in their named
 directories, opaque payloads in `native-payloads/`, the source package in
 `sources/`, and tool-owned backing/contracts in `analysis/`; `assets/` is
@@ -718,8 +713,7 @@ supported non-visible semantics.
 
 The compactor never rounds path/points geometry, normalized crop or nested
 `viewBox` ratios, gradient offsets, opacity, scale arguments, rotation angles,
-or matrix `a/b/c/d` coefficients. Type A mirror materialization invokes the
-same tree-level implementation before its first write. The CLI is a migration
+or matrix `a/b/c/d` coefficients. The CLI is a migration
 and diagnostic tool; standard authoring is checked read-only.
 
 ## `compact_svg_styles.py`
@@ -740,8 +734,7 @@ exceptions. The same pass removes any supported inheritable presentation
 attribute or inline declaration that exactly repeats its effective parent
 value; it never invents a paint, size, weight, or other non-font default.
 
-PPTX imports and mirror materialization compact before publication. Standard
-checks leave completed SVG unchanged. `--canonical-authoring` reports compact
+Standard checks leave completed SVG unchanged. `--canonical-authoring` reports compact
 syntax suggestions as advisories. Explicit declarations remain valid.
 For authored pages the checker's `--fix-mechanical` uses a conservative subset
 of this tool. Keep structured template rosters explicit so shared Master/Layout
@@ -764,23 +757,22 @@ python3 scripts/extract_svg_assets.py <flat_svg_dir> \
   --inplace --id-prefix flat
 ```
 
-`pptx_template_import.py` and `pptx_to_svg.py --roundtrip` invoke the same
-extractor automatically inside their staging transactions. They use the
-imported namespace and record thresholds in the adjacent vector inventory so
-template materialization and round-trip export can regenerate the same
-baseline before comparing edits. The CLI form is for external SVG and legacy
+`pptx_to_svg.py --roundtrip` invokes the extractor inside its staging
+transaction. It uses the `imported` namespace and records thresholds in the
+vector inventory so round-trip export can regenerate the same baseline before
+comparing edits. The CLI form is for external SVG and legacy
 migration input, not a standard post-generation rewrite.
 
 The first pass records a source fingerprint before namespacing each extracted
 asset's internal ids. The second pass reuses a fingerprint-matched asset and
 writes no duplicate SVG file. Unmatched flat-only subtrees still extract
 normally. Use `--clean-stale` on both import-workspace passes to remove stale
-generated files for their respective prefixes. In create-template workspaces,
-`imported` is the fixed decoration-only namespace: assets live once under
+generated files for their respective prefixes. `imported` is the
+decoration-only namespace: assets live once under
 `icons/imported/`, and the working SVGs reference them as
 `data-icon="imported/<name>"`. Each asset root and placeholder declares
 `data-pptx-asset-role="decoration"`; the v2 inventory repeats that role. The
-extractor and both consumers fail closed if a semantic marker or semantic
+extractor and round-trip exporter fail closed if a semantic marker or semantic
 descendant crosses this boundary. Inventory entries may retain source refs from
 eligible decoration subtrees, allowing expansion to reconnect the
 authoring-manifest mapping. A rerun on an
@@ -802,95 +794,6 @@ Omit `--write` for a read-only preview. The command prevalidates every direct
 Chart/Table marker, skips JSON-first markers, and atomically adds/updates only
 `data-pptx-fallback-sha256` without reformatting the document. The fingerprint
 detects later visible edits; it is not a semantic-equivalence proof.
-
-## `mirror_template_materialize.py`
-
-Validate and publish one Type A PPTX import workspace as a deterministic
-structured mirror directly from the importer's layered IR; no per-page edit or
-summary refresh is needed:
-
-```bash
-python3 scripts/mirror_template_materialize.py \
-  <import_workspace> <template_workspace> [--kind deck|layout]
-```
-
-The command treats `<import_workspace>/authoring-svg/` as the sole visible
-editable source. It reads the tool-only layered authoring manifest internally
-and validates source SVG/PPTX hashes, known refs, the source Slide roster and reachable Master/Layout
-graph, inheritance visibility facts, source-ref closure, and extracted-vector inventory before it
-writes anything. It accepts an absent/empty destination or a project
-`templates/` containing unique qualified Brand/Style specs plus, for a
-Layout-over-Deck transition, one qualified Deck spec with no staged roster. A
-bare spec, active structural roster, SVG, Layout spec, or other template payload blocks direct
-materialization; Create Template uses its isolated transition workspace when a
-new Layout or Deck must be composed with the other structural kind. It stages the whole
-result before atomic publication, so a failed preflight cannot leave a partial
-template.
-
-Materialization preserves source Slide order and only the Layout/Master chains
-reachable from those Slides. Each source Slide becomes one standalone prototype
-with Master + Layout + Slide context resolved. Explicit layer markers preserve
-ownership; source Master/Layout identities unused by every Slide produce no SVG.
-The v2 report lists source counts plus retained and omitted structure keys.
-For PPTX-backed mirror input, `templates/source_themes.json` stores the exact
-Theme bytes keyed by retained Master. Structured export validates that sidecar
-against the Master roster and installs one Theme per Master; it is not an SVG
-prototype or page-authoring input.
-It mechanically expands fixed Master/Layout group wrappers into direct atoms,
-publishes the current compact visible authoring tree for both changed and
-unchanged refs, recovers only supported non-visible semantics such as explicit
-text hard breaks, and removes every IR-only source ref. It never replaces an
-ordinary visible subtree with lossless source XML. Imported axis-flipped groups retain their
-geometry reflection while descendant SVG text receives a matching
-counter-reflection, preserving PowerPoint's upright glyph appearance in browser
-previews. Supported opaque `p:txBody`,
-relationship-free `p:style`, and `a:custGeom` payloads are deduplicated into
-`templates/native_payloads.json.gz`. Repeated native restoration attributes
-are stored there as short `data-pptx-native-ref` records; page and
-imported-vector SVGs retain only those record ids and content-hash payload
-references. The native record referenced by an imported text placeholder
-carrier owns its authoritative source frame, so the Slide-local frame can
-differ from reusable Layout bounds without restoring long exact coordinates
-inline. Structural Master/Layout, placeholder, layer, and editable-object
-fields remain inline. Source `p:sldLayout@showMasterSp` and
-`p:sld@showMasterSp` facts become canonical root
-`data-pptx-show-master-shapes` and
-`data-pptx-show-inherited-shapes` booleans.
-
-Checker, template-structure validation, and export hydrate both store layers in
-memory; legacy inline payload and v1 payload-only stores remain readable.
-
-The published `ppt-master.template-execution-manifest.v1` roster points to one
-compact `ppt-master.template-text-slots.v2-min` sidecar per prototype. Each text
-slot contains only `selector`, `role`, `current_text`, `text_segments`, and
-`tspan_count`; a top-level tool hash covers its selectors and immutable
-text/tspan topology and attributes. These records are deterministic tool
-diagnostics, not page-authoring inputs. Page-context emits only the complete
-prototype's path and SHA for that reference, so the model reads the SVG once
-per execution context and reuses it until the SHA changes. The model chooses
-semantics and edits only permitted visible text values; a direct JSON-first
-Chart/Table may regenerate its derived preview children while keeping marker,
-metadata, bounds, and structure. Checker and
-structured export validate output attributes, text/tspan topology, and
-referenced-resource hashes against
-the prototype.
-
-The output routes reusable decoration vectors once to `icons/imported/`, image media to
-`images/`, audio and video to their semantic directories, and opaque referenced
-files to `native-payloads/imported/`. The JSON report
-reports payload occurrence, native-record, unique-byte, and compressed-store
-counts and is written to stdout only. It also writes a factual Design Spec
-skeleton by default (kind `deck`; choose `--kind layout` for a neutral Layout
-publication). The skeleton records canvas, source slide count, Master/Layout keys,
-picker names, slots, and a Source Preservation Map. Identity and design prose
-remain TODOs; finish them before registration. Resolved workspaces under
-`skills/ppt-master/templates/<kind_dir>/` (built-in) or
-`skills/ppt-master/templates/local/<kind_dir>/` (personal) use `templates/design_spec.md`;
-all other workspaces use `templates/design_spec.<kind>.TODO.md`, even when their
-`templates/` is empty. The `spec_skeleton` receipt records that path.
-See [template-tools.md](template-tools.md#mirror-publication). This validator/publisher is for Type A mirror,
-not `standard` / `fidelity`, loose Type B SVGs, ordinary generation, finalize,
-or export.
 
 ## `extract_svg_pictures.py`
 
@@ -926,10 +829,9 @@ the declared `--resource-root` and are embedded into the asset.
 An in-place rewrite inside an authoring bundle refreshes
 `authoring_summary.json` automatically.
 
-This operation belongs only to an explicit `create-template` normalization
-decision in `standard` or `fidelity` mode. It does not choose groups, detect
-repetition, infer a Master/Layout, or run during ordinary import, free
-generation, mirror materialization, finalize, or export. Placeholder, native
+This is an explicit SVG preparation step. It does not choose groups, infer
+Master/Layout ownership, or run automatically during import, generation,
+finalize, or export. Placeholder, native
 single-shape, table/chart, icon-placeholder, and authored-preset groups are
 rejected because they already own a different semantic route.
 
@@ -1145,7 +1047,7 @@ Behavior:
 - On structured template routes, each normal slot is a direct root `<g id>` with semantic type, positive design-zone bounds, and exactly one compatible carrier. Composite `object` slots use explicit proxy binding; zero-slot Layouts are valid. Flat pages keep all SVG objects Slide-local.
 - Flat export maps locked typography/colors into a clean project-owned theme/Master, removes stock content placeholders and unused built-in Layouts, retains only the standard date/footer/slide-number capability hooks, and keeps one Blank Layout without promoting Slide content. Structured export additionally creates one reusable Layout per declared key and reopens the package to verify the full Presentation → Master → Layout → Slide graph, fixed-object order, placeholder identities/bounds, carrier bindings, hidden proxies, and zero-slot Layouts.
 - Template `page_layouts` remains input provenance. Strict preserves the prototype contract; adaptive keeps its Master; new Layouts require Default plan/lock or Quick's frozen Template Application. Construction cannot allocate or mutate Layout identity downstream.
-- Legacy structured/template contracts using `baseline`, `template`, `preserve`, `layout_strategy`, `data-pptx-layout-kind`, `distilled`/`utility`, direct atomic placeholders, or incomplete Master identity are rejected with a pointer to [`create-template`](../../workflows/create-template.md). Create a new workspace and generate new structured SVG pages; do not upgrade the existing project in place. Explicit flat free-design/brand-only projects intentionally omit Master identity.
+- Legacy structured/template contracts using `baseline`, `template`, `preserve`, `layout_strategy`, `data-pptx-layout-kind`, `distilled`/`utility`, direct atomic placeholders, or incomplete Master identity are rejected. Select a compatible Layout or Deck workspace for template-based structured generation. Explicit flat free-design/brand-only projects intentionally omit Master identity.
 - Native output uses content-hash media filenames, so identical images are reused and different images cannot overwrite each other by sharing a basename.
 - `[Content_Types].xml` is generated from the actual media extensions written into the PPTX. Unknown media extensions fail unless Python's `mimetypes` can identify them.
 - Native export writes to a temporary file first and publishes the requested PPTX only after conversion succeeds. A failed conversion does not replace the main output file.

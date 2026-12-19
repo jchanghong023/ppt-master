@@ -142,8 +142,8 @@ def _frontmatter_identity(spec_path: Path) -> tuple[str, str, dict]:
     kind = str(fm.get("kind") or "").strip()
     if kind not in KINDS:
         raise ApplyTemplateError(
-            f"{spec_path} declares no kind in its frontmatter; a legacy or "
-            "semantic-only package needs a new workspace from Create Template"
+            f"{spec_path} must declare brand, style, layout, or deck in its "
+            "frontmatter. Select a compatible template workspace."
         )
     template_id = str(fm.get(KIND_CONFIG[kind]["id_key"]) or "").strip()
     if not template_id:

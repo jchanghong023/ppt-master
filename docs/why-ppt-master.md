@@ -20,13 +20,13 @@ That is the gap this project addresses. Compressing only one layer — drafting 
 
 Editable is already table stakes — exporting each slide as an editable `.pptx` is nothing special anymore. The real question is *how deep the editability goes*: PPT Master authors PowerPoint's native object model itself, not a thin editable skin on top — and you reach it from chat:
 
-- **Slide masters & layouts** — real `p:sldMaster` / `p:sldLayout` structure with inheritance (on template / structured routes), not the same chrome pasted onto every page
+- **Slide masters & layouts** — real `p:sldMaster` / `p:sldLayout` inheritance when Generate reuses declared structure from an existing compatible workspace, not the same chrome pasted onto every page
 - **Native shapes** — preset geometry with working adjustment handles (block arrows, chevrons, callouts, flowchart nodes…), connectors, and freeform paths, not just rectangles
 - **Native charts & tables, on demand** — data-backed chart and table objects with an Edit-Data workbook when you want them (trade-off note below)
 - **Native equations, block or inline** — every explicitly documented Microsoft 365 LaTeX / mhchem input compiles forward to editable PowerPoint OMML instead of a formula picture; out-of-profile input fails closed
 - **The full text, picture, fill, and effect model** — run/paragraph formatting, picture crop and shape-clip, gradients, patterns, outer shadow, glow
 - **Transitions, entrance / emphasis / path / exit animation, and speaker notes → voice narration** — real OOXML timing and package parts, not baked-in video
-- **Template distillation on top** — hand it reference material and it extracts a reusable brand / style / layout / deck template; a layer of reuse built *above* the native primitives
+- **Template reuse** — apply a built-in or existing compatible Brand, Style, Layout, or Deck workspace for a new deck
 
 And this depth is a **direction of travel, not a fixed list.** The project's north star is to keep converging with PowerPoint itself — an ongoing effort to build and integrate more of its native capabilities, release after release, narrowing the gap between what an AI can generate for you and what you could build by hand in PowerPoint.
 
@@ -34,7 +34,7 @@ So the boundary is honest, and it moves. Some things are deliberately outside it
 
 And out of scope rarely means *can't* — more often it means *not yet* (the timing isn't right) or *not worth it* (for a niche effect, a quick manual tweak in PowerPoint beats the engineering cost). That call is easy to make precisely because PPT Master's output is a high-quality **draft you keep editing, not a sealed final deck** — the last mile is yours by design.
 
-Put plainly: **the things that take fiddly manual work in PowerPoint — building a master, placing a native chart, distilling a template, wiring per-slide narration — you get from a sentence of chat.**
+Put plainly: **you can ask in chat to reuse layouts from a template workspace, place a native chart, or add per-slide narration instead of doing the work by hand in PowerPoint.**
 
 > **Why it's possible — SVG as the authoring language.** The AI generates a constrained SVG, then scripts compile SVG → DrawingML. SVG and DrawingML are the same kind of thing — absolute-coordinate 2D vector formats where rectangles, paths, gradients, and shadows map one-to-one — so conversion is a dialect translation, not a format bridge. That shared world-view is exactly why the output can be *deep* native PowerPoint instead of flattened boxes. Full rationale in [Technical Design](./technical-design.md).
 
@@ -109,4 +109,4 @@ Being honest about limitations:
 
 **If you want zero-setup, instant slides in a browser** — a hosted SaaS tool is a better fit.
 
-**If you want deep native PowerPoint output — masters and layouts, native shapes and connectors, data-backed charts and tables, gradients / patterns / shadows / glow, vector icons, transitions and full object animation, speaker notes turned into voice narration and video, and template distillation on top — with predictable cost, local data, and no lock-in** — that's what PPT Master is built for.
+**If you want deep native PowerPoint output — masters and layouts, native shapes and connectors, data-backed charts and tables, gradients / patterns / shadows / glow, vector icons, transitions and full object animation, and speaker notes turned into voice narration and video — with predictable cost, local data, and no lock-in** — that's what PPT Master is built for.
