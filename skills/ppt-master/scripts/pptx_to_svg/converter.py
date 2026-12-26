@@ -69,9 +69,6 @@ _MANAGED_PRIMARY_SVG_RE = re.compile(
     r"(?:slide_\d+|master_\d+_[A-Za-z0-9_-]+|layout_\d+_[A-Za-z0-9_-]+)\.svg"
 )
 _MANAGED_FLAT_SVG_RE = re.compile(r"slide_\d+\.svg")
-_MANAGED_TRANSITION_SOUND_RE = re.compile(
-    r"transition_sound_[0-9a-f]{16}\.wav"
-)
 _CONVERSION_REPORT_PATH = Path("validation/conversion-report.json")
 _SVG_HREF_RE = re.compile(
     r"\b(?:href|xlink:href)\s*=\s*[\"']([^\"']+)[\"']"
@@ -168,8 +165,6 @@ class ConvertOptions:
 
     images_subdir: where to write image files relative to output_dir. SVG image
         href will use './<images_subdir>/<filename>'.
-    sound_subdir: where to write transition/object cue audio relative to
-        output_dir. New workspaces use ``sounds``.
     embed_images: when True, base64-encode images inline instead of writing
         files. Default False (matches svg_to_pptx default of external images).
     keep_hidden: include shapes marked hidden="1". Default False.
@@ -189,7 +184,6 @@ class ConvertOptions:
     """
 
     images_subdir: str = "images"
-    sound_subdir: str = "sounds"
     embed_images: bool = False
     keep_hidden: bool = False
     inheritance_mode: str = "both"
@@ -260,7 +254,6 @@ class ConvertResult:
             "slides": {},
         }
     )
-    animation_media_files: dict[str, bytes] = field(default_factory=dict)
     source_file: str = ""
     strict: bool = False
 
@@ -337,7 +330,6 @@ def convert_pptx_to_svg(
         )
     if not options.embed_images:
         _validate_resource_subdir(options.images_subdir)
-    _validate_resource_subdir(options.sound_subdir)
     emit_layered = options.inheritance_mode in {"layered", "both"}
     emit_flat = options.inheritance_mode in {"flat", "both"}
     result = ConvertResult(
@@ -495,12 +487,7 @@ def _read_back_slide_transition(
 ) -> None:
     """Recover one supported slide transition into the sidecar."""
     try:
-        transition = import_slide_transition(
-            pkg,
-            slide,
-            media_subdir=options.sound_subdir,
-            resource_path_map=result.resource_inventory.path_map(),
-        )
+        transition = import_slide_transition(pkg, slide)
     except TransitionImportError as exc:
         message = f"Slide transition was not reconstructed: {exc}"
         if options.strict:
@@ -520,18 +507,7 @@ def _read_back_slide_transition(
             slides = result.animation_config["slides"]
             if not isinstance(slides, dict):
                 raise RuntimeError("internal animations.json slides must be an object")
-            slides[f"slide_{slide.index:02d}"] = {
-                "transition": transition.config,
-            }
-            for filename, payload in transition.media_files.items():
-                existing = result.animation_media_files.get(filename)
-                if existing is not None and existing != payload:
-                    raise RuntimeError(
-                        "Transition sound filename collision with different bytes: "
-                        f"{filename}"
-                    )
-                result.animation_media_files[filename] = payload
-
+            slides[f"slide_{slide.index:02d}"] = {"transition": transition}
 
 
 def _read_back_slide_animation(
@@ -785,14 +761,12 @@ def _managed_report_artifact_paths(output_dir: Path) -> set[Path]:
         ):
             continue
         managed.add(path)
-    animation_media = artifacts.get("animationMedia")
-    managed_lists = [animation_media, artifacts.get("resources"), artifacts.get("notes")]
+    managed_lists = [artifacts.get("resources"), artifacts.get("notes")]
     managed_resource_roots = {
         "audio",
         "images",
         "native-payloads",
         "notes",
-        "sounds",
         "video",
     }
     for values in managed_lists:
@@ -812,22 +786,6 @@ def _managed_report_artifact_paths(output_dir: Path) -> set[Path]:
             ):
                 continue
             managed.add(path)
-    if not isinstance(animation_media, list):
-        return managed
-    for value in animation_media:
-        if not isinstance(value, str):
-            continue
-        path = Path(value)
-        if (
-            path.drive
-            or path.anchor
-            or path.is_absolute()
-            or not path.parts
-            or ".." in path.parts
-            or not _MANAGED_TRANSITION_SOUND_RE.fullmatch(path.name)
-        ):
-            continue
-        managed.add(path)
     return managed
 
 
@@ -1069,16 +1027,14 @@ def _write_artifact_tree(
     Layout:
       - ``svg/`` and optional ``svg-flat/`` for layered and self-contained views
       - ``images/`` for shared image assets, referenced by both views
-      - semantic resource directories for sounds, audio, video, and opaque
+      - semantic resource directories for audio, video, and opaque
         native payloads when the source package contains them
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     svg_dir = output_dir / "svg"
     svg_dir.mkdir(parents=True, exist_ok=True)
     media_dir = output_dir / options.images_subdir
-    sound_dir = output_dir / options.sound_subdir
     media_written: dict[str, bytes] = {}
-    sounds_written: dict[str, bytes] = {}
 
     def _collect_media(media: dict[str, bytes]) -> None:
         for filename, blob in media.items():
@@ -1102,14 +1058,6 @@ def _write_artifact_tree(
         target = svg_dir / f"slide_{art.index:02d}.svg"
         target.write_text(art.svg, encoding="utf-8")
         _collect_media(art.media_files)
-    for filename, blob in result.animation_media_files.items():
-        _validate_media_filename(filename)
-        existing = sounds_written.get(filename)
-        if existing is not None and existing != blob:
-            raise RuntimeError(
-                f"Sound filename collision with different bytes: {filename}"
-            )
-        sounds_written[filename] = blob
 
     # Inheritance graph alongside the layered SVGs (only meaningful when we
     # actually emitted a layered view).
@@ -1158,21 +1106,6 @@ def _write_artifact_tree(
             ):
                 raise RuntimeError(
                     f"Asset filename collision with different bytes: {filename}"
-                )
-            continue
-        target.write_bytes(blob)
-    if sounds_written:
-        sound_dir.mkdir(parents=True, exist_ok=True)
-    for filename, blob in sounds_written.items():
-        target = sound_dir / filename
-        if _path_lexists(target):
-            if (
-                target.is_symlink()
-                or not target.is_file()
-                or target.read_bytes() != blob
-            ):
-                raise RuntimeError(
-                    f"Sound filename collision with different bytes: {filename}"
                 )
             continue
         target.write_bytes(blob)
@@ -1232,10 +1165,6 @@ def _write_conversion_report(
     embedded_font_paths: tuple[str, ...] = (),
 ) -> None:
     """Write the user-visible tolerant-import report."""
-    animation_media = [
-        (PurePosixPath(options.sound_subdir) / filename).as_posix()
-        for filename in sorted(result.animation_media_files)
-    ]
     source_theme: dict[str, object] = {
         "colors": result.theme_colors,
         "fonts": result.theme_fonts,
@@ -1257,7 +1186,6 @@ def _write_conversion_report(
         source_document["embeddedFonts"] = embedded_fonts_descriptor
     artifacts: dict[str, object] = {
         "animationConfig": "animations.json",
-        "animationMedia": animation_media,
         "resources": [
             resource.workspace_path
             for resource in result.resource_inventory.resources

@@ -17,11 +17,12 @@ except ImportError:
 
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
-ICONS_DIR = SCRIPTS_DIR.parent / 'templates' / 'icons'
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import finalize_svg  # noqa: E402
+from icon_library import bundled_icon_ids  # noqa: E402
+from icon_sync import sync_icons  # noqa: E402
 from pptx_to_svg.preset_authoring import render_preset_shape_fragment  # noqa: E402
 from svg_finalize.embed_icons import (  # noqa: E402
     extract_paths_from_icon,
@@ -35,6 +36,17 @@ from svg_quality.checker import SVGQualityChecker  # noqa: E402
 from svg_to_pptx.drawingml.converter import SvgNativeConversionError, convert_svg_to_slide_shapes  # noqa: E402
 from svg_to_pptx.drawingml.utils import EMU_PER_PX  # noqa: E402
 from svg_xml import SVG_NS  # noqa: E402
+
+
+def setUpModule() -> None:
+    global ICONS_DIR
+    temp = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(temp.cleanup)
+    project = Path(temp.name)
+    ICONS_DIR = project / 'icons'
+    names = [key for key in bundled_icon_ids() if key.startswith('chunk-filled/')]
+    names.extend(['tabler-outline/home', 'tabler-outline/accessible', 'tabler-outline/percentage-50'])
+    sync_icons(project, names)
 
 
 def _export_icon(name: str) -> ET.Element:

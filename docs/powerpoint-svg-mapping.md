@@ -243,7 +243,6 @@ owner.
 | Speaker notes | `notes/<slide>.md` sidecar | Notes Slide part and relationship | `Sidecar/package` | Notes are not SVG text and do not affect page geometry |
 | Slide transition | CLI options or `animations.json` | `p:transition` | `Sidecar/package`; PPTX import reconstructs exact current-registry transitions into `animations.json` | Unknown effects or inexact carriers fail or remain diagnosed; no silent `fade` fallback |
 | Object animation (entrance / emphasis / motion path / exit) | `animations.json` targeting stable top-level SVG group IDs; `effects[]` may assign several rows to one anchor | Root `p:timing` animation tree | `Sidecar/package`; PPTX import reconstructs exact-duration current-registry rows into the sidecar | Target and optional trigger shape must map uniquely; advanced/build/media timing is diagnosed, not reconstructed |
-| Transition and animation sounds | `sound` cue in `animations.json` | Native PowerPoint sound cue | `Sidecar/package` | References a supported sound file for a specific motion effect |
 | Automatic slide advance and kiosk playback | Explicit slide-advance timing and optional `--kiosk` | Native auto-advance and slideshow properties | `Sidecar/package` | For unattended playback, use automatic Start modes and allow time for the full slide sequence |
 | Whole-object hyperlink | Standard SVG `<a href="...">` around one visual element or group | `p:cNvPr/a:hlinkClick` on each clickable leaf plus one shared relationship | `Native-stable` for supported external and same-deck targets; PPTX import reconstructs the anchor | Add an explicit background shape when gaps inside a multi-object card/button must be clickable |
 | Inline-text hyperlink | `<a href="..."><tspan>visible text or an inline-formula marker</tspan></a>` inside ordinary SVG text | `a:rPr/a:hlinkClick` in the same DrawingML paragraph or Office Math leaf runs | `Native-stable` for supported external and same-deck targets | The anchor owns no positional attributes; nested links fail |
@@ -293,7 +292,7 @@ The importer reconstructs supported PowerPoint semantics into the same project v
 | Connector | Expanded line/path preview plus connector/frame/topology evidence |
 | Group | `<g>` |
 | Supported native table/chart | Visible fallback plus native-object metadata |
-| Supported current-registry page transition | Canonical `animations.json` row with effective options, exact duration, optional auto-advance, and supported WAV sound |
+| Supported current-registry page transition | Canonical `animations.json` row with effective options, exact duration, and optional auto-advance |
 | Supported exact-duration object-animation sequence | Canonical `animations.json` group rows with effect/options, order, trigger, duration, relative delay, and optional `trigger_shape` |
 | Unsupported graphic frame or SmartArt | Explicit preview, placeholder, or unsupported status |
 

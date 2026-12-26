@@ -14,7 +14,6 @@ Motion is several separate capabilities, not one dial; two of them are decided w
 | Ambient motion behind a fixed foreground | Group the moving image or atmosphere layer and frame both ends of the preset `path_*` travel | Page authoring, then §4.1 |
 | Carousel, counting numerals, parallax depth, click-to-reveal | §4.2 illustrates recurring combinations of page states, paths, and shape triggers | Page authoring and motion pass |
 | Unattended looping playback | `--auto-advance <seconds>`, optionally with `-t none`; add `--kiosk` when the show must loop and ignore clicks (signage, a touch guide navigated by its own buttons) | Export; §3 |
-| A transition or object animation needs an audible cue | Optional `transition.sound` or object `sound` played by PowerPoint during the slide show | Post-motion; §2.2 |
 | Nothing should move | `-t none` and per-element `none` | Export; §1 |
 
 **Hard rule — Morph geometry is an authoring decision; pairing is a later execution decision**: export cannot invent endpoint states. Author both consecutive pages during the selected route's page authoring. For deterministic identity expose each endpoint as a compatible direct-root group and declare the pair in `animations.json` (§2.1); ids and geometry may differ. `-t morph` without pairs leaves matching to PowerPoint's heuristic.
@@ -29,7 +28,6 @@ Per-element animation is opt-in (§1); choose motion per page from its communica
 |---|---|---|
 | Page transition | CLI `fade`, 0.4s (the public Python builder keeps its legacy 0.5s) | Calm baseline |
 | Per-element animation | **`none` (off)** | A page appears as a whole; opt in with `-a auto` or one explicit `entrance_*` / `emphasis_*` / `path_*` / `exit_*` key |
-| Sound effects | **`none` (off)** | No global sound is copied and no `<project>/sounds/` exists until a resolved cue selects one |
 
 To regenerate with different settings, rerun the final checker when its report is absent or stale, then rerun `svg_to_pptx.py` on the same `svg_output/`; the authoring LLM reruns only for SVG repair. `-s final` is diagnostic only.
 
@@ -72,7 +70,7 @@ Sparse sidecar (unlisted slides inherit resolved defaults):
 | Populated group | Either the legacy single-effect object or `{ "effects": [row, …] }`, never both |
 | `{}` | A neutral placeholder |
 | Legacy `effect: none` | Removes the group from the sequence |
-| Row fields | `effect`, `order`, `delay`, `duration`, `trigger` / `trigger_shape`, `effect_options`, plus `repeat_count`, `repeat_duration`, `auto_reverse`, `rewind`, `accelerate`, `decelerate`, `bounce_end`, `restart`, `after_effect`, and `sound` |
+| Row fields | `effect`, `order`, `delay`, `duration`, `trigger` / `trigger_shape`, `effect_options`, plus `repeat_count`, `repeat_duration`, `auto_reverse`, `rewind`, `accelerate`, `decelerate`, `bounce_end`, `restart`, and `after_effect` |
 | Inheritance | Unlisted slides and omitted fields inherit `defaults` and then the CLI |
 | `--animation none` | Disables all per-element animation |
 | `--no-animations` | Also removes transitions |
@@ -108,19 +106,6 @@ When one semantic object continues across adjacent slides, the destination slide
 | Coexistence | Pairing coexists with in-slide animation and survives `-a none`; `--no-animations` disables everything |
 | Verification | Export verifies every pair and fails rather than falling back ([`pptx-transitions.md`](../scripts/docs/pptx-transitions.md) §3.2) |
 
-### 2.2 On-Demand Sound Selection
-
-**Hard rule — select after motion, materialize after selection**: sound is not a Strategist resource and never appears in `design_spec.md`, `spec_lock.md`, or pre-SVG preparation. After the roster and motion solution are final, and only when a specific cue is selected: read the complete [`sound-vocabulary.md`](../templates/sounds/sound-vocabulary.md), choose one exact id for the auditory job, sync only that id, and reference the project-local `sounds/<namespace>/<file>.wav`. User audio already in the project is referenced by its project-relative path (`.m4a` / `.mp3` / `.wav` for objects, `.wav` for transitions). With no concrete cue job omit `sound` and create no `sounds/`.
-
-```bash
-python3 skills/ppt-master/scripts/sound_sync.py list --query <term>                       # optional exact filtering after the vocabulary is in context
-python3 skills/ppt-master/scripts/sound_sync.py <project_path> <namespace>/<sound_id> [...]  # materialize only the chosen ids
-```
-
-`sound_sync.py` is the only library materialization path; the exporter never reads `templates/sounds/`, and sidecars store paths, not ids.
-
-**Default — silence**: never add sound to demonstrate capability or for coverage; a sound supports a named transition, reveal, confirmation, warning, or gesture after that visual behavior is selected.
-
 ---
 
 ## 3. Page Transitions
@@ -149,7 +134,7 @@ python3 skills/ppt-master/scripts/svg_to_pptx.py <project> --auto-advance 5     
 python3 skills/ppt-master/scripts/svg_to_pptx.py <project> -t none --auto-advance 5
 ```
 
-**Registry**: PowerPoint's complete Subtle, Exciting, and Dynamic Content gallery — 48 canonical keys (`pptx_animations.py --list`); old low-level names normalize to a native key plus options and are never selected for new output. `transition.effect_options` exposes each effect's real Effect Options (`pptx_animations.py --describe-transition <effect>`); `transition.sound` (a `.wav` synced under §2.2) may accompany `effect: none`.
+**Registry**: PowerPoint's complete Subtle, Exciting, and Dynamic Content gallery — 48 canonical keys (`pptx_animations.py --list`); old low-level names normalize to a native key plus options and are never selected for new output. `transition.effect_options` exposes each effect's real Effect Options (`pptx_animations.py --describe-transition <effect>`).
 
 | Flag | Meaning |
 |---|---|

@@ -87,7 +87,7 @@ PPT Master may integrate general-purpose capabilities without becoming a general
 |---|---|---|
 | Research | Decide what evidence the deck needs, preserve provenance, and turn findings into presentation content | A general web-research engine for tasks unrelated to presentations |
 | Images | Decide whether an image is needed and own its role, style, source, placement, provenance, and readiness | A universal image-generation or photo-management platform |
-| Slideshow playback | Configure native transitions, object animations, optional cues, and slide advance for live or unattended playback | A general media production platform |
+| Slideshow playback | Configure native transitions, object animations, and slide advance for live or unattended playback | A general media production platform |
 | Data visualization | Choose the visual form, preserve values, validate geometry, and expose the editability / fidelity trade-off | A general business-intelligence or spreadsheet product |
 | Templates and brands | Apply reusable presentation identity, Master / Layout structure, slots, assets, and composition contracts declared by existing workspaces | Recover historical design intent that is absent from the source file |
 | PowerPoint authoring | Generate new PowerPoint files and re-export revisions from their authored projects | Edit existing PowerPoint files or mutate arbitrary OOXML |
@@ -125,7 +125,7 @@ PPT Master is not intended to become:
 - An in-place upgrader that grafts inferred template structure onto existing files.
 - A product-wide speed-first default that sacrifices deck coherence, native editability, or delivery reliability.
 
-These non-goals do not forbid presentation-specific use of research, images, sound cues, native objects, or existing decks. They prevent supporting infrastructure from becoming an independent product with a different user promise.
+These non-goals do not forbid presentation-specific use of research, images, native objects, or existing decks. They prevent supporting infrastructure from becoming an independent product with a different user promise.
 
 ## 9. Capability Admission and Reduction Test
 

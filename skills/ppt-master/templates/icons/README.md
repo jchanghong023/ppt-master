@@ -35,7 +35,7 @@ Always write complete case-sensitive `library/name` (bundled names are lowercase
 
 ## Searching and Style Rules
 
-Search on demand inside the chosen library (or `simple-icons` for real brands) — `icon_sync.py search` scans source filenames, Tabler `category`/`tags`, and Simple Icons `<title>` directly without any index file:
+Search on demand inside the chosen library (or `simple-icons` for real brands). `icon_sync.py search` reads the offline index in `library.zip` (filenames, Tabler `category`/`tags`, Simple Icons `<title>`). Sync extracts only selected SVGs; do not unpack the library before use.
 
 ```bash
 python3 skills/ppt-master/scripts/icon_sync.py search idea --library tabler-outline --limit 15

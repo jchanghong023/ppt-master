@@ -16,8 +16,6 @@ description: Optional post-processing stage for per-slide and per-object animati
 | §IX `Motion suggestion` only, no trigger above | Do not run; keep the suggestion as advice and normal export defaults |
 | Explicit static / transition-only / disabled outcome and no sidecar | Do not run; export applies the requested static (`--no-animations`) or transition-only (`-a none`) flags |
 | Only deck-wide transitions, auto-advance, or one per-element policy, no sidecar | Do not run; apply `animations.md` with exporter flags such as `-a auto` or `-a emphasis_spin` |
-| Only a page-transition sound, no object motion or sidecar | Do not run; resolve a sparse transition sidecar through `animations.md` §2.2 at export |
-| An object-animation sound is requested | Run — the cue must bind to a resolved row and real target |
 | `svg_output/*.svg` missing | Complete the Executor phase first |
 
 **Decision precedence**: latest explicit instruction → final Stage-2 policy → workflow default `true` (Quick resolves from active context; Image to PPTX and Beautify keep their profile defaults); provenance stays in §I for Default, never the lock. A final Stage-2 `false` blocks new creation, not an existing sidecar; explicit disables follow the table without deletion.
@@ -75,15 +73,11 @@ After a repair rerun the owning final gate (`svg_quality_checker.py <project_pat
 
 ### 3.1 Supported Page Transitions
 
-One of the 48 canonical native effects in [`animations.md`](../../references/animations.md) §3 (`pptx_animations.py --list`); old names are compatibility inputs only. Fields — `effect`, `effect_options` (only the selected effect's native options: run `pptx_animations.py --describe-transition <effect>` first), `duration`, `auto_advance`, `sound` — follow [`pptx-animations.md`](../../scripts/docs/pptx-animations.md) §8. A cross-slide continuation that must not depend on PowerPoint's automatic matching declares one `morph` block on the destination ([`animations.md`](../../references/animations.md) §2.1).
+One of the 48 canonical native effects in [`animations.md`](../../references/animations.md) §3 (`pptx_animations.py --list`); old names are compatibility inputs only. Fields — `effect`, `effect_options` (only the selected effect's native options: run `pptx_animations.py --describe-transition <effect>` first), `duration`, `auto_advance` — follow [`pptx-animations.md`](../../scripts/docs/pptx-animations.md) §8. A cross-slide continuation that must not depend on PowerPoint's automatic matching declares one `morph` block on the destination ([`animations.md`](../../references/animations.md) §2.1).
 
 ### 3.2 Supported In-Slide Animations
 
 The 203 canonical keys of [`animations.md`](../../references/animations.md) §4 (`pptx_animations.py --list`); `auto` / `mixed` / `random` supply generic entrances only and never choose emphasis, path, or exit. **Hard rule — explicit semantic choreography**: when a plan depends on a specific lifecycle, relationship, or order, target real groups with explicit canonical effects and order; generic modes are valid only when generic entrance treatment suffices. Start modes: `after-previous` (click-free cascade), `with-previous` (one coordinated beat), `on-click` (controlled reveal).
-
-### 3.3 Optional Sound Pass
-
-Only after visual transition, lifecycle, effect, order, and timing are complete, run the optional native sound pass in [`animations.md`](../../references/animations.md) §2.2; the selected project-relative `.wav` goes in `transition.sound`, `animation.sound`, or the group/effect row, and a valid user-provided cue uses its project-relative path.
 
 ---
 

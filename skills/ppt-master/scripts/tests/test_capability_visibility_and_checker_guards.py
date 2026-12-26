@@ -13,6 +13,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from icon_sync import sync_icons
 from svg_quality.checker import SVGQualityChecker
 from svg_to_pptx.native_objects.marker_status import (
     design_spec_missing_native_ready_warnings,
@@ -107,12 +108,9 @@ class CapabilityCheckerGuardsTest(unittest.TestCase):
     def test_tabler_outline_per_instance_stroke_width_checked_against_lock(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)
-            icons_dir = project / "icons" / "tabler-outline"
             svg_dir = project / "svg_output"
-            icons_dir.mkdir(parents=True)
             svg_dir.mkdir(parents=True)
-            icon_src = SCRIPTS_DIR.parent / "templates" / "icons" / "tabler-outline" / "home.svg"
-            (icons_dir / "home.svg").write_bytes(icon_src.read_bytes())
+            sync_icons(project, ["tabler-outline/home"])
             (project / "spec_lock.md").write_text(
                 """<!-- ppt-master-schema: spec-lock/v1 -->
 # Execution Lock
@@ -169,14 +167,11 @@ class CapabilityCheckerGuardsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)
             images_dir = project / "images"
-            icons_dir = project / "icons" / "tabler-outline"
             svg_dir = project / "svg_output"
             images_dir.mkdir(parents=True)
-            icons_dir.mkdir(parents=True)
             svg_dir.mkdir(parents=True)
             (images_dir / "photo.png").write_bytes(TINY_PNG)
-            icon_src = SCRIPTS_DIR.parent / "templates" / "icons" / "tabler-outline" / "home.svg"
-            (icons_dir / "home.svg").write_bytes(icon_src.read_bytes())
+            sync_icons(project, ["tabler-outline/home"])
 
             svg_path = svg_dir / "01_contrast.svg"
             svg_path.write_text(

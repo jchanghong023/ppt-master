@@ -17,10 +17,12 @@ from pptx_animations import (
     validate_generated_animation_xml,
 )
 
+from .emu_units import NS
 from .ooxml_loader import OoxmlPackage, SlideRef
 
 
 _SVG_NS = "http://www.w3.org/2000/svg"
+_PML_PREFIX = f"{{{NS['p']}}}"
 _UNSUPPORTED_TIMING_TAGS = frozenset(
     {
         "audio",
@@ -67,7 +69,11 @@ def read_animation_config(
 ) -> AnimationImport | None:
     """Read one exact generated object-animation sequence from XML and SVG."""
     data = slide_xml.encode("utf-8") if isinstance(slide_xml, str) else slide_xml
-    if not _contains_timing(data):
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as exc:
+        raise AnimationImportError(f"invalid slide XML: {exc}") from exc
+    if next(root.iter(f"{_PML_PREFIX}timing"), None) is None:
         return None
 
     try:
@@ -81,14 +87,24 @@ def read_animation_config(
         raise AnimationImportError(
             "object animation requires exactly one effective root p:timing"
         )
-    if not summary.rows:
-        raise AnimationImportError(
-            "p:timing contains no supported object-animation rows"
-        )
-    unsupported_tags = _unsupported_timing_tags(data)
+    cue_nodes = {
+        node for node in root.iter(f"{_PML_PREFIX}audio")
+        if next(node.iter(f"{_PML_PREFIX}sndTgt"), None) is not None
+    }
+    unsupported_tags = sorted({
+        _local_name(node.tag)
+        for node in root.iter()
+        if node not in cue_nodes and _local_name(node.tag) in _UNSUPPORTED_TIMING_TAGS
+    })
     if unsupported_tags:
         raise AnimationImportError(
             "unsupported timing feature(s): " + ", ".join(unsupported_tags)
+        )
+    if not summary.rows:
+        if cue_nodes and next(root.iter(f"{_PML_PREFIX}cBhvr"), None) is None:
+            return None
+        raise AnimationImportError(
+            "p:timing contains no supported object-animation rows"
         )
 
     group_id_by_shape_id = _top_level_shape_group_index(slide_svg)
@@ -158,26 +174,6 @@ def read_animation_config(
             else {"effects": rows}
         )
     return AnimationImport(groups=groups)
-
-
-def _contains_timing(slide_xml: bytes) -> bool:
-    """Return whether any selected or fallback branch contains p:timing."""
-    try:
-        root = ET.fromstring(slide_xml)
-    except ET.ParseError as exc:
-        raise AnimationImportError(f"invalid slide XML: {exc}") from exc
-    return any(_local_name(node.tag) == "timing" for node in root.iter())
-
-
-def _unsupported_timing_tags(slide_xml: bytes) -> tuple[str, ...]:
-    """Return timing features that the finite sidecar projection cannot own."""
-    root = ET.fromstring(slide_xml)
-    found = {
-        _local_name(node.tag)
-        for node in root.iter()
-        if _local_name(node.tag) in _UNSUPPORTED_TIMING_TAGS
-    }
-    return tuple(sorted(found))
 
 
 def _top_level_shape_group_index(slide_svg: str) -> dict[int, tuple[str, ...]]:

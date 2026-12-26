@@ -81,11 +81,6 @@ def parse_args() -> argparse.Namespace:
         help="Subdirectory for extracted image resources (default: images)",
     )
     parser.add_argument(
-        "--sounds-subdir",
-        default="sounds",
-        help="Subdirectory for transition/object cue audio (default: sounds)",
-    )
-    parser.add_argument(
         "--embed-images",
         action="store_true",
         help="Base64-embed images inline instead of writing files",
@@ -135,7 +130,6 @@ def main() -> int:
 
     options = ConvertOptions(
         images_subdir=args.images_subdir,
-        sound_subdir=args.sounds_subdir,
         embed_images=args.embed_images,
         keep_hidden=args.keep_hidden,
         inheritance_mode=args.inheritance_mode,

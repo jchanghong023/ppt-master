@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regress native playback, sound cues, and timing in exported PowerPoint decks.
+"""Regress native playback and timing in exported PowerPoint decks.
 
 Usage:
     python3 -m unittest tests.test_animation_motion_contract
@@ -15,7 +15,6 @@ import json
 import sys
 import tempfile
 import unittest
-import wave
 import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -25,22 +24,10 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from pptx_animations import (  # noqa: E402
-    PML_NS,
-    read_slide_animation_sequence,
-    validate_pptx_animation_package,
-)
-from pptx_transitions import read_slide_transition_xml, validate_pptx_transition_package  # noqa: E402
+from pptx_animations import PML_NS, read_slide_animation_sequence  # noqa: E402
+from pptx_transitions import read_slide_transition_xml  # noqa: E402
 from svg_to_pptx.animation_config import validate_animation_config  # noqa: E402
 from svg_to_pptx.pptx_package import cli  # noqa: E402
-
-
-def _wave(frames: int) -> bytes:
-    data = io.BytesIO()
-    with wave.open(data, "wb") as stream:
-        stream.setparams((1, 2, 8000, 0, "NONE", ""))
-        stream.writeframes(b"\0\0" * frames)
-    return data.getvalue()
 
 
 class MotionContractTests(unittest.TestCase):
@@ -90,28 +77,6 @@ class MotionContractTests(unittest.TestCase):
         self.assertIn("no automatic advance or slide jump", self.log)
         self._export("zero", "--kiosk", "--no-animations", "--auto-advance", "0")
         self.assertNotIn("[KIOSK][WARNING]", self.log)
-
-    def test_sound_preflight_and_package_reject_empty_samples(self) -> None:
-        config = {"defaults": {
-            "animation": {"effect": "entrance_fade", "sound": "cue.wav"},
-            "transition": {"sound": "cue.wav"},
-        }}
-        self.config.write_text(json.dumps(config), encoding="utf-8")
-        cue = self.root / "cue.wav"
-        for payload in (b"", b"RIFF\x04\0\0\0WAVE", _wave(0), _wave(2)[:-1]):
-            with self.subTest(size=len(payload)):
-                cue.write_bytes(payload)
-                errors = validate_animation_config(self.root, config)
-                self.assertEqual(len([error for error in errors if "invalid sound" in error]), 2, errors)
-        cue.write_bytes(_wave(2))
-        self.assertFalse(validate_animation_config(self.root, config))
-        damaged = self.root / "bad.pptx"
-        with zipfile.ZipFile(self._export("sound")) as source, zipfile.ZipFile(damaged, "w") as target:
-            for part in source.namelist():
-                target.writestr(part, _wave(0) if part.endswith(".wav") else source.read(part))
-        for validate in (validate_pptx_animation_package, validate_pptx_transition_package):
-            with self.subTest(validate=validate.__name__), self.assertRaisesRegex(ValueError, "sample data"):
-                validate(damaged)
 
     def test_native_after_effects_keep_their_click_behavior(self) -> None:
         cases = (

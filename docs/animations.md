@@ -133,62 +133,6 @@ spokes. Run
 `python3 skills/ppt-master/scripts/pptx_animations.py --list` for the complete
 categorized list. Media playback commands are not authored as object effects.
 
-## Add Sound After Choosing Motion
-
-Sound effects are off by default. PPT Master includes a global CC0 sound
-library, but it is not copied during strategy or ordinary project setup. First
-finish the SVG pages and choose the visual transition/object motion. Only when
-one of those resolved beats has a specific auditory job should you read the
-complete objective [sound vocabulary](../skills/ppt-master/templates/sounds/sound-vocabulary.md),
-select one exact id, and sync the cue:
-
-```bash
-python3 skills/ppt-master/scripts/sound_sync.py \
-  <project> bigsoundbank/1797 kenney-interface/click_001
-```
-
-The command copies only the selected files into
-`<project>/sounds/<namespace>/`. With no selected cue, PPT Master creates no
-project sound directory and copies nothing. After reviewing the vocabulary,
-the CLI may narrow an already-considered label, tag, or context without deciding
-fit:
-
-```bash
-python3 skills/ppt-master/scripts/sound_sync.py list --query whoosh
-```
-
-Configuration always references the copied project-local path, never the
-global `templates/sounds/` path or a library id:
-
-```json
-{
-  "version": 1,
-  "slides": {
-    "02_process": {
-      "transition": {
-        "effect": "push",
-        "sound": "sounds/bigsoundbank/1797.wav"
-      },
-      "groups": {
-        "next-step": {
-          "effect": "entrance_fade",
-          "sound": "sounds/kenney-interface/click_001.wav"
-        }
-      }
-    }
-  }
-}
-```
-
-`transition.sound` uses WAV. Object-animation `sound` also accepts an existing
-project-relative or absolute `.m4a`, `.mp3`, or `.wav` input; bundled choices
-are WAV and should use the copied project-relative path. A transition-only cue
-may use a sparse `animations.json`; a slide-level `transition.sound: null`
-clears an inherited default sound. Validate before export. Do not add sound
-merely to demonstrate that the feature exists.
-
-If a cue is important to the presentation, verify it in PowerPoint Slide Show.
-
 ## Customize Specific Objects
 
 Use `animations.json` only when deck-wide settings are not enough—for example,
@@ -232,8 +176,7 @@ several ordered rows that all target the same shape:
 
 A populated group uses either the legacy single-effect fields or the
 `{ "effects": [...] }` form, never both. `effects` must be non-empty, and every
-row names an explicit `effect`. Existing single-effect sidecars remain fully
-compatible.
+row names an explicit `effect`. The legacy single-effect form remains supported.
 
 Common row fields are:
 
@@ -248,7 +191,6 @@ Common row fields are:
 | `trigger_shape` | Trigger this row when another top-level group is clicked (PowerPoint **On Click of**) |
 | Timing modifiers | `repeat_count`/`repeat_duration`, `auto_reverse`, `rewind`, `accelerate`, `decelerate`, `bounce_end`, and `restart` |
 | Completion | `after_effect` (`none`, dim, hide, or hide on next click) |
-| Sound cue | Optional project-local `sound` path; bundled choices follow the on-demand sync above |
 
 `order`, `delay`, `duration`, `trigger`, and `trigger_shape` are resolved per
 row. The slide-level animation trigger is inheritance only. `trigger_shape`

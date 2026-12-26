@@ -129,9 +129,9 @@ PPT Master 不以“任意 SVG 都能转成 PPTX”为目标。`svg_output/` 使
 | SVG 创作路线中的可见页面内容与布局 | `svg_output/` 中的最终页面 SVG |
 | 项目规范化 SVG 的语法、兼容形式与映射边界 | 由 [`references/shared-standards.md`](../../skills/ppt-master/references/shared-standards.md) 选择的拆分权威集 |
 | Master/Layout/Slide 打包与原生对象映射 | SVG 到 PPTX 的翻译；可以重组 SVG 已表达的内容，但不能创造新的可见内容 |
-| 动画、转场、音效与演讲者备注 | 各自的 sidecar / 资源与 PPTX package 后处理 |
+| 动画、转场与演讲者备注 | 各自的 sidecar 与 PPTX package 后处理 |
 
-这是一条“页面设计闭包”规则，不代表 SVG 要描述完整 PPTX package。相关验收是：完成的页面 SVG 能重建对应幻灯片的可见设计；不要求仅凭 SVG 重建讲稿、动效、音效或关系。
+这是一条“页面设计闭包”规则，不代表 SVG 要描述完整 PPTX package。相关验收是：完成的页面 SVG 能重建对应幻灯片的可见设计；不要求仅凭 SVG 重建讲稿、动效或关系。
 
 `svg_final/` 不改变这条边界。默认流程的 Step 7 必须从 `svg_output/` 派生视觉预览：受支持的位图 / SVG 资源会内联，EMF/WMF 为 native passthrough 保留外部引用；无法解析的普通图片会保留原引用，当前 finalizer 只统计这类处理错误，并不据此让整次处理失败。这组文件供 IDE、浏览器查看，也可由用户手动作为 SVG 图片插入 PowerPoint；它不是第二条 PPTX 导出路线，也不承担 PowerPoint 手工“转换为形状”的兼容性。需要可编辑形状时，唯一受支持的路径是项目转换器把 `svg_output/` 翻译为原生 DrawingML PPTX。
 
@@ -705,8 +705,7 @@ ChartEx 导入被有意限制为 7 个已验证数据模型：`treemap`、`sunbu
 
 **为什么目标模型止于顶层 shape 效果。** 生成模型不会推导段落/文字范围 build、
 创作自定义自由动作路径、编排原生 Chart/SmartArt 内部 build，也不会写入媒体播放
-命令。PowerPoint 原生动作路径预设仍是有效对象效果。转场或对象动画的原生音效
-属于对应的动效设置。
+命令。PowerPoint 原生动作路径预设仍是有效对象效果。
 
 ---
 

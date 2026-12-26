@@ -159,9 +159,9 @@ Minimal semantic markers do not weaken that closure. Free-design, brand/style-on
 | Visible page content and layout on SVG-authoring routes | Final page SVG in `svg_output/` |
 | Project-canonical SVG syntax, compatible forms, and mapping boundary | The split authority set selected through [`references/shared-standards.md`](../skills/ppt-master/references/shared-standards.md) |
 | Master/Layout/Slide packaging and native-object mapping | SVG-to-PPTX translation; it may reorganize represented content but does not invent visible content |
-| Animations, transitions, sound cues, and speaker notes | Dedicated sidecars/assets and PPTX package post-processing |
+| Animations, transitions, and speaker notes | Dedicated sidecars and PPTX package post-processing |
 
-This is a page-design closure rule, not a claim that SVG describes the entire PPTX package. Rebuilding the visible slide from its completed SVG is the relevant invariant; reconstructing notes, motion, sound cues, or relationships from SVG alone is not.
+This is a page-design closure rule, not a claim that SVG describes the entire PPTX package. Rebuilding the visible slide from its completed SVG is the relevant invariant; reconstructing notes, motion, or relationships from SVG alone is not.
 
 `svg_final/` does not change that boundary. In the default pipeline, Step 7 derives visual previews from `svg_output/`: supported bitmap/SVG resources are inlined when processing succeeds, while EMF/WMF stay external for native passthrough; unresolved ordinary images retain their original references, and the current finalizer counts those processing errors without failing the whole run. These files support IDE/browser inspection and manual insertion as SVG pictures. They are not a second PPTX export route and carry no PowerPoint Convert-to-Shape compatibility contract. Editable shapes come only from the project converter translating `svg_output/` into native DrawingML PPTX.
 
@@ -857,8 +857,7 @@ the authoring decision remains inspectable.
 **Why the target model stops at top-level shape effects.** The generated model
 does not infer paragraph/text-range builds, author custom freeform motion
 paths, sequence native Chart/SmartArt internals, or emit media playback
-commands. Native motion-path presets remain valid object effects. A sound
-cue attached to a transition or object effect is part of that effect.
+commands. Native motion-path presets remain valid object effects.
 
 ---
 

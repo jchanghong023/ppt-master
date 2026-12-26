@@ -2176,11 +2176,6 @@ Speaker notes:
                 "transition auto_advance",
                 allow_zero=True,
             )
-        transition_sound = None if args.no_animations else transition_defaults.get('sound')
-        if transition_sound is not None and not isinstance(transition_sound, str):
-            raise ValueError(
-                'transition sound must be a project-relative .wav path or null'
-            )
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -2277,7 +2272,6 @@ Speaker notes:
         verbose=verbose,
         transition=transition,
         transition_effect_options=transition_effect_options,
-        transition_sound=transition_sound,
         transition_duration=transition_duration,
         auto_advance=auto_advance,
         kiosk=args.kiosk,
@@ -2288,7 +2282,6 @@ Speaker notes:
         animation_stagger=animation_stagger,
         animation_trigger=animation_trigger,
         animation_config=animation_config,
-        animation_resource_root=project_path,
         animation_cli_overrides=animation_cli_overrides,
         text_flow=args.text_flow,
         image_optimize=not args.no_image_optimize,

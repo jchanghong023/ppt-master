@@ -1,8 +1,8 @@
 """Shared OOXML primitives for PPTX intake and source-preserving export.
 
 Read-side helpers only: namespaces and content-type constants, part /
-relationship resolution, EMU unit conversion, slide-shape discovery, and small
-JSON readers / writers. Write-side package plumbing lives in ``package.py``.
+relationship resolution, EMU unit conversion, slide-shape discovery, and JSON
+output. Write-side package plumbing lives in ``package.py``.
 """
 
 from __future__ import annotations
@@ -296,26 +296,11 @@ def _table_containers(slide_root: ET.Element) -> list[ET.Element]:
     ]
 
 
-def _chart_containers(slide_root: ET.Element) -> list[ET.Element]:
-    return [
-        frame
-        for frame in slide_root.findall(".//p:graphicFrame", NS)
-        if frame.find(".//c:chart", NS) is not None
-    ]
-
-
 def _shape_identity(container: ET.Element, order: int) -> tuple[str, str]:
     c_nv_pr = container.find(".//p:cNvPr", NS)
     shape_id = c_nv_pr.attrib.get("id") if c_nv_pr is not None else str(order)
     shape_name = c_nv_pr.attrib.get("name") if c_nv_pr is not None else ""
     return shape_id, shape_name
-
-
-def _load_json(path: Path) -> dict[str, Any]:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(f"Invalid JSON: {path}: {exc}") from exc
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:

@@ -53,15 +53,9 @@ class PackageResource:
 
 @dataclass(frozen=True)
 class PackageResourceInventory:
-    """Extractable source assets and their links from imported SVG and motion."""
+    """Extractable source assets and their links from imported SVG."""
 
     resources: tuple[PackageResource, ...] = ()
-
-    def path_map(self) -> dict[str, str]:
-        return {
-            resource.package_part: resource.workspace_path
-            for resource in self.resources
-        }
 
     def image_name_map(self) -> dict[str, str]:
         return {
@@ -78,10 +72,11 @@ def _source_part_for_relationships(rels_path: str) -> str | None:
     return f"{parent}/{filename[:-5]}"
 
 
-def _transition_relationship_ids(
+def _cue_only_relationship_ids(
     package: ZipFile,
     source_part: str | None,
 ) -> set[str]:
+    """Identify slide relationships used only by motion cues, not media objects."""
     if source_part is None or not source_part.startswith("ppt/slides/"):
         return set()
     try:
@@ -89,29 +84,30 @@ def _transition_relationship_ids(
     except (KeyError, ET.ParseError):
         return set()
     rel_prefix = f"{{{NS['r']}}}"
-    return {
-        value
-        for transition in root.iter(f"{{{NS['p']}}}transition")
-        for node in transition.iter()
-        for name, value in node.attrib.items()
-        if name.startswith(rel_prefix) and value
-    }
+    cue_tags = {f"{{{NS['p']}}}snd", f"{{{NS['p']}}}sndTgt"}
+    cue_ids: set[str] = set()
+    other_ids: set[str] = set()
+    for node in root.iter():
+        ids = cue_ids if node.tag in cue_tags else other_ids
+        ids.update(
+            value for name, value in node.attrib.items()
+            if name.startswith(rel_prefix) and value
+        )
+    return cue_ids - other_ids
 
 
 def _resource_directory(
     package_part: str,
-    references: list[tuple[str, bool]],
+    references: set[str],
 ) -> str:
     suffix = PurePosixPath(package_part).suffix.lower()
     if suffix in _IMAGE_EXTENSIONS:
         return "images"
     if suffix in _VIDEO_EXTENSIONS or any(
-        rel_type.endswith("/video") for rel_type, _ in references
+        rel_type.endswith("/video") for rel_type in references
     ):
         return "video"
     if suffix in _AUDIO_EXTENSIONS:
-        if references and all(is_transition for _, is_transition in references):
-            return "sounds"
         return "audio"
     if package_part.startswith("ppt/embeddings/"):
         return "native-payloads/embeddings"
@@ -131,10 +127,11 @@ def inventory_package_resources(package: ZipFile) -> PackageResourceInventory:
     if not asset_parts:
         return PackageResourceInventory()
 
-    references: dict[str, list[tuple[str, bool]]] = defaultdict(list)
+    references: dict[str, set[str]] = defaultdict(set)
+    cue_parts: set[str] = set()
     for rels_path in (name for name in parts if name.endswith(".rels")):
         source_part = _source_part_for_relationships(rels_path)
-        transition_ids = _transition_relationship_ids(package, source_part)
+        cue_ids = _cue_only_relationship_ids(package, source_part)
         try:
             root = ET.fromstring(package.read(rels_path))
         except ET.ParseError:
@@ -155,11 +152,14 @@ def inventory_package_resources(package: ZipFile) -> PackageResourceInventory:
                 ).lstrip("/")
             )
             if resolved in asset_parts:
-                references[resolved].append((rel_type, rel_id in transition_ids))
+                if rel_id in cue_ids:
+                    cue_parts.add(resolved)
+                else:
+                    references[resolved].add(rel_type)
 
     allocated: dict[tuple[str, str], list[tuple[bytes, str]]] = defaultdict(list)
     resources: list[PackageResource] = []
-    for part in sorted(asset_parts):
+    for part in sorted(asset_parts - (cue_parts - references.keys())):
         directory = _resource_directory(part, references[part])
         original_name = re.sub(
             r"[^A-Za-z0-9._-]+", "_", PurePosixPath(part).name.strip()

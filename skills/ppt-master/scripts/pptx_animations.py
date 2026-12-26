@@ -63,7 +63,6 @@ import copy
 import hashlib
 import json
 import math
-import posixpath
 import random
 import re
 import zipfile
@@ -73,9 +72,7 @@ from typing import Any, Mapping, Sequence
 from xml.etree import ElementTree as ET
 
 from console_encoding import configure_utf8_stdio
-from pptx_sounds import validate_sound_payload
 from pptx_transitions import (
-    AUDIO_REL_TYPE,
     LEGACY_TRANSITION_KEYS,
     MAX_OOXML_MILLISECONDS,
     MAX_OOXML_UNSIGNED_INT,
@@ -141,13 +138,10 @@ _PRESET_CLASS_BY_CATEGORY = {
     'exit': 'exit',
 }
 _DML_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main'
-_REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
-_PACKAGE_REL_NS = 'http://schemas.openxmlformats.org/package/2006/relationships'
 _P14_NS = 'http://schemas.microsoft.com/office/powerpoint/2010/main'
 _MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006'
 ET.register_namespace('p', PML_NS)
 ET.register_namespace('a', _DML_NS)
-ET.register_namespace('r', _REL_NS)
 ET.register_namespace('p14', _P14_NS)
 
 ANIMATION_EFFECT_OPTION_FIELDS = (
@@ -440,8 +434,6 @@ class AnimationTarget:
     restart: str | None = None
     after_effect: str = 'none'
     after_effect_color: str | None = None
-    sound_relationship_id: str | None = None
-    sound_name: str | None = None
 
     @property
     def playback_duration_ms(self) -> int:
@@ -481,8 +473,6 @@ class AnimationRowSummary:
     restart: str
     after_effect: str
     after_effect_color: str | None
-    sound_relationship_id: str | None
-    sound_name: str | None
     playback_duration_ms: int | None
 
 
@@ -842,37 +832,6 @@ def _normalize_after_effect(value: object) -> tuple[str, str | None]:
     return effect_type, None
 
 
-def _normalize_sound(value: object) -> tuple[str | None, str | None]:
-    if value is None:
-        return None, None
-    if not isinstance(value, Mapping):
-        raise ValueError(
-            'low-level animation sound must be an object with '
-            'relationship_id and name'
-        )
-    unknown = set(value) - {'relationship_id', 'name'}
-    if unknown:
-        raise ValueError(
-            'low-level animation sound has unknown field(s): '
-            + ', '.join(sorted(unknown))
-        )
-    relationship_id = value.get('relationship_id')
-    name = value.get('name')
-    if not isinstance(relationship_id, str) or not re.fullmatch(
-        r'rId[1-9]\d*',
-        relationship_id,
-    ):
-        raise ValueError(
-            'low-level animation sound relationship_id must match rIdN: '
-            f'{relationship_id!r}'
-        )
-    if not isinstance(name, str) or not name.strip():
-        raise ValueError(
-            f'low-level animation sound name must be non-empty: {name!r}'
-        )
-    return relationship_id, name
-
-
 def _normalize_target_mapping(
     target: Mapping[str, object],
     default_duration_ms: int,
@@ -888,7 +847,6 @@ def _normalize_target_mapping(
         'trigger_shape_id',
         *ANIMATION_TIMING_OPTION_FIELDS,
         'after_effect',
-        'sound',
     }
     unknown = set(target) - allowed
     if unknown:
@@ -1002,7 +960,6 @@ def _normalize_target_mapping(
     after_effect, after_effect_color = _normalize_after_effect(
         target.get('after_effect')
     )
-    sound_relationship_id, sound_name = _normalize_sound(target.get('sound'))
     return AnimationTarget(
         shape_id=shape_id,
         delay_ms=delay_ms,
@@ -1021,8 +978,6 @@ def _normalize_target_mapping(
         restart=restart,
         after_effect=after_effect,
         after_effect_color=after_effect_color,
-        sound_relationship_id=sound_relationship_id,
-        sound_name=sound_name,
     )
 
 
@@ -1680,45 +1635,6 @@ def _append_after_effect(
     ET.SubElement(destination, _qn(PML_NS, 'strVal'), {'val': 'hidden'})
 
 
-def _append_animation_sound(row: ET.Element, target: AnimationTarget) -> None:
-    if target.sound_relationship_id is None:
-        return
-    sub_timing = row.find(_qn(PML_NS, 'subTnLst'))
-    if sub_timing is None:
-        sub_timing = ET.SubElement(row, _qn(PML_NS, 'subTnLst'))
-    audio = ET.SubElement(sub_timing, _qn(PML_NS, 'audio'))
-    media = ET.SubElement(audio, _qn(PML_NS, 'cMediaNode'))
-    ctn = ET.SubElement(
-        media,
-        _qn(PML_NS, 'cTn'),
-        {'display': '0', 'masterRel': 'sameClick'},
-    )
-    conditions = ET.SubElement(ctn, _qn(PML_NS, 'stCondLst'))
-    condition = ET.SubElement(
-        conditions,
-        _qn(PML_NS, 'cond'),
-        {'evt': 'begin', 'delay': '0'},
-    )
-    ET.SubElement(condition, _qn(PML_NS, 'tn'), {'val': str(row.get('id'))})
-    end_conditions = ET.SubElement(ctn, _qn(PML_NS, 'endCondLst'))
-    end_condition = ET.SubElement(
-        end_conditions,
-        _qn(PML_NS, 'cond'),
-        {'evt': 'onStopAudio', 'delay': '0'},
-    )
-    target_element = ET.SubElement(end_condition, _qn(PML_NS, 'tgtEl'))
-    ET.SubElement(target_element, _qn(PML_NS, 'sldTgt'))
-    target_element = ET.SubElement(media, _qn(PML_NS, 'tgtEl'))
-    ET.SubElement(
-        target_element,
-        _qn(PML_NS, 'sndTgt'),
-        {
-            _qn(_REL_NS, 'embed'): str(target.sound_relationship_id),
-            'name': str(target.sound_name),
-        },
-    )
-
-
 def _instantiate_animation_row(
     target: AnimationTarget,
     node_type: str,
@@ -1757,7 +1673,6 @@ def _instantiate_animation_row(
 
     _apply_timing_options(row, target)
     _append_after_effect(row, target, row_id)
-    _append_animation_sound(row, target)
 
     next_id = first_behavior_id
     for ctn in row.iter(_qn(PML_NS, 'cTn')):
@@ -2574,23 +2489,6 @@ def _after_effect_summary(
     return 'none', None
 
 
-def _sound_summary(
-    row: ET.Element,
-    errors: list[str],
-) -> tuple[str | None, str | None]:
-    sounds = list(row.iter(_qn(PML_NS, 'sndTgt')))
-    if not sounds:
-        return None, None
-    if len(sounds) != 1:
-        errors.append(f'object-animation row contains {len(sounds)} sounds')
-        return None, None
-    relationship_id = sounds[0].get(_qn(_REL_NS, 'embed'))
-    name = sounds[0].get('name')
-    if relationship_id is None or name is None:
-        errors.append('object-animation sound is missing relationship id or name')
-    return relationship_id, name
-
-
 def _row_trigger_shape_id(
     row: ET.Element,
     parent_map: Mapping[ET.Element, ET.Element],
@@ -2712,8 +2610,6 @@ def _row_matches_powerpoint_behavior(
     restart: str,
     after_effect: str,
     after_effect_color: str | None,
-    sound_relationship_id: str | None,
-    sound_name: str | None,
 ) -> bool:
     """Match one read-back row to its reconstructed native behavior tree."""
     spec = NATIVE_ANIMATIONS[effect]
@@ -2734,8 +2630,6 @@ def _row_matches_powerpoint_behavior(
         restart=restart if row.get('restart') is not None else None,
         after_effect=after_effect,
         after_effect_color=after_effect_color,
-        sound_relationship_id=sound_relationship_id,
-        sound_name=sound_name,
     )
     option_candidates = [dict(effect_options)]
     option_candidates.extend(
@@ -2768,7 +2662,6 @@ def _row_matches_powerpoint_behavior(
             target,
             int(expected.get('id', '1')),
         )
-        _append_animation_sound(expected, target)
         if _animation_spec_matches_row(
             row,
             {'rowXml': ET.tostring(expected, encoding='unicode')},
@@ -2838,7 +2731,6 @@ def _animation_rows(
             playback_duration_ms,
         ) = _timing_summary(row, duration_ms, errors)
         after_effect, after_effect_color = _after_effect_summary(row, errors)
-        sound_relationship_id, sound_name = _sound_summary(row, errors)
         if (
             shape_id is None
             or resolved_class is None
@@ -2867,8 +2759,6 @@ def _animation_rows(
                 restart=restart,
                 after_effect=after_effect,
                 after_effect_color=after_effect_color,
-                sound_relationship_id=sound_relationship_id,
-                sound_name=sound_name,
             )
         ):
             errors.append(
@@ -2899,8 +2789,6 @@ def _animation_rows(
                 restart=restart,
                 after_effect=after_effect,
                 after_effect_color=after_effect_color,
-                sound_relationship_id=sound_relationship_id,
-                sound_name=sound_name,
                 playback_duration_ms=playback_duration_ms,
             )
         )
@@ -2908,7 +2796,7 @@ def _animation_rows(
 
 
 def _select_supported_timing_branch(slide_root: ET.Element) -> ET.Element:
-    """Project p14 AlternateContent timing onto one effective slide tree."""
+    """Project the effective timing tree without embedded cues."""
     projected = copy.deepcopy(slide_root)
     alternate_tag = _qn(_MC_NS, 'AlternateContent')
     choice_tag = _qn(_MC_NS, 'Choice')
@@ -2938,8 +2826,28 @@ def _select_supported_timing_branch(slide_root: ET.Element) -> ET.Element:
         if selected_timing is None:
             continue
         projected.remove(child)
-        projected.insert(index, copy.deepcopy(selected_timing))
+        projected.insert(index, selected_timing)
+
+    for timing in projected.iter(_qn(PML_NS, 'timing')):
+        _omit_animation_cues(timing)
     return projected
+
+
+def _omit_animation_cues(timing: ET.Element) -> None:
+    cue_target_path = f'.//{_qn(PML_NS, "sndTgt")}'
+    cues = [
+        audio for audio in timing.iter(_qn(PML_NS, 'audio'))
+        if audio.find(cue_target_path) is not None
+    ]
+    if not cues:
+        return
+    parents = {child: parent for parent in timing.iter() for child in parent}
+    wrapper_tags = {_qn(PML_NS, 'subTnLst'), _qn(PML_NS, 'childTnLst')}
+    for cue in cues:
+        parent = parents[cue]
+        parent.remove(cue)
+        if not len(parent) and parent.tag in wrapper_tags:
+            parents[parent].remove(parent)
 
 
 def validate_slide_animation_structure(
@@ -3162,6 +3070,7 @@ def read_slide_click_dependencies(
     root = ET.fromstring(slide_xml)
     targets: set[int] = set()
     for timing in root.iter(_qn(PML_NS, 'timing')):
+        _omit_animation_cues(timing)
         for behavior in timing.iter(_qn(PML_NS, 'cBhvr')) if include_after_effects else ():
             node = behavior.find(_qn(PML_NS, 'cTn'))
             if node is not None and node.get('masterRel') == 'nextClick':
@@ -3372,7 +3281,6 @@ def validate_generated_animation_xml(
                 target,
                 int(expected_behavior_row.get('id', '1')),
             )
-            _append_animation_sound(expected_behavior_row, target)
             behavior_spec = {
                 'rowXml': ET.tostring(
                     expected_behavior_row,
@@ -3470,17 +3378,6 @@ def validate_generated_animation_xml(
                 f'{actual.after_effect_color!r}; '
                 f'expected {target.after_effect_color!r}'
             )
-        if actual.sound_relationship_id != target.sound_relationship_id:
-            errors.append(
-                f'animation row {index} sound relationship is '
-                f'{actual.sound_relationship_id!r}; '
-                f'expected {target.sound_relationship_id!r}'
-            )
-        if actual.sound_name != target.sound_name:
-            errors.append(
-                f'animation row {index} sound name is '
-                f'{actual.sound_name!r}; expected {target.sound_name!r}'
-            )
     if errors:
         raise ValueError('; '.join(errors))
     resolved_rows = tuple(
@@ -3495,7 +3392,6 @@ def validate_pptx_animation_package(
     *,
     require_supported_effects: bool = False,
     skip_slide_numbers: set[int] | None = None,
-    check_sound_payloads: bool = True,
 ) -> None:
     """Validate generated timing, excluding byte-preserved source slides."""
     path = Path(pptx_path)
@@ -3523,71 +3419,6 @@ def validate_pptx_animation_package(
                     require_supported_effects=require_supported_effects,
                 ):
                     errors.append(f'{name}: {error}')
-                try:
-                    summary = read_slide_animation_sequence(slide_data)
-                except ValueError:
-                    continue
-                sound_ids = {
-                    row.sound_relationship_id
-                    for row in summary.rows
-                    if row.sound_relationship_id is not None
-                }
-                if not sound_ids:
-                    continue
-                slide_leaf = posixpath.basename(name)
-                rels_name = (
-                    f'ppt/slides/_rels/{slide_leaf}.rels'
-                )
-                if rels_name not in package.namelist():
-                    errors.append(
-                        f'{name}: animation sound relationships are missing'
-                    )
-                    continue
-                try:
-                    relationships = ET.fromstring(package.read(rels_name))
-                except ET.ParseError as exc:
-                    errors.append(f'{rels_name}: invalid XML: {exc}')
-                    continue
-                by_id = {
-                    rel.get('Id'): rel
-                    for rel in relationships.findall(
-                        _qn(_PACKAGE_REL_NS, 'Relationship')
-                    )
-                }
-                for relationship_id in sorted(sound_ids):
-                    relationship = by_id.get(relationship_id)
-                    if relationship is None:
-                        errors.append(
-                            f'{name}: animation sound relationship '
-                            f'{relationship_id} is missing'
-                        )
-                        continue
-                    if relationship.get('Type') != AUDIO_REL_TYPE:
-                        errors.append(
-                            f'{name}: animation sound relationship '
-                            f'{relationship_id} is not an audio relationship'
-                        )
-                        continue
-                    target = relationship.get('Target')
-                    if not target:
-                        errors.append(
-                            f'{name}: animation sound relationship '
-                            f'{relationship_id} has no target'
-                        )
-                        continue
-                    target_part = posixpath.normpath(
-                        posixpath.join(posixpath.dirname(name), target)
-                    )
-                    if target_part not in package.namelist():
-                        errors.append(
-                            f'{name}: animation sound target is missing: '
-                            f'{target_part}'
-                        )
-                    elif check_sound_payloads:
-                        try:
-                            validate_sound_payload(package.read(target_part), Path(target_part).suffix)
-                        except ValueError as exc:
-                            errors.append(f'{name}: invalid animation sound {target_part}: {exc}')
     except (OSError, zipfile.BadZipFile) as exc:
         raise ValueError(f'unable to read PPTX package {path}: {exc}') from exc
     if errors:
@@ -3788,7 +3619,6 @@ def describe_animation_effect(effect: object) -> dict[str, Any]:
             'restart': list(ANIMATION_RESTARTS),
         },
         'after_effect': list(ANIMATION_AFTER_EFFECTS),
-        'sound': 'project-relative or absolute .m4a, .mp3, or .wav path',
         'derived_not_configured': {
             'speed': 'derived from duration',
             'smooth_start': 'derived from accelerate',

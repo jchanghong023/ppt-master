@@ -23,7 +23,6 @@ They must not build, replace, or patch a transition with local XML or regex.
 | Layer | Meaning | OOXML |
 |---|---|---|
 | Enter | How the current slide appears from the preceding slide | Native effect, Effect Options, and duration |
-| Sound | Optional cue played with the current slide's transition | `p:sndAc/p:stSnd/p:snd` with an embedded WAV relationship |
 | Advance | How the current slide leaves for the next slide | advClick and advTm |
 
 Enter policy:
@@ -43,9 +42,8 @@ Advance mode:
 | after | Timed advance only |
 | both | Click or timed advance, whichever occurs first |
 
-**Hard rule**: enter=none may coexist with a sound and/or timed advance. The
-valid result is a non-visual `p:transition` with `p:sndAc`, advance attributes,
-or both, and no visual-effect child.
+**Hard rule**: enter=none may coexist with timed advance. Write a non-visual
+`p:transition` with advance attributes and no visual-effect child.
 
 ---
 
@@ -176,18 +174,10 @@ Example:
       "direction": "left",
       "pages": "double"
     },
-    "duration": 0.6,
-    "sound": "sounds/bigsoundbank/<file>.wav"
+    "duration": 0.6
   }
 }
 ~~~
-
-`transition.sound` is optional and accepts a `.wav` path resolved by the
-generated-project adapter. A bundled-library choice is synced on demand only
-after the visual transition plan is complete, then referenced by its
-project-relative `sounds/<namespace>/<file>.wav` path. The adapter packages the
-file and passes the shared core an embedded relationship id/name; the core
-never reads `templates/sounds/` or resolves library ids.
 
 Inspect the exact contract, including compatibility desugaring:
 
@@ -238,7 +228,7 @@ Morph without an explicit pair block uses PowerPoint's automatic matching.
 
 | Route | Default enter | Default advance | Compatibility note |
 |---|---|---|---|
-| Generated PPTX CLI | fade, 0.4s; no sound | click | auto-advance maps to both; an optional sidecar sound is project-local |
+| Generated PPTX CLI | fade, 0.4s | click | auto-advance maps to both |
 
 The public `create_pptx_with_native_svg` Python API retains its legacy 0.5s
 default; the generated-deck CLI explicitly passes 0.4s.
@@ -270,14 +260,7 @@ Mutation rules:
 | preserve | Leave unchanged | Leave wrapper and branches unchanged |
 | advance-only | Patch direct attributes | Patch Choice and Fallback identically |
 | replace | Replace the direct carrier | Remove the whole wrapper, then write one carrier |
-| none | Remove visual effect; retain a non-visual carrier when sound or timing is needed | Remove the whole wrapper; write a non-visual carrier when sound or timing is needed |
-
-**Sound placement**: for a direct transition, append `p:sndAc` inside
-`p:transition` after the visual-effect child, when present. For
-`mc:AlternateContent`, write the same sound action into both Choice and
-Fallback transition carriers so older Office consumers do not lose the cue.
-The slide relationship targets one packaged WAV part; replacing or removing a
-requested generated sound must not leave a dangling relationship.
+| none | Remove visual effect; retain a non-visual carrier for timing | Remove the whole wrapper; write a non-visual carrier for timing if needed |
 
 **MCE prefix rule**: Requires and Ignorable values contain textual prefix
 names. Serialization must retain bindings for those exact names. Renaming an
@@ -304,8 +287,6 @@ Reject:
 - unknown option fields or values for the selected effect;
 - non-finite values, including NaN and Infinity;
 - duration less than or equal to zero;
-- a missing/non-file transition sound, a non-WAV transition sound, or an
-  unresolved/dangling sound relationship;
 - negative advance;
 - booleans passed as numeric API values;
 - multiple logical transition carriers;
@@ -316,8 +297,8 @@ Reject:
 Read-back must report the canonical native effect and complete effective
 options, while keeping the primary Choice child separate from the fallback. It
 must also report raw effect attributes, carrier type, duration, click mode, and
-automatic advance time, plus the transition sound relationship/name when
-present. Package validation must run after writing, not only before mutation.
+automatic advance time. Package validation must run after writing, not only
+before mutation.
 
 Use inline smoke commands and gitignored projects/_smoke_* artifacts. Do not
 add a tests directory or test_*.py files.

@@ -194,7 +194,7 @@ Read ${SKILL_DIR}/references/visual-styles/<locked-id>.md  # preset or each visu
   - **Speaker Notes**: if §I Speaker Notes is enabled, follow [`executor-notes.md`](../references/executor-notes.md) to validate frozen `notes/total.md` or author it from final SVGs.
   - **Charts**: if data charts exist, run [`verify-charts`](stages/verify-charts.md).
   - **Visual review (opt-in only)**: run [`visual-review`](stages/visual-review.md) only on explicit user request.
-  - **Motion**: if `animations.json` exists, explicit per-slide/object motion was requested, or §I Custom Animations is enabled, run [`customize-animations`](stages/customize-animations.md) after notes; for deck-wide flags only, load [`animations.md`](../references/animations.md); otherwise keep `fade` / `none`. Sound follows `animations.md` §2.2 after motion is final.
+  - **Motion**: if `animations.json` exists, explicit per-slide/object motion was requested, or §I Custom Animations is enabled, run [`customize-animations`](stages/customize-animations.md) after notes; for deck-wide flags only, load [`animations.md`](../references/animations.md); otherwise keep `fade` / `none`.
 
 ---
 

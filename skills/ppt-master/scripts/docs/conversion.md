@@ -393,9 +393,8 @@ the first unsupported/malformed source construct should stop conversion.
 
 Every successful run writes `<output>/conversion-report.json`. Its stable
 top-level fields are `schemaVersion`, `source`, `mode`, `summary`, `artifacts`,
-and `diagnostics`; `artifacts.animationConfig` and
-`artifacts.animationMedia` identify the converter-owned sidecar and transition
-sounds. Each diagnostic records a reason `code`, source `message`, chosen
+and `diagnostics`; `artifacts.animationConfig` identifies the converter-owned
+sidecar. Each diagnostic records a reason `code`, source `message`, chosen
 `fallback`, package `part_path`, and—when available—`slide_index`, `shape_id`,
 `shape_name`, and `shape_kind`. The command also prints a bounded warning
 summary instead of a raw Python traceback.
@@ -417,14 +416,12 @@ the first unreconstructed node.
 The importer accepts exactly the current generated-transition registry and
 validates the source carrier with the same read-back contract used after
 SVG-to-PPTX export. It reconstructs the canonical effect and all effective
-options, exact `p14:dur`, optional `advTm`, and an internal WAV transition
-sound. Sound bytes are extracted under the selected media directory with a
-content-addressed filename and referenced from the sidecar.
+options, exact `p14:dur`, and optional `advTm`.
 
 This is a PPT Master-owned semantic loop, not a general transition normalizer.
 Unknown effects, legacy `p:transition@spd`, visual effects without exact
-`p14:dur`, `advClick="0"`, malformed carriers, and unsupported or broken sound
-relationships produce `transition-not-reconstructed` in tolerant mode;
+`p14:dur`, `advClick="0"`, and malformed carriers produce
+`transition-not-reconstructed` in tolerant mode;
 `--strict` stops. The converter never substitutes `fade` for those cases.
 
 ### Finite object-animation reverse import
@@ -441,7 +438,7 @@ native rows without a readable behavior duration—`emphasis_change_font`,
 `emphasis_change_font_style`, `emphasis_transparency`, and
 `emphasis_bold_reveal`—remain diagnosed because their authored scheduling span
 cannot be separated honestly from the following delay. Repeat/reverse/rewind,
-acceleration/bounce/restart, after-effects, animation sounds, paragraph or
+acceleration/bounce/restart, after-effects, paragraph or
 Chart/SmartArt builds, media commands, unknown behavior trees, and targets that
 do not map to a top-level SVG group likewise produce
 `animation-not-reconstructed`; `--strict` stops. The importer never invents a

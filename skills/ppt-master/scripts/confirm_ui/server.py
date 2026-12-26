@@ -55,6 +55,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from console_encoding import configure_utf8_stdio  # noqa: E402
+from icon_library import read_icons  # noqa: E402
 from language_tags import (  # noqa: E402
     LanguageTagError,
     language_base,
@@ -112,7 +113,6 @@ _HEX_COLOR_RE = re.compile(r'#?(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})\Z')
 _SKILL_DIR = Path(__file__).resolve().parents[2]
 _TEMPLATES_DIR = _SKILL_DIR / 'templates'
 _CATALOGS_PATH = Path(__file__).resolve().parent / 'static' / 'catalogs.json'
-_ICON_LIBRARY_DIR = _TEMPLATES_DIR / 'icons'
 _AI_IMAGE_COMPARISON_DIR = _SKILL_DIR / 'references' / 'ai-image-comparison'
 _TEMPLATE_LIBRARY_CONFIG = {
     'brand': ('brands', 'brands_index.json'),
@@ -2253,25 +2253,17 @@ def _build_catalogs() -> dict:
     return data
 
 
-def _icon_preview_svg(library: str, name: str) -> str:
-    """Read a trusted sample SVG from the bundled icon templates."""
-    icon_path = _ICON_LIBRARY_DIR / library / f'{name}.svg'
-    raw = icon_path.read_text(encoding='utf-8')
-    raw = re.sub(r'<\?xml[^>]*>\s*', '', raw)
-    raw = re.sub(r'<!--.*?-->\s*', '', raw, flags=re.S)
-    return raw.strip()
-
-
 def _build_icon_previews() -> dict:
-    previews = {}
-    for library, names in _ICON_PREVIEW_SAMPLES.items():
-        items = []
-        for name in names:
-            try:
-                items.append({'name': name, 'svg': _icon_preview_svg(library, name)})
-            except OSError as exc:
-                logger.warning('icon preview sample missing: %s/%s (%s)', library, name, exc)
-        previews[library] = items
+    previews = {library: [] for library in _ICON_PREVIEW_SAMPLES}
+    ids = (f'{library}/{name}' for library, names in _ICON_PREVIEW_SAMPLES.items() for name in names)
+    for icon_id, data in read_icons(ids):
+        if data is None:
+            logger.warning('icon preview sample missing: %s', icon_id)
+            continue
+        library, name = icon_id.split('/')
+        raw = re.sub(r'<\?xml[^>]*>\s*', '', data.decode('utf-8'))
+        svg = re.sub(r'<!--.*?-->\s*', '', raw, flags=re.S).strip()
+        previews[library].append({'name': name, 'svg': svg})
     return previews
 
 

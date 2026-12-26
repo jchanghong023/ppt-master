@@ -39,14 +39,13 @@
 | 原生 WordArt 与文字变形 | 暂不考虑 | 艺术字首选 AI 生成的装饰文字图片，普通可编辑文字负责兜底。原生 WordArt、文字变形与路径文字会额外引入一套创作和兼容性表面，却不能改善这条主路径，因此不生成 |
 | 矢量形状 | 系统化 | primitive / 187 个 Office preset 原子（`preset_shape_svg.py` 支持 `deg`/`%` 人类单位、`--rotate`、渐变/图案/虚线画笔、`--as-clip-path`）→ 独立组合 → 布尔轮廓（`shape_boolean_svg.py render-spec` 支持 `partition`、`exclude_cutters`、`fills`、`shared`/`$ref`、`--as-clip-path`）→ 必要 freeform 构造阶梯，附原生转换规范与非等比缩放保护 |
 | 线条 / 连接符 | 有意的不对称 | 原生 `p:cxnSp` 导出支持兼容模板声明的端点绑定。新创作的连接符保持不连接，因为猜测哪些线该跟随对象移动会让图示变得不可靠 |
-| 图标 | 系统化 | 五套内置 SVG 图标库（12,027 枚）+ 逐项目同步，支持无索引文件的按需检索 `icon_sync.py search`（文件名、Tabler tags、Simple Icons title）、描边圆角端点/转角保真与 `evenodd` 绕向归一化；项目图标属于已准备材料。插图式语义提示仍是 `images/` 下用于普通图片构图的生成切片，不进入图标库 |
+| 图标 | 系统化 | 五套内置 SVG 图标库（12,027 枚）共用一个离线压缩包，`icon_sync.py search` 按文件名、Tabler 标签和 Simple Icons 标题检索，只提取项目选中的图标。保留描边圆角端点、转角与 `evenodd` 绕向归一化。插图式语义提示仍是 `images/` 下的生成切片，不进入图标库 |
 | Logo | 有意边界 | Logo 永远来自既有素材，不在这里设计：brand 工作区把官方提供的文件安装为已准备资产——内置品牌预设附带官方标识及记录在案的使用规则——真实公司 / 产品标识另有 simple-icons 图标库覆盖 |
 | 图片 | 系统化 | 获取、生成、处理、裁切、非矩形 `<clipPath>` 剪裁（含预设/布尔 `--as-clip-path` 与局部基本形自动降级 `a:custGeom`）、布局、组合、嵌入与来源标注 |
 | 图表 | 系统化 | 有专属创作 reference；默认 SVG，原生 Chart 替换为显式 opt-in，配套严格 JSON 白名单校验、伪标记阻断、`Native-ready` 交付核对与回退数据归属一致性预检 |
 | 表格 | 系统化 | 有专属创作 reference；六种可复用的单元格网格参考，仍可自定义网格；原生 Table 替换走同一 opt-in，配套单元格级归属一致性预检与 `Native-ready` 交付核对 |
 | 关系图 | 系统化 | 六个关系原子——`order`、`link`、`parent`、`membership`、`contrast`、`overlap` |
 | 公式 | 系统化 | 独立块级公式与同段行内公式可把 Microsoft 365 LaTeX / mhchem 文档中所有明确点名的输入编译为可编辑 OMML，并遵循文档规定的原生归一化，档位外输入直接失败。PPTX 导入可把通过校验的 PPT Master 自有 OMML 恢复为带可见 SVG 预览的规范公式 marker；任意第三方 OMML 与原始 LaTeX 写法恢复仍不在合同内。非 PowerPoint 客户端得到以原生形状写入 `mc:Fallback` 的 SVG 预览，不生成图片兜底。包目标仍为 PowerPoint 2010+；可执行档位锁定到所述 Microsoft 文档版本，仓库验证覆盖编译器、OMML 与包结构，不等同于完整的 Microsoft 365 UI 认证。非 PowerPoint 客户端仍不在合同内 |
-| 转场与动画音效 | 系统化 | 取自内置 CC0 音效库的 PowerPoint 原生音效 |
 | 嵌入视频与背景音乐 | 暂不考虑 | 如有需要，请在 PowerPoint 中为具体文稿插入 |
 | SmartArt | 有意的不对称 | 读取来源 diagram part 的内容与结构；生成 deck 用普通形状管线把这些内容重画出来。从不编辑 DiagramML，也不承诺原生 SmartArt 再生 |
 | 3D 模型、OLE 对象 | 暂不考虑 | 两者都要求打开文件的机器装有宿主程序或较新版 Office，否则退化成一张静态预览图——正是本项目有意规避的跨渲染器问题。手动插入只要几秒 |
@@ -71,7 +70,7 @@
 
 | 关注点 | 状态 | 说明 |
 |---|---|---|
-| 页面转场 | 系统化 | 含来自内置 CC0 音效库的按需转场音；PPTX 回导会把当前注册表内的精确转场重建到规范 sidecar |
+| 页面转场 | 系统化 | PPTX 回导会把当前注册表内的精确转场重建到规范 sidecar |
 | 对象动画 | 系统化 | 独立 CLI 无 sidecar 时默认关闭；常规 Generate 流程默认产出显式 `animations.json` 编排，PPTX 回导会把当前注册表内具有精确时长的有限子集重建到规范 sidecar |
 | 自动翻页与展台放映 | 已覆盖 | 显式设置翻页计时，可选展台循环播放 |
 | 超链接 | 系统化 | 整体对象与行内文字通过标准 SVG `<a href>` 创作，导出为原生外链或 deck 内跳转关系，并在受支持的 PPTX 回导中重建 |
@@ -126,7 +125,7 @@
 | 2026-05 | **可视化编辑 + AI 图片体系化** — Live Preview 确定性原位编辑（基于 [@WodenJay](https://github.com/WodenJay) 的 [PR #85](https://github.com/hugohe3/ppt-master/pull/85)）、从 PPTX 创建模板工作区、rendering × palette × type 图片体系、旧版栅格 LaTeX 渲染器 |
 | 2026-06 | **mode 与 visual-style 双 catalog + intake 扩展** — 5 种叙事 mode × 18 种视觉风格（+ `custom`）、内容忠实的美化 profile、多 deck 合并 intake、可组合插画切片管线、网络图片质量闸门、源转换保真提升（图注识别基于 [@suay1113](https://github.com/suay1113) 的 [PR #191](https://github.com/hugohe3/ppt-master/pull/191)，超链接保留提炼自 [@ZhaoZuohong](https://github.com/ZhaoZuohong) 的 [PR #155](https://github.com/hugohe3/ppt-master/pull/155)） |
 | 2026-07 | **定位章程 + 原生母版 / 版式 + token 效率**（[v4.0.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.0.0)）— 三段式分步确认 UI、真 `p:sldMaster` / `p:sldLayout` 导出、`--native-charts-and-tables` opt-in、动效导出加固、图表模板库压缩 |
-| 2026-08 | **模板库 + 页面图重建 + 原生公式与链接 + AI 图像成为构图系统**（[v4.5.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.5.0)、[v4.6.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.6.0)、[v4.7.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.7.0)、[v4.8.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.8.0)）— brand / style / layout 工作区库、可视化按信息模型拆分且结构改为组合语法、Codex 支持的 `image-to-pptx` profile、带原生动画音效的视频交付、三条可编辑整体设计方向、覆盖 Microsoft 365 文档化 profile 的可编辑 OMML 公式、原生超链接创作、可跨页复用的 AI 插画元素族与装饰艺术字、按任务决定来源并隔离审阅缩略图的配图路径、转场与对象动画的反向导入，以及四层能力覆盖地图 |
+| 2026-08 | **模板库 + 页面图重建 + 原生公式与链接 + AI 图像成为构图系统**（[v4.5.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.5.0)、[v4.6.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.6.0)、[v4.7.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.7.0)、[v4.8.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.8.0)）— brand / style / layout 工作区库、可视化按信息模型拆分且结构改为组合语法、Codex 支持的 `image-to-pptx` profile、三条可编辑整体设计方向、覆盖 Microsoft 365 文档化 profile 的可编辑 OMML 公式、原生超链接创作、可跨页复用的 AI 插画元素族与装饰艺术字、按任务决定来源并隔离审阅缩略图的配图路径、转场与对象动画的反向导入，以及四层能力覆盖地图 |
 
 ---
 

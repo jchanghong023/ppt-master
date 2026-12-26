@@ -233,7 +233,6 @@ SVG 预览内容让导出前的作者页面保持可见，导出后成为原生�
 | 演讲者备注 | `notes/<slide>.md` sidecar | Notes Slide part 与 relationship | `Sidecar/package` | 备注不是 SVG 文本，不影响页面几何 |
 | 幻灯片切换 | CLI 选项或 `animations.json` | `p:transition` | `Sidecar/package`；PPTX 回导把当前注册表内的精确切换重建到 `animations.json` | 未知效果或不精确 carrier 会失败或保留诊断；不默默 fallback 到 `fade` |
 | 对象动画（进入 / 强调 / 动作路径 / 退出） | `animations.json`，目标为稳定的顶层 SVG group ID；`effects[]` 可让一个锚点拥有多条记录 | 根 `p:timing` 动画树 | `Sidecar/package`；PPTX 回导把当前注册表内具有精确时长的记录重建到 sidecar | target 与可选 trigger shape 必须唯一映射；高级、分步或媒体计时仅报告诊断，不重建 |
-| 转场与动画音效 | `animations.json` 中的 `sound` 音效配置 | PowerPoint 原生音效 | `Sidecar/package` | 为指定动效引用受支持的声音文件 |
 | 自动翻页与展台放映 | 显式翻页计时，可选 `--kiosk` | 原生自动换页与放映属性 | `Sidecar/package` | 无人值守时请选择自动触发的动画，并预留足够的页面播放时间 |
 | 整体对象超链接 | 标准 SVG `<a href="...">` 包裹一个可见元素或组 | 每个可点击叶子上的 `p:cNvPr/a:hlinkClick`，共用一个 relationship | 受支持外链与 deck 内目标为 `Native-stable`；PPTX 回导重建 anchor | 多对象卡片 / 按钮的间隙也要可点时，需显式加入背景形状 |
 | 行内文字超链接 | 普通 SVG 文字中的 `<a href="..."><tspan>可见文字或行内公式 marker</tspan></a>` | 同一 DrawingML 段落或 Office Math 叶子 run 中的 `a:rPr/a:hlinkClick` | 受支持外链与 deck 内目标为 `Native-stable` | anchor 不承载位置属性；嵌套链接会失败 |
@@ -280,7 +279,7 @@ SVG 预览内容让导出前的作者页面保持可见，导出后成为原生�
 | 连接符 | expanded 线/path preview 加 connector/frame/topology 证据 |
 | 组 | `<g>` |
 | 受支持原生表格/图表 | 可见 fallback 加原生对象 metadata |
-| 当前注册表内受支持的页面切换 | 规范 `animations.json` 记录，包含有效选项、精确时长、可选自动换页与受支持 WAV 声音 |
+| 当前注册表内受支持的页面切换 | 规范 `animations.json` 记录，包含有效选项、精确时长和可选的自动换页 |
 | 受支持的精确时长对象动画序列 | 规范 `animations.json` group 记录，包含效果/选项、顺序、触发、时长、相对延迟与可选 `trigger_shape` |
 | 不支持的 graphic frame 或 SmartArt | 显式 preview、placeholder 或 unsupported 状态 |
 

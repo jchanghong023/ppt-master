@@ -42,7 +42,7 @@ One resolved row contains these fields:
 | Order | Positive integer sidecar order; ties retain stable SVG group order, then `effects[]` index; a group with no sidecar `order` follows the nearest listed group before it in SVG order (and precedes every listed group when none precedes it), so a headline above the numbered body enters first |
 | Effect options | Effect-specific `direction`, `amount`, `color`, `font_name` (one installed PowerPoint face, required for Change Font; not a CSS list), `relative`, or `size` values from PowerPoint `EffectParameters`; for edge directions, `right` travels right (PowerPoint's From Left) — see §8 and `--describe <effect>` |
 | Timing options | Repeat count/span, auto-reverse, rewind, accelerate/decelerate, bounce-end ratio, and restart policy |
-| Completion / cue | Optional dim/hide behavior and packaged `.m4a`/`.mp3`/`.wav` sound |
+| Completion | Optional dim/hide behavior |
 
 Modes resolve before XML writing:
 
@@ -59,15 +59,6 @@ can be audited without replaying the resolver.
 
 `animation_config.py scaffold` defaults to neutral `{}` rows and object effect `none`.
 For staggered entries see [`--auto-plan`](./svg-pipeline.md#animation-candidates).
-
-Bundled sound discovery/materialization is a workflow concern, not part of the
-animation core. After the SVG and object-motion solution are complete,
-`sound_sync.py` may copy only selected namespaced ids into
-`<project>/sounds/`; new sidecars then reference those project-relative WAV
-paths. Existing low-level project-relative/absolute `.m4a`, `.mp3`, and `.wav`
-inputs remain compatible. The core never resolves a library id or reads
-`templates/sounds/` directly; see [`animations.md`](../../references/animations.md)
-§2.2.
 
 ---
 
@@ -123,7 +114,7 @@ serialize as `presetClass="exit"`.
 Paragraph/text-range build controls are likewise outside this writer: generated
 targets are top-level SVG groups, not paragraph ranges. For that target model,
 the public contract covers all PowerPoint effect parameters, timing modifiers,
-completion controls, sound, and object-trigger linkage; Speed and smooth
+completion controls and object-trigger linkage; Speed and smooth
 start/end remain derived rather than duplicated.
 
 **Hard rule — no downgrade**:
@@ -204,9 +195,7 @@ span and keeps the requested duration for scheduling.
 ## 6. Validation and Read-Back
 
 Before export, `animation_config.py validate` uses the writer's effect-behavior
-test for `bounce_end` and resolves declared sound paths against the project
-root. Missing paths, non-files, and unsupported audio extensions fail this
-project-level preflight; field-only validation remains filesystem-independent.
+test for `bounce_end`.
 
 Generated export reads every slide back before packaging and compares each
 requested row with the serialized result:
@@ -215,7 +204,7 @@ requested row with the serialized result:
 - trigger, optional trigger shape, and shape target;
 - resolved effect key, preset class, filter, `presetID`, and `presetSubtype`;
 - exact effect options, repeat/reverse/rewind/acceleration/bounce/restart
-  semantics, completion behavior, sound relationship, and playback span;
+  semantics, completion behavior, and playback span;
 - native behavior-tree signature, serialized behavior duration, and computed
   timeline offset (`entrance_appear` and instantaneous native presets use the
   exceptions above).
@@ -230,7 +219,7 @@ finite reverse projection. A row enters `animations.json` only when its current
 registry effect/options, pane order, Start trigger, exact behavior duration,
 relative delay, and target/optional trigger shape can be represented by unique
 top-level slide SVG groups. Repeated targets become `effects[]`. Duration-less
-native rows, advanced timing modifiers, sounds, build/media commands, unknown
+native rows, advanced timing modifiers, build/media commands, unknown
 trees, and unmapped targets remain explicit import diagnostics. This is not a
 general PowerPoint timing-tree normalizer.
 
@@ -269,7 +258,6 @@ core, MCE handling, and slide-advance contract.
 | `transition.effect_options` | Only the selected effect's PowerPoint Effect Options (`pptx_animations.py --describe-transition <effect>`); requires an explicit `effect` |
 | `transition.duration` | Finite seconds greater than zero |
 | `transition.auto_advance` | Optional finite non-negative seconds before automatic advance; click stays enabled; valid with `effect: none` |
-| `transition.sound` | Optional project-relative `.wav` cue; valid with `effect: none`; a slide override of `null` clears an inherited default sound |
 | `morph.from` | Immediately preceding SVG stem for an explicit deterministic Morph transition |
 | `morph.pairs.<key>.from` / `.to` | Unique source/destination direct-root group ids receiving the shared PowerPoint name `!!<key>`; Morph by object only |
 | `defaults.animation` / `slides.<slide>.animation` | Deck-wide or slide-specific default object-animation behavior |
@@ -289,7 +277,6 @@ core, MCE handling, and slide-advance contract.
 | `accelerate`, `decelerate`, `bounce_end` | `0..1` timing ratios; acceleration plus deceleration ≤ `1`; bounce needs an interpolated effect and cannot combine with deceleration |
 | `restart` | `always`, `when-not-active`, or `never` |
 | `after_effect` | `none`, `dim` with `color`, `hide`, or `hide-on-next-click` |
-| `sound` | Object-animation cue: project-relative or absolute `.m4a` / `.mp3` / `.wav` on low-level inputs; bundled selections use the synced project-relative `.wav` path |
 
 Main-sequence timing starts at slide entry until an `on-click` row opens a new
 click group with its own time origin. Each `after-previous` row opens a new

@@ -42,7 +42,6 @@
     "skills/ppt-master/templates/spec_lock_reference.md": 2500,
     "skills/ppt-master/templates/charts/chart-vocabulary.md": 1250,
     "skills/ppt-master/templates/tables/table-vocabulary.md": 500,
-    "skills/ppt-master/templates/sounds/sound-vocabulary.md": 6250,
     "skills/ppt-master/workflows/generate-pptx.md": 11000,
     "skills/ppt-master/workflows/stages/apply-template-workspace.md": 2750,
     "skills/ppt-master/references/confirm-surface.md": 3000,
@@ -889,14 +888,6 @@
         "skills/ppt-master/scripts/docs/svg-pipeline.md"
       ],
       "max_tokens": 45000
-    },
-    "stage.generate.sound-selection": {
-      "description": "Complete post-motion sound identity vocabulary after a concrete auditory cue job exists.",
-      "scope": "incremental",
-      "files": [
-        "skills/ppt-master/templates/sounds/sound-vocabulary.md"
-      ],
-      "max_tokens": 6250
     },
     "stage.generate.animation-options": {
       "description": "Conditional deck-wide transition, auto-advance, and entrance-animation options.",
@@ -1810,29 +1801,6 @@
         "type",
         "types"
       ]
-    },
-    {
-      "name": "sound-cues",
-      "kind": "json_collection",
-      "source": "skills/ppt-master/templates/sounds/sounds_index.json",
-      "key": "sounds",
-      "id_field": "id",
-      "projection": {
-        "source": "skills/ppt-master/templates/sounds/sound-vocabulary.md",
-        "entry_pattern": "^\\|\\s*`(?P<id>[a-z0-9-]+/[a-z0-9_]+)`\\s*\\|"
-      },
-      "reference_terms": [
-        "sound-vocabulary.md",
-        "sounds_index.json",
-        "sound catalog",
-        "sound cue vocabulary"
-      ],
-      "claim_nouns": [
-        "sound",
-        "sounds",
-        "cue",
-        "cues"
-      ]
     }
   ],
   "schema_grammars": [
@@ -2200,14 +2168,6 @@
       {
         "glob": "skills/ppt-master/templates/icons/THIRD_PARTY_NOTICES.md",
         "reason": "Third-party icon license and provenance notice; distributed for compliance, never loaded as prompt context."
-      },
-      {
-        "glob": "skills/ppt-master/templates/sounds/README.md",
-        "reason": "Bundled sound-library usage and metadata reference; not loaded as runtime prompt context."
-      },
-      {
-        "glob": "skills/ppt-master/templates/sounds/THIRD_PARTY_NOTICES.md",
-        "reason": "Third-party sound license and provenance notice; distributed for compliance, never loaded as prompt context."
       },
       {
         "glob": "skills/ppt-master/references/shared-standards.md",

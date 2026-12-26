@@ -36,6 +36,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import diagram_fragment_svg  # noqa: E402
 import pptx_delivery_check  # noqa: E402
+from icon_sync import sync_icons  # noqa: E402
 from pptx_animations import validate_slide_animation_structure  # noqa: E402
 from pptx_opc_validation import verify_internal_relationships  # noqa: E402
 from pptx_to_svg.emu_units import ANGLE_UNIT, EMU_PER_PX  # noqa: E402
@@ -536,9 +537,7 @@ class DiagramFragmentTests(unittest.TestCase):
                 self._export(root)
 
     def _prepare_icon(self, icon: str) -> None:
-        asset = Path("icons") / f"{icon}.svg"
-        (self.project / asset).parent.mkdir(parents=True, exist_ok=True)
-        (self.project / asset).write_bytes((SCRIPTS_DIR.parent / "templates" / asset).read_bytes())
+        sync_icons(self.project, [icon])
 
     def test_one_stylistic_icon_library_allows_brand_marks(self) -> None:
         first, second = "tabler-outline/compass", "tabler-filled/home"

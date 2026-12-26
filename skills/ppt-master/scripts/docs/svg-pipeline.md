@@ -97,7 +97,7 @@ Visible top-level content groups receive 0.5 s `entrance_fade` entries in SVG
 order, using `with-previous` delays of 0, 0.25, 0.5 s and so on from the beat
 start. Chrome, structural layers, hidden groups and anonymous objects stay out.
 Pages without eligible IDs inherit just the transition. No SVG is rewritten.
-Tune emphasis, Morph pairs, and native cue sounds separately. Use `-o candidate.json`
+Tune emphasis and Morph pairs separately. Use `-o candidate.json`
 and `validate <project_path> -c candidate.json` to preserve an existing sidecar.
 Overwriting requires `--force`.
 
@@ -794,7 +794,6 @@ Behavior:
   supplies the default gap between successive non-trigger-shape rows in
   `after-previous` mode (default `0.2`)
 - Optional object overrides live in `<project>/animations.json` or a path passed via `--animation-config`. See [Animation candidates](#animation-candidates). Each populated group uses either single-effect fields or a non-empty `effects[]` with an explicit effect per row.
-- Transition/object sound remains off by default. After SVG and visual motion are complete and one row has a concrete auditory job, read the complete [`sound-vocabulary.md`](../../templates/sounds/sound-vocabulary.md), then copy only selected ids with `sound_sync.py <project> <namespace>/<sound_id> [...]`; `list --query <term>` is optional exact filtering after that review. `transition.sound` references a project-relative `.wav`; object-animation `sound` accepts the existing `.m4a`/`.mp3`/`.wav` path contract, while bundled selections use the synced project-relative `.wav`. With no selected cue, do not create `<project>/sounds/`. Export never resolves ids or reads `templates/sounds/` directly. Generated cues require complete PCM samples or a decodable audio frame (ffprobe for compressed streams and RF64)
 - One `effects[]` row becomes one Animation Pane record on the group's shape target. Each row may independently set sequence `order`, `delay`, `duration`, `trigger`, and `trigger_shape`; ordinary rows use page-wide order, while `trigger_shape` rows keep relative order in separate interactive sequences and imply `on-click`
 - Animation configuration is strict: unknown effects/modes/triggers, invalid finite/range/order values, missing slides/groups, and structural-layer targets fail export without fallback or silent omission
 - Generated export reads every slide back and verifies animation row order, including repeated rows on one shape target, trigger, shape target, resolved effect tuple and native behavior signature, duration, and offset. Package validation then checks timing placement, `p:cTn` ids, and `p:spTgt` references before publication

@@ -98,7 +98,7 @@ Load the full 20-file Executor reference bundle ([`executor-base.md`](../../refe
    ```bash
    python3 ${SKILL_DIR}/scripts/total_md_split.py <project_path>
    ```
-4. **Motion & sound (when §1 resolved custom motion — ON by default for ordinary Quick; follow Image to PPTX / Beautify §5 decisions on those profiles)**: run [`customize-animations`](../stages/customize-animations.md) after notes; optional post-motion sound per `animations.md` §2.2.
+4. **Motion (when §1 resolved custom motion — ON by default for ordinary Quick; follow Image to PPTX / Beautify §5 decisions on those profiles)**: run [`customize-animations`](../stages/customize-animations.md) after notes.
 5. **Native PPTX export** (skip `finalize_svg.py`), applying §1's motion and notes decisions:
    ```bash
    python3 ${SKILL_DIR}/scripts/svg_to_pptx.py <project_path> --quick-generate                      # embeds notes & animations.json when present

@@ -20,6 +20,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from finalize_svg import finalize_project  # noqa: E402
+from icon_sync import sync_icons  # noqa: E402
 from pptx_opc_validation import verify_internal_relationships  # noqa: E402
 from svg_editor.server import create_app  # noqa: E402
 from svg_quality.checker import SVGQualityChecker  # noqa: E402
@@ -147,10 +148,7 @@ class CustomVectorDiagramTests(unittest.TestCase):
         self.assertIn('#D13E21', client.get(url).get_json()['content'])
 
     def test_custom_coexists_with_bundled_outline_and_size_preserves_ratio(self) -> None:
-        icon = 'tabler-outline/compass.svg'
-        local = self.project / 'icons' / icon
-        local.parent.mkdir()
-        local.write_bytes((SCRIPTS_DIR.parent / 'templates/icons' / icon).read_bytes())
+        sync_icons(self.project, ['tabler-outline/compass'])
         source = self.source.replace('lucide/', 'tabler-outline/').replace('width="600" height="200"', 'size="600"')
         self.slide.write_text(source, encoding='utf-8')
         result = self._check()

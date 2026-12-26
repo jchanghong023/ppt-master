@@ -847,16 +847,6 @@ def _pattern_foreground(prst: str, fg: str,
     return None
 
 
-def _hex_distance(a: str, b: str) -> float:
-    """Euclidean distance between two #RRGGBB colors."""
-    try:
-        ar, ag, ab = int(a[1:3], 16), int(a[3:5], 16), int(a[5:7], 16)
-        br, bg, bb = int(b[1:3], 16), int(b[3:5], 16), int(b[5:7], 16)
-    except (ValueError, IndexError):
-        return 255.0
-    return math.sqrt((ar - br) ** 2 + (ag - bg) ** 2 + (ab - bb) ** 2)
-
-
 # ---------------------------------------------------------------------------
 # Geometry helpers
 # ---------------------------------------------------------------------------

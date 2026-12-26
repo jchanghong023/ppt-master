@@ -19,7 +19,7 @@ import zipfile
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
@@ -36,9 +36,7 @@ from pptx_embedded_fonts import (
     EmbeddedFontError,
     embedded_font_typefaces,
 )
-from pptx_sounds import AUDIO_CONTENT_TYPES
 from pptx_transitions import (
-    AUDIO_REL_TYPE,
     MorphPairExpectation,
     NATIVE_TRANSITIONS,
     create_transition_xml,
@@ -4369,15 +4367,13 @@ def _slide_config(animation_config: dict[str, Any] | None, svg_stem: str) -> dic
 
 
 def _slide_transition_settings(
-    default_transition_cfg: dict[str, Any],
     slide_cfg: dict[str, Any],
     transition: str | None,
     transition_effect_options: dict[str, object] | None,
     duration: float,
     auto_advance: float | None,
-    transition_sound: str | None,
     cli_overrides: dict[str, bool],
-) -> tuple[str | None, dict[str, object], float, float | None, str | None]:
+) -> tuple[str | None, dict[str, object], float, float | None]:
     trans_value = slide_cfg.get('transition', {})
     if not isinstance(trans_value, dict):
         raise ValueError('animations.json slide transition must be an object')
@@ -4412,19 +4408,7 @@ def _slide_transition_settings(
             "transition auto_advance",
             allow_zero=True,
         )
-    raw_sound = transition_sound
-    if raw_sound is None:
-        raw_sound = default_transition_cfg.get('sound')
-    if 'sound' in trans_cfg:
-        raw_sound = trans_cfg['sound']
-    if raw_sound is not None and (
-        not isinstance(raw_sound, str) or not raw_sound.strip()
-    ):
-        raise ValueError(
-            'animations.json transition sound must be a non-empty '
-            'project-relative .wav path or null'
-        )
-    return effect, effect_options, duration, auto_advance, raw_sound
+    return effect, effect_options, duration, auto_advance
 
 
 def _slide_animation_settings(
@@ -4605,7 +4589,6 @@ def _build_sequence_targets(
             for field in (
                 *ANIMATION_TIMING_OPTION_FIELDS,
                 'after_effect',
-                'sound',
             )
             if field in animation_cfg
         }
@@ -4615,7 +4598,6 @@ def _build_sequence_targets(
                 for field in (
                     *ANIMATION_TIMING_OPTION_FIELDS,
                     'after_effect',
-                    'sound',
                 )
                 if field in group_cfg
             }
@@ -4650,8 +4632,6 @@ def _build_sequence_targets(
         else:
             main_sequence_count += 1
         target_entry.update(inherited_fields)
-        if 'sound' in target_entry:
-            target_entry['_sound_path'] = target_entry.pop('sound')
         seq_targets.append(target_entry)
 
     mixed_count = 0
@@ -4671,151 +4651,6 @@ def _build_sequence_targets(
             if mode == 'auto' or (mode == 'mixed' and seq_idx > 0)
         )
     return seq_targets, mixed_count
-
-
-def _next_relationship_id(rel_entries: list[dict[str, str]]) -> str:
-    """Return the next slide relationship id, keeping rId1 for the layout."""
-    used = {1}
-    for rel in rel_entries:
-        match = re.fullmatch(r'rId(\d+)', str(rel.get('id', '')))
-        if match:
-            used.add(int(match.group(1)))
-    candidate = 2
-    while candidate in used:
-        candidate += 1
-    return f'rId{candidate}'
-
-
-def _materialize_slide_sound(
-    project_path: Path,
-    raw_sound: str,
-    media_files: dict[str, bytes],
-    rel_entries: list[dict[str, str]],
-    audio_exts_used: set[str],
-    packaged_by_source: dict[Path, tuple[str, str]],
-    *,
-    label: str,
-    media_prefix: str,
-    require_project_relative_wav: bool,
-) -> dict[str, str]:
-    """Package one slide sound and return its relationship descriptor."""
-    if not isinstance(raw_sound, str) or not raw_sound.strip():
-        raise ValueError(f'{label} sound must be a non-empty path string')
-    sound_path = Path(raw_sound)
-    if require_project_relative_wav:
-        if sound_path.is_absolute() or PureWindowsPath(raw_sound).drive:
-            raise ValueError(f'{label} sound must be project-relative: {raw_sound!r}')
-        extension = sound_path.suffix.lower()
-        if extension != '.wav':
-            raise ValueError(f'{label} sound must use .wav')
-        project_root = project_path.resolve()
-        sound_path = (project_root / sound_path).resolve()
-        try:
-            sound_path.relative_to(project_root)
-        except ValueError as exc:
-            raise ValueError(
-                f'{label} sound escapes the project root: {raw_sound!r}'
-            ) from exc
-    else:
-        if not sound_path.is_absolute():
-            sound_path = project_path / sound_path
-        sound_path = sound_path.resolve()
-        extension = sound_path.suffix.lower()
-
-    if not sound_path.is_file():
-        raise ValueError(f'{label} sound file not found: {sound_path}')
-    if extension not in AUDIO_CONTENT_TYPES:
-        valid = ', '.join(sorted(AUDIO_CONTENT_TYPES))
-        raise ValueError(
-            f'unsupported {label} sound format {extension or "(none)"}; '
-            f'valid formats: {valid}'
-        )
-
-    packaged = packaged_by_source.get(sound_path)
-    if packaged is None:
-        payload = sound_path.read_bytes()
-        if require_project_relative_wav and not (
-            len(payload) >= 12
-            and payload[:4] in {b'RIFF', b'RF64'}
-            and payload[8:12] == b'WAVE'
-        ):
-            raise ValueError(f'{label} sound is not a valid WAV file: {sound_path}')
-        digest = hashlib.sha256(payload).hexdigest()[:16]
-        media_name = f'{media_prefix}_{digest}{extension}'
-        relationship_id = _next_relationship_id(rel_entries)
-        media_files.setdefault(media_name, payload)
-        rel_entries.append(
-            {
-                'id': relationship_id,
-                'type': AUDIO_REL_TYPE,
-                'target': f'../media/{media_name}',
-            }
-        )
-        packaged = (relationship_id, media_name)
-        packaged_by_source[sound_path] = packaged
-        audio_exts_used.add(extension)
-
-    relationship_id, _media_name = packaged
-    return {
-        'relationship_id': relationship_id,
-        'name': sound_path.name,
-    }
-
-
-def _materialize_transition_sound(
-    project_path: Path,
-    raw_sound: str | None,
-    media_files: dict[str, bytes],
-    rel_entries: list[dict[str, str]],
-    audio_exts_used: set[str],
-    packaged_by_source: dict[Path, tuple[str, str]],
-) -> dict[str, str] | None:
-    """Package one optional project-local WAV for a slide transition."""
-    if raw_sound is None:
-        return None
-    return _materialize_slide_sound(
-        project_path,
-        raw_sound,
-        media_files,
-        rel_entries,
-        audio_exts_used,
-        packaged_by_source,
-        label='transition',
-        media_prefix='transition_sound',
-        require_project_relative_wav=True,
-    )
-
-
-def _materialize_animation_sounds(
-    project_path: Path,
-    targets: list[dict[str, Any]],
-    media_files: dict[str, bytes],
-    rel_entries: list[dict[str, str]],
-    audio_exts_used: set[str],
-    packaged_by_source: dict[Path, tuple[str, str]] | None = None,
-) -> list[dict[str, Any]]:
-    """Package sidecar sound files and replace paths with OOXML relationships."""
-    materialized: list[dict[str, Any]] = []
-    packaged_by_source = packaged_by_source if packaged_by_source is not None else {}
-    for index, raw_target in enumerate(targets, 1):
-        target = dict(raw_target)
-        raw_sound = target.pop('_sound_path', None)
-        if raw_sound is None:
-            materialized.append(target)
-            continue
-        target['sound'] = _materialize_slide_sound(
-            project_path,
-            raw_sound,
-            media_files,
-            rel_entries,
-            audio_exts_used,
-            packaged_by_source,
-            label=f'animation target {index}',
-            media_prefix='animation_sound',
-            require_project_relative_wav=False,
-        )
-        materialized.append(target)
-    return materialized
 
 
 def _prerender_legacy_pngs(
@@ -5251,9 +5086,7 @@ def create_pptx_with_native_svg(
     baseline_layout_specs: list[TemplateSlideSpec] | None = None,
     layout_definition_files: list[Path] | None = None,
     expected_viewbox: str | None = None,
-    animation_resource_root: Path | None = None,
     transition_effect_options: dict[str, object] | None = None,
-    transition_sound: str | None = None,
     text_flow: str | None = None,
     primary_language: str | None = None,
 ) -> bool:
@@ -5268,15 +5101,10 @@ def create_pptx_with_native_svg(
         canvas_format: Canvas format key.
         expected_viewbox: Optional project/template-lock canvas contract. Every
             public page and internal Layout carrier prototype must match it.
-        animation_resource_root: Project root for sidecar sound paths. Object
-            animation sounds retain existing absolute-path compatibility;
-            transition sounds must remain project-relative WAV files.
         verbose: Whether to output detailed information.
         transition: Transition effect name.
         transition_effect_options: PowerPoint Effect Options for the selected
             native page transition.
-        transition_sound: Optional project-relative WAV path used by the
-            generated page transition.
         transition_duration: Transition duration in seconds.
         auto_advance: Auto-advance interval in seconds.
         kiosk: Write a looping kiosk show (no click/keyboard advance).
@@ -5646,16 +5474,13 @@ def create_pptx_with_native_svg(
         notes_slides_created: set[int] = set()
         notes_master_parts_used: set[str] = set()
         notes_master_theme_parts_created: set[str] = set()
-        audio_exts_used: set[str] = set()
         package_uses_timings = False
         mixed_animation_offset = 0
         config_defaults = _as_dict(_as_dict(animation_config).get('defaults'))
-        transition_defaults_value = config_defaults.get('transition', {})
-        if not isinstance(transition_defaults_value, dict):
+        if not isinstance(config_defaults.get('transition', {}), dict):
             raise ValueError(
                 'animations.json defaults transition must be an object'
             )
-        default_transition_cfg = transition_defaults_value
         animation_defaults_value = config_defaults.get('animation', {})
         if not isinstance(animation_defaults_value, dict):
             raise ValueError(
@@ -5692,7 +5517,6 @@ def create_pptx_with_native_svg(
             expected_animation_targets: list[dict[str, Any]] = []
             expected_animation_duration = animation_duration
             expected_animation_trigger = normalize_animation_trigger(animation_trigger)
-            expected_transition_sound: dict[str, str] | None = None
 
             try:
                 slide_xml_path = (
@@ -5714,7 +5538,6 @@ def create_pptx_with_native_svg(
                         slide_transition_effect_options = {}
                         slide_transition_duration = transition_duration
                         slide_auto_advance = None
-                        slide_transition_sound_path = None
                         slide_animation = None
                         slide_animation_duration = animation_duration
                         slide_animation_stagger = animation_stagger
@@ -5726,15 +5549,12 @@ def create_pptx_with_native_svg(
                             slide_transition_effect_options,
                             slide_transition_duration,
                             slide_auto_advance,
-                            slide_transition_sound_path,
                         ) = _slide_transition_settings(
-                            default_transition_cfg,
                             slide_cfg,
                             transition,
                             transition_effect_options,
                             transition_duration,
                             auto_advance,
-                            transition_sound,
                             animation_cli_overrides,
                         )
                         (
@@ -5890,30 +5710,12 @@ def create_pptx_with_native_svg(
                     # to precede <p:timing> inside <p:sld>. Both use the same
                     # </p:sld> string-replace anchor, so transition must be
                     # injected first and timing second.
-                    packaged_sounds_by_source: dict[Path, tuple[str, str]] = {}
-                    expected_transition_sound = _materialize_transition_sound(
-                        (
-                            animation_resource_root
-                            if animation_resource_root is not None
-                            else svg_files[0].parent.parent
-                        ),
-                        slide_transition_sound_path,
-                        media_files_dict,
-                        rel_entries,
-                        audio_exts_used,
-                        packaged_sounds_by_source,
-                    )
-                    if (
-                        slide_transition is not None
-                        or slide_auto_advance is not None
-                        or expected_transition_sound is not None
-                    ):
+                    if slide_transition is not None or slide_auto_advance is not None:
                         transition_fragment = create_transition_xml(
                             effect=slide_transition,
                             duration=slide_transition_duration,
                             advance_after=slide_auto_advance,
                             effect_options=slide_transition_effect_options,
-                            sound=expected_transition_sound,
                         )
                         if transition_fragment:
                             slide_xml = slide_xml.replace(
@@ -5941,18 +5743,6 @@ def create_pptx_with_native_svg(
                             mixed_animation_offset,
                             animation_rng,
                         )
-                        seq_targets = _materialize_animation_sounds(
-                            (
-                                animation_resource_root
-                                if animation_resource_root is not None
-                                else svg_files[0].parent.parent
-                            ),
-                            seq_targets,
-                            media_files_dict,
-                            rel_entries,
-                            audio_exts_used,
-                            packaged_sounds_by_source,
-                        )
                         expected_animation_targets = seq_targets
                         if mixed_count:
                             mixed_animation_offset += mixed_count
@@ -5979,12 +5769,7 @@ def create_pptx_with_native_svg(
                         cached_name = media_cache.get(cache_key)
 
                         if cached_name is None:
-                            prefix = (
-                                'audio'
-                                if f'.{ext}' in AUDIO_CONTENT_TYPES
-                                else 'image'
-                            )
-                            cached_name = f'{prefix}_{media_hash[:16]}.{ext}'
+                            cached_name = f'image_{media_hash[:16]}.{ext}'
                             media_cache[cache_key] = cached_name
                             with open(media_dir / cached_name, 'wb') as f:
                                 f.write(media_data)
@@ -6052,13 +5837,9 @@ def create_pptx_with_native_svg(
                     # Track image formats for Content_Types
                     for media_name in media_name_map.values():
                         ext = media_name.rsplit('.', 1)[-1].lower()
-                        dotted_ext = f'.{ext}'
-                        if dotted_ext in AUDIO_CONTENT_TYPES:
-                            audio_exts_used.add(dotted_ext)
-                        else:
-                            _content_type_for_extension(ext)
-                            image_exts_used.add(ext)
-                            has_any_image = True
+                        _content_type_for_extension(ext)
+                        image_exts_used.add(ext)
+                        has_any_image = True
 
                 # ---- Legacy SVG embedding mode ----
                 else:
@@ -6068,18 +5849,13 @@ def create_pptx_with_native_svg(
                         slide_transition_effect_options,
                         slide_transition_duration,
                         slide_auto_advance,
-                        slide_transition_sound_path,
-                    ) = (
-                        _slide_transition_settings(
-                            default_transition_cfg,
-                            slide_cfg,
-                            transition,
-                            transition_effect_options,
-                            transition_duration,
-                            auto_advance,
-                            transition_sound,
-                            animation_cli_overrides,
-                        )
+                    ) = _slide_transition_settings(
+                        slide_cfg,
+                        transition,
+                        transition_effect_options,
+                        transition_duration,
+                        auto_advance,
+                        animation_cli_overrides,
                     )
                     svg_filename = f'image{i}.svg'
                     png_filename = f'image{i}.png'
@@ -6166,7 +5942,6 @@ def create_pptx_with_native_svg(
                         duration=slide_transition_duration,
                         advance_on_click=True,
                         advance_after=slide_auto_advance,
-                        sound=expected_transition_sound,
                     )
                 except ValueError as exc:
                     raise RuntimeError(
@@ -6393,12 +6168,6 @@ def create_pptx_with_native_svg(
                 content_types,
                 'xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            )
-        for ext in sorted(audio_exts_used):
-            content_types = _add_default_content_type(
-                content_types,
-                ext.removeprefix('.'),
-                AUDIO_CONTENT_TYPES[ext],
             )
         for part_name, content_type in sorted(package_content_overrides.items()):
             content_types = _add_content_type_override(content_types, part_name, content_type)

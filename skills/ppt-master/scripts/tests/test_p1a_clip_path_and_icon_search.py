@@ -50,7 +50,8 @@ class ImageViewportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             slide = root / "slide.svg"
-            icon = (SCRIPTS_DIR.parent / "templates/icons/tabler-outline/bulb.svg").read_bytes()
+            icon_sync.sync_icons(root, ["tabler-outline/bulb"])
+            icon = (root / "icons/tabler-outline/bulb.svg").read_bytes()
             (root / "bulb.svg").write_bytes(icon)
             PILImage.new("RGB", (24, 24)).save(root / "bulb.png")
             content = (

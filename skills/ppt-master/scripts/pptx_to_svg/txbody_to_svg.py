@@ -1602,12 +1602,6 @@ def _clip_lines_to_bottom(
     return visible
 
 
-def _paragraph_height(p: TextParagraph) -> float:
-    """Legacy helper kept for callers that don't pre-wrap (currently unused)."""
-    lines = _wrap_paragraph_into_lines(p, float("inf"))
-    return _paragraph_height_from_lines(p, lines)
-
-
 def _emit_paragraph(
     para: TextParagraph,
     lines: list[list[TextRun]],

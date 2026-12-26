@@ -29,54 +29,17 @@ See references/executor-base.md §4 and templates/icons/README.md.
 from __future__ import annotations
 
 import argparse
-import html
 import re
-import shutil
 import sys
 from pathlib import Path
 from typing import Optional
 
 from console_encoding import configure_utf8_stdio
+from icon_library import LIBRARIES, read_icons, search_catalogs
 
 configure_utf8_stdio()
 
-_STYLISTIC_LIBRARIES = {
-    "chunk-filled",
-    "phosphor-duotone",
-    "tabler-filled",
-    "tabler-outline",
-}
-_SYNC_LIBRARIES = _STYLISTIC_LIBRARIES | {"simple-icons"}
-_GLOBAL_ICONS_DIR = Path(__file__).resolve().parent.parent / "templates" / "icons"
-_TABLER_TAGS_RE = re.compile(r"tags:\s*\[([^\]]*)\]", re.IGNORECASE)
-_TABLER_CAT_RE = re.compile(r"category:\s*([A-Za-z0-9_-]+)", re.IGNORECASE)
-_SVG_TITLE_RE = re.compile(r"<title>([^<]+)</title>", re.IGNORECASE)
-
-
-def _read_svg_header_metadata(
-    svg_path: Path,
-) -> tuple[str, tuple[str, ...], str]:
-    """Read (category, tags, title) from the first 512 bytes of one source SVG."""
-    try:
-        with open(svg_path, "rb") as handle:
-            head = handle.read(512).decode("utf-8", errors="ignore")
-    except OSError:
-        return "", (), ""
-    cat_match = _TABLER_CAT_RE.search(head)
-    category = cat_match.group(1).strip().lower() if cat_match else ""
-    tags_match = _TABLER_TAGS_RE.search(head)
-    tags = (
-        tuple(
-            token.strip().strip("\"'").lower()
-            for token in tags_match.group(1).split(",")
-            if token.strip().strip("\"'")
-        )
-        if tags_match
-        else ()
-    )
-    title_match = _SVG_TITLE_RE.search(head)
-    title = html.unescape(title_match.group(1)).strip() if title_match else ""
-    return category, tags, title
+_STYLISTIC_LIBRARIES = set(LIBRARIES) - {"simple-icons"}
 
 
 def search_icons(
@@ -84,13 +47,12 @@ def search_icons(
     *,
     library: str | None = None,
     limit: int = 20,
-    global_dir: Path = _GLOBAL_ICONS_DIR,
+    global_dir: Path | None = None,
 ) -> list[tuple[str, str]]:
     """Search bundled icons on demand from source filenames, Tabler tags, and Simple Icons titles.
 
     Returns up to ``limit`` ``(lib/stem, match_note)`` pairs ranked from exact
-    filename match down to tag/title substring match. Never reads or writes a
-    derived index file.
+    filename match down to tag/title substring match.
     """
     tokens = [
         piece.lower()
@@ -102,64 +64,16 @@ def search_icons(
         raise ValueError("search requires at least one non-empty query keyword")
     if limit <= 0:
         raise ValueError("--limit must be a positive integer")
-    if library is not None:
-        if library not in _SYNC_LIBRARIES:
-            allowed = ", ".join(sorted(_SYNC_LIBRARIES))
-            raise ValueError(
-                f"unsupported icon library {library!r}; choose from: {allowed}"
-            )
-        libraries = [library]
-    else:
-        libraries = [
-            "tabler-outline",
-            "tabler-filled",
-            "phosphor-duotone",
-            "chunk-filled",
-            "simple-icons",
-        ]
-
-    tabler_outline_dir = global_dir / "tabler-outline"
-    tabler_meta_cache: dict[str, tuple[str, tuple[str, ...]]] = {}
-
-    def tabler_meta(stem: str) -> tuple[str, tuple[str, ...]]:
-        cached = tabler_meta_cache.get(stem)
-        if cached is not None:
-            return cached
-        candidate = tabler_outline_dir / f"{stem}.svg"
-        if candidate.is_file():
-            cat, tags, _ = _read_svg_header_metadata(candidate)
-        else:
-            cat, tags = "", ()
-        tabler_meta_cache[stem] = (cat, tags)
-        return cat, tags
+    if library is not None and library not in LIBRARIES:
+        raise ValueError(f"unsupported icon library {library!r}; choose from: {sorted(LIBRARIES)}")
 
     scored: list[tuple[int, str, str, str]] = []
     full_query = "-".join(tokens)
-
-    for lib in libraries:
-        lib_dir = global_dir / lib
-        if not lib_dir.is_dir():
-            continue
-        for svg_path in sorted(lib_dir.glob("*.svg")):
-            stem = svg_path.stem
+    for lib, entries in search_catalogs([library] if library else LIBRARIES, global_dir):
+        for stem, (category, tags, title) in entries.items():
             stem_lower = stem.lower()
-            stem_parts = [p for p in stem_lower.split("-") if p]
-
-            # Fast path: check filename tokens first before opening the SVG.
-            stem_matched_all = all(tok in stem_lower for tok in tokens)
-            category = ""
-            tags: tuple[str, ...] = ()
-            title = ""
-            title_lower = ""
-
-            if not stem_matched_all:
-                if lib in {"tabler-outline", "tabler-filled"}:
-                    category, tags = tabler_meta(stem)
-                elif lib == "simple-icons":
-                    _, _, title = _read_svg_header_metadata(svg_path)
-                    title_lower = title.lower()
-                else:
-                    continue
+            stem_parts = stem_lower.split("-")
+            title_lower = title.lower()
 
             # Evaluate per-token match quality across stem, title, category, and tags.
             worst_tier = 0
@@ -214,7 +128,7 @@ def _split_name(icon_name: str) -> tuple[str, str]:
             f"icon id must use the complete library/name form: {icon_name!r}"
         )
     lib, name = icon_name.split("/", 1)
-    if lib not in _SYNC_LIBRARIES:
+    if lib not in LIBRARIES:
         raise ValueError(f"unsupported bundled icon library: {lib!r}")
     if (
         not name
@@ -227,7 +141,9 @@ def _split_name(icon_name: str) -> tuple[str, str]:
     return lib, name
 
 
-def sync_icons(project_path: Path, icon_names: list[str], global_dir: Path = _GLOBAL_ICONS_DIR) -> tuple[list[str], list[str]]:
+def sync_icons(
+    project_path: Path, icon_names: list[str], global_dir: Path | None = None,
+) -> tuple[list[str], list[str]]:
     """Copy each `lib/name` from the global library into `<project>/icons/`.
 
     Returns (copied, missing). A name already present in the project (e.g. a
@@ -238,17 +154,17 @@ def sync_icons(project_path: Path, icon_names: list[str], global_dir: Path = _GL
     missing: list[str] = []
 
     for raw in icon_names:
-        lib, name = _split_name(raw)
-        src = global_dir / lib / f"{name}.svg"
-        dst = project_icons / lib / f"{name}.svg"
-        if src.is_file():
+        _split_name(raw)
+    for icon_id, data in read_icons(icon_names, global_dir):
+        dst = project_icons / f"{icon_id}.svg"
+        if data is not None:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-            copied.append(f"{lib}/{name}")
+            dst.write_bytes(data)
+            copied.append(icon_id)
         elif dst.is_file():
-            copied.append(f"{lib}/{name} (already in project)")
+            copied.append(f"{icon_id} (already in project)")
         else:
-            missing.append(f"{lib}/{name}")
+            missing.append(icon_id)
 
     return copied, missing
 
@@ -282,7 +198,7 @@ def build_search_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--library",
         "-l",
-        choices=sorted(_SYNC_LIBRARIES),
+        choices=sorted(LIBRARIES),
         default=None,
         help="Restrict search to one bundled library",
     )

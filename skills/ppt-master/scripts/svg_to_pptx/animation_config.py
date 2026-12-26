@@ -7,7 +7,7 @@ import math
 import re
 import statistics
 from dataclasses import dataclass
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
@@ -27,7 +27,6 @@ from pptx_animations import (
     normalize_animation_effect_request,
     normalize_animation_trigger,
 )
-from pptx_sounds import AUDIO_CONTENT_TYPES, validate_sound_payload
 from pptx_transitions import (
     normalize_transition_effect,
     normalize_transition_effect_request,
@@ -59,7 +58,6 @@ _GROUP_EFFECT_FIELDS = frozenset({
     'trigger_shape',
     *ANIMATION_TIMING_OPTION_FIELDS,
     'after_effect',
-    'sound',
 })
 _CHROME_ID_TOKENS = frozenset({
     'background', 'bg',
@@ -549,7 +547,6 @@ def _animation_parameter_errors(
     label: str,
     *,
     inherited_effect: object,
-    sound_is_path: bool = True,
 ) -> list[str]:
     """Validate PowerPoint effect/timing parameters shared by all scopes."""
     errors: list[str] = []
@@ -681,18 +678,6 @@ def _animation_parameter_errors(
                 'with type "dim"'
             )
 
-    if 'sound' in value:
-        sound = value['sound']
-        if sound_is_path and (
-            not isinstance(sound, str) or not sound.strip()
-        ):
-            errors.append(
-                f'animations.json {label} sound must be a non-empty path string'
-            )
-        elif sound_is_path and Path(sound).suffix.lower() not in AUDIO_CONTENT_TYPES:
-            errors.append(
-                f'animations.json {label} sound must use .m4a, .mp3, or .wav'
-            )
     return errors
 
 
@@ -780,7 +765,6 @@ def _transition_scope_errors(
             'effect_options',
             'duration',
             'auto_advance',
-            'sound',
         }),
         f'{label} transition',
     )
@@ -816,24 +800,6 @@ def _transition_scope_errors(
             )
         except ValueError as exc:
             errors.append(str(exc))
-    if 'sound' in transition:
-        sound = transition['sound']
-        if sound is None:
-            return errors
-        if not isinstance(sound, str) or not sound.strip():
-            errors.append(
-                f'animations.json {label} transition sound must be a '
-                'non-empty project-relative .wav path or null'
-            )
-        elif Path(sound).is_absolute() or PureWindowsPath(sound).drive:
-            errors.append(
-                f'animations.json {label} transition sound must be '
-                f'project-relative: {sound!r}'
-            )
-        elif Path(sound).suffix.lower() != '.wav':
-            errors.append(
-                f'animations.json {label} transition sound must use .wav'
-            )
     return errors
 
 
@@ -1130,7 +1096,6 @@ def _animation_scope_errors(scope: dict[str, Any], label: str) -> list[str]:
             'trigger',
             *ANIMATION_TIMING_OPTION_FIELDS,
             'after_effect',
-            'sound',
         }),
         f'{label} animation',
     )
@@ -1421,7 +1386,6 @@ def _resolved_animation_parameter_errors(config: dict[str, Any]) -> list[str]:
                         'duration',
                         *ANIMATION_TIMING_OPTION_FIELDS,
                         'after_effect',
-                        'sound',
                     )
                     if field in slide_animation
                 }
@@ -1442,163 +1406,6 @@ def _resolved_animation_parameter_errors(config: dict[str, Any]) -> list[str]:
                 )
                 if error:
                     errors.append(error)
-    return errors
-
-
-def _declared_animation_sounds(
-    config: dict[str, Any],
-) -> tuple[tuple[str, object], ...]:
-    """Return explicitly declared sidecar sound values with scope labels."""
-    sounds: list[tuple[str, object]] = []
-    defaults = config.get('defaults', {})
-    if isinstance(defaults, dict):
-        animation = defaults.get('animation', {})
-        if isinstance(animation, dict) and 'sound' in animation:
-            sounds.append(('defaults animation', animation['sound']))
-
-    slides = config.get('slides', {})
-    if not isinstance(slides, dict):
-        return tuple(sounds)
-    for slide_name, slide_cfg in slides.items():
-        if not isinstance(slide_cfg, dict):
-            continue
-        animation = slide_cfg.get('animation', {})
-        if isinstance(animation, dict) and 'sound' in animation:
-            sounds.append((f'slide "{slide_name}" animation', animation['sound']))
-        groups = slide_cfg.get('groups', {})
-        if not isinstance(groups, dict):
-            continue
-        for group_id, group_cfg in groups.items():
-            if not isinstance(group_cfg, dict):
-                continue
-            path = (
-                f'slides[{json.dumps(str(slide_name), ensure_ascii=False)}]'
-                f'.groups[{json.dumps(str(group_id), ensure_ascii=False)}]'
-            )
-            try:
-                effect_entries = animation_group_effect_entries(
-                    group_cfg,
-                    path=path,
-                )
-            except ValueError:
-                continue
-            for effect_path, effect_cfg in effect_entries:
-                if 'sound' in effect_cfg:
-                    sounds.append((effect_path, effect_cfg['sound']))
-    return tuple(sounds)
-
-
-def _sound_payload_errors(path: Path, label: str) -> list[str]:
-    try:
-        validate_sound_payload(path.read_bytes(), path.suffix)
-    except (OSError, ValueError) as exc:
-        return [f'animations.json {label} invalid sound {path}: {exc}']
-    return []
-
-
-def _animation_sound_path_errors(
-    project_path: Path,
-    config: dict[str, Any],
-) -> list[str]:
-    """Validate declared animation sound files against the project root."""
-    errors: list[str] = []
-    project_root = project_path.resolve()
-    for label, raw_sound in _declared_animation_sounds(config):
-        if not isinstance(raw_sound, str) or not raw_sound.strip():
-            continue
-        sound_path = Path(raw_sound)
-        if sound_path.suffix.lower() not in AUDIO_CONTENT_TYPES:
-            errors.append(
-                f'animations.json {label} sound must use .m4a, .mp3, or .wav'
-            )
-            continue
-        if not sound_path.is_absolute():
-            sound_path = project_root / sound_path
-        sound_path = sound_path.resolve()
-        if not sound_path.exists():
-            errors.append(
-                f'animations.json {label} sound file not found: {sound_path}'
-            )
-        elif not sound_path.is_file():
-            errors.append(
-                f'animations.json {label} sound path is not a regular file: '
-                f'{sound_path}'
-            )
-        else:
-            errors.extend(_sound_payload_errors(sound_path, label))
-    return errors
-
-
-def _declared_transition_sounds(
-    config: dict[str, Any],
-) -> tuple[tuple[str, object], ...]:
-    """Return explicitly declared non-null transition sound values."""
-    sounds: list[tuple[str, object]] = []
-    defaults = config.get('defaults', {})
-    if isinstance(defaults, dict):
-        transition = defaults.get('transition', {})
-        if (
-            isinstance(transition, dict)
-            and transition.get('sound') is not None
-        ):
-            sounds.append(('defaults transition', transition['sound']))
-
-    slides = config.get('slides', {})
-    if not isinstance(slides, dict):
-        return tuple(sounds)
-    for slide_name, slide_cfg in slides.items():
-        if not isinstance(slide_cfg, dict):
-            continue
-        transition = slide_cfg.get('transition', {})
-        if (
-            isinstance(transition, dict)
-            and transition.get('sound') is not None
-        ):
-            sounds.append(
-                (f'slide "{slide_name}" transition', transition['sound'])
-            )
-    return tuple(sounds)
-
-
-def _transition_sound_path_errors(
-    project_path: Path,
-    config: dict[str, Any],
-) -> list[str]:
-    """Validate transition sounds as project-contained WAV files."""
-    errors: list[str] = []
-    project_root = project_path.resolve()
-    for label, raw_sound in _declared_transition_sounds(config):
-        if not isinstance(raw_sound, str) or not raw_sound.strip():
-            continue
-        sound_path = Path(raw_sound)
-        if sound_path.is_absolute() or PureWindowsPath(raw_sound).drive:
-            errors.append(
-                f'animations.json {label} sound must be project-relative: '
-                f'{raw_sound!r}'
-            )
-            continue
-        if sound_path.suffix.lower() != '.wav':
-            continue
-        resolved_path = (project_root / sound_path).resolve()
-        try:
-            resolved_path.relative_to(project_root)
-        except ValueError:
-            errors.append(
-                f'animations.json {label} sound escapes the project root: '
-                f'{raw_sound!r}'
-            )
-            continue
-        if not resolved_path.exists():
-            errors.append(
-                f'animations.json {label} sound file not found: {resolved_path}'
-            )
-        elif not resolved_path.is_file():
-            errors.append(
-                f'animations.json {label} sound path is not a regular file: '
-                f'{resolved_path}'
-            )
-        else:
-            errors.extend(_sound_payload_errors(resolved_path, label))
     return errors
 
 
@@ -1634,17 +1441,15 @@ def validate_animation_config(
 
     Fatal field/type/value checks are owned by
     :func:`validate_animation_config_errors`. Anonymous groups are warnings;
-    references to invalid sound files, missing slides/groups, and structural
-    targets are fatal at export call sites. Slides omitted from a sparse
-    sidecar inherit defaults.
+    references to missing slides/groups and structural targets are fatal at
+    export call sites. Slides omitted from a sparse sidecar inherit defaults.
     """
     if config is None:
         config = load_animation_config(project_path, config_path)
     if not config:
         return []
 
-    warnings = _animation_sound_path_errors(project_path, config)
-    warnings.extend(_transition_sound_path_errors(project_path, config))
+    warnings: list[str] = []
     targets_by_slide, anonymous_groups = scan_project_targets(
         project_path,
         svg_files=svg_files,
@@ -1918,7 +1723,6 @@ def build_scaffold(project_path: Path, *, auto_plan: bool = False) -> dict[str, 
     transition_defaults = {
         'effect': 'fade',
         'duration': 0.4,
-        'sound': None,
     }
     animation_defaults = {
         'effect': 'none',

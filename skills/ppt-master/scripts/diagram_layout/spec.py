@@ -20,12 +20,11 @@ import math
 import re
 from collections import deque
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import NamedTuple
 
 from compact_svg_styles import is_canonical_presentation_value
+from icon_library import bundled_icon_ids
 from pptx_shapes import OOXML_COORDINATE_MAX
-from svg_finalize.embed_icons import resolve_icon_path
 from svg_to_pptx.canvas_contract import PPTX_SLIDE_EMU_MAX
 from svg_to_pptx.drawingml.utils import EMU_PER_PX, font_px_to_hpt, px_to_emu
 
@@ -51,7 +50,6 @@ SIZINGS = ("content", "equal")
 PRESETS = ("chevron", "homePlate")
 MAX_PAGE_PX = PPTX_SLIDE_EMU_MAX / EMU_PER_PX
 _MAX_PX = OOXML_COORDINATE_MAX / EMU_PER_PX
-_ICONS = Path(__file__).resolve().parents[2] / "templates" / "icons"
 _XML_INVALID_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 Edge = tuple[str, str]
 
@@ -296,10 +294,8 @@ def _node(raw, index, spec, default_style):
     if (style in RICH_STYLES and style != "underline" and not ("icon" in raw or "badge" in raw)
             and not structural and spec.kind != "pyramid"):
         values["badge"] = f"{index + 1:02d}"
-    if "icon" in raw:
-        icon, _ = resolve_icon_path(raw["icon"], _ICONS)
-        if not icon.is_file():
-            raise ValueError(f"{path}: unknown bundled icon {raw['icon']!r}")
+    if "icon" in raw and raw["icon"] not in bundled_icon_ids():
+        raise ValueError(f"{path}: unknown bundled icon {raw['icon']!r}")
     if raw.get("icon", "").startswith("tabler-outline/"):
         values["stroke_width"] = _icon_stroke_width(
             raw.get("stroke_width", theme.icon_stroke_width), path + ".stroke_width"
