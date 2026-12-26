@@ -67,7 +67,7 @@ from svg_to_pptx.use_expander import (
     UseExpansionError,
     expand_local_use_references_in_file,
 )
-from svg_xml import reject_component_stubs
+from svg_xml import reject_fragment_stubs
 
 
 class FlattenTextResult(Enum):
@@ -385,7 +385,7 @@ def finalize_project(
             slide_presets = {}
             for svg_file in candidate_dir.glob('*.svg'):
                 root = _read_svg(svg_file)
-                reject_component_stubs(root, source=svg_file.name)
+                reject_fragment_stubs(root, source=svg_file.name)
                 reject_preset_shorthands(root, source=svg_file.name)
                 slide_presets[svg_file] = preset_markers(root)
             candidate_ready = _process_candidate_directory(
@@ -429,7 +429,8 @@ def finalize_project(
         safe_print("[OK] Done!")
         print()
         print("Next steps:")
-        print(f"  python3 scripts/svg_to_pptx.py \"{project_dir}\"")
+        svg_to_pptx_script = Path(__file__).resolve().parent / "svg_to_pptx.py"
+        print(f"  python3 \"{svg_to_pptx_script}\" \"{project_dir}\"")
 
     return True
 

@@ -12,7 +12,7 @@ Rendering-neutral compiler hints used only where ordinary SVG cannot express Pow
 | `data-pptx-placeholder` | Direct child `<g id>` of root | Declare reusable Layout slot (visible content stays Slide-local) |
 | `data-pptx-role` | Static framing element | Package/page-number/animation framing not owned by a specialized marker |
 
-**Hard rule — route boundary**: flat routes (free design, brand-only, `template_reuse_scope: style`) set `data-pptx-page-role` on `<svg>` and omit all Master/Layout/layer/placeholder markers. Structured routes (Default `mirror|layout`, or Quick with an installed Layout/Deck structure owner) declare Master/Layout before drawing and omit `data-pptx-page-role`; export compiles that contract literally and never infers structure.
+**Hard rule — route boundary**: flat routes (free design, brand-only, `template_reuse_scope: style`) set `data-pptx-page-role` on `<svg>` and omit all Master/Layout/layer/placeholder markers. Structured routes (Guided Mode `mirror|layout`, or Quick Mode with an installed Layout/Deck structure owner) declare Master/Layout before drawing and omit `data-pptx-page-role`; export compiles that contract literally and never infers structure.
 
 **Hard rule — specialized metadata wins**: never duplicate Master/Layout/placeholder markers, `data-pptx-replace-with` (native Chart/Table/Formula), or shape metadata ([`shared-standards-core.md`](./shared-standards-core.md) §§1.4–1.5) with `data-pptx-role`.
 
@@ -53,6 +53,4 @@ A carrier-bound slot holds one compatible `data-pptx-carrier="true"` child; `dat
 
 Use `data-pptx-role` only for static framing not covered above: `background`, `decoration` (excluded from auto-entrance animation), `header`, `footer`, `logo`, `watermark`, `chrome`, or `page-number` (when no `slide-number` slot exists). On flat pages, direct root background/scrim/free-floating decorative primitives with a unique `id` may carry `data-pptx-role` without wrapping in `<g>` (if wrapped in `<g>`, declare `data-pptx-bounds`). Never tag titles, body copy, cards, KPIs, diagrams, charts, icons, or content images with `data-pptx-role`.
 
-## 5. Validation and Migration
-
-Structured validation rejects missing/lock-mismatched root identity, ordinary Master/Layout `<g>`, nested structure markers, missing/stale IDs, conflicting shared atoms/keys, invalid slot bounds/carriers, or non-`object` proxy bindings. Legacy metadata stays rejected per [`pptx-structure-interface.md`](./pptx-structure-interface.md) §3; export never migrates structure.
+Legacy structured metadata stays rejected per [`pptx-structure-interface.md`](./pptx-structure-interface.md) §3; export never migrates structure.

@@ -73,19 +73,28 @@ python -c "import pptx; import fitz; print('All core dependencies OK')"
 
 ## 步骤 5 — 跑一个最小示例
 
-在支持 Agent 的 AI 工具（Claude Code、Codex、Cursor、VS Code agent 等）中打开 `ppt-master` 目录，在聊天面板输入：
+前四步已经装好了 Python 环境与项目文件，接下来需要让 AI Agent 访问这个项目文件夹：
+
+1. **在支持 Agent 的 AI 工具中打开/添加工作目录**（Claude Code、Codex、Cursor、VS Code agent、DeepSeek Harness / DSH 等具备本地文件读写和命令执行能力的工具均可）：
+   - IDE / 桌面端工具：通过 **打开文件夹（Open Folder）** 或 **添加工作区（Add Workspace）** 选中刚才下载的 `ppt-master` 文件夹；
+   - CLI 工具：在终端先 `cd` 到该目录再启动。
+   - **确认选对了目录层**：打开的文件夹里应该能直接看到 `AGENTS.md`、`requirements.txt` 和 `skills` 文件夹（如果下载 ZIP 解压出了嵌套目录如 `ppt-master\ppt-master-main\`，请选中里面真正包含 `AGENTS.md` 的那一层）。
+
+2. **新建对话，手动调用 `ppt-master` 并发送测试提示词**。如果工具没有技能选择器，请明确要求读取并遵循 `skills/ppt-master/SKILL.md`。
 
 ```
-请读取 skills/ppt-master/SKILL.md 并按它执行。用快速模式把这三步做成 3 页测试 PPT：安装 Python、打开工作目录、导出 PPTX。
+请使用 ppt-master 生成一份“Hello World”测试文稿，包含封面、内容页和封底。
 ```
 
-这里显式要求**快速生成**是关键：AI 会跳过策略师分析和设计确认的来回，直接创作并导出。默认流程会先跟你确认设计规范——做正式 deck 时需要，但只是验证环境能不能跑通时太慢。完整说明 → [快速模式](./getting-started.md#快速模式)。
+请使用安装过依赖的 Python 解释器。桌面与 Web Agent 的配置见[常见问题](./faq.md#q-怎么在-deepseek-harnessdsh这类桌面--web-agent-工具里使用-ppt-master)。
+
+默认使用[快速模式](./getting-started.md#快速模式)，直接创作并导出。若想体验[常规模式](./getting-started.md#常规模式)，可以要求先审阅大纲或选择模板。
 
 跑完后应看到：
 
 - `exports/` 下出现由项目转换器从 `svg_output/` 生成的原生 DrawingML `.pptx`，并能在 PowerPoint 中打开、逐元素编辑。
 
-这一项满足 → **搞定了。** 注意快速生成会跳过 `finalize_svg.py`，因此不会生成 `svg_final/` 预览目录；默认流程才会生成，其中是可直接打开的自包含视觉预览 SVG，也可作为 SVG 图片手动插入 PowerPoint，但手工“转换为形状”不在支持范围。
+文件能打开就说明**验证成功**。快速模式跳过 `finalize_svg.py`。只有常规模式会单独生成 `svg_final/` 预览，可将预览作为 SVG 图片手动插入 PowerPoint。手工“转换为形状”不在支持范围。
 
 ---
 
@@ -167,7 +176,16 @@ python -c "import sys, sysconfig; print(sys.version); print(sysconfig.get_platfo
 
 ### `ModuleNotFoundError`
 
-`pip` 装到了另一个 Python 环境。用 `python -m pip install -r requirements.txt` 确保对应同一个。
+常见有两种原因：
+
+- **PowerShell 里 `pip` 与 `python` 不是同一个环境**：改用 `python -m pip install -r requirements.txt` 确保装到同一个解释器。
+- **步骤 4 在 PowerShell 通过，但 AI 工具里运行时仍报缺包**：部分桌面端 Agent（如 DSH Desktop）自带独立 Python，与你步骤 3 安装依赖的 Python 不是同一个。先在通过步骤 4 的 PowerShell 里查出解释器绝对路径：
+
+  ```powershell
+  python -c "import sys; print(sys.executable)"
+  ```
+
+  然后在对话里告诉 AI：`运行 PPT Master 脚本时请统一使用这个 Python 解释器：<粘贴输出的 python.exe 完整路径>`。
 
 ### `import fitz` 失败
 

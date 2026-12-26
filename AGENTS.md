@@ -2,17 +2,17 @@
 
 Project entry point for AI agents in this repository.
 
-**You MUST read [`skills/ppt-master/SKILL.md`](skills/ppt-master/SKILL.md) before any PPT task or repo modification.** It points to [`skills/ppt-master/workflows/routing.md`](skills/ppt-master/workflows/routing.md) for Generate PPTX profile selection. The selected runtime owns its steps, gates, and commands.
+**You MUST read [`skills/ppt-master/SKILL.md`](skills/ppt-master/SKILL.md) before any PPT task or repo modification.** It owns global execution discipline and points to [`skills/ppt-master/workflows/routing.md`](skills/ppt-master/workflows/routing.md) for Generate PPTX profile selection. The selected runtime owns its steps, gates, and commands.
 
 **Repository execution anchor**: resolve the absolute repository root from this file's path and retain the absolute `skills/ppt-master` root before the first command. Paths here are repository-relative notation only; expand them through those absolute roots, retain the absolute project path returned by initialization, and never `cd skills/ppt-master` or `cd projects/...`. Keep stderr separate when parsing machine-readable stdout (never `2>&1` upstream of a JSON/XML parser). Invoke each tool once per concrete argument set; never encode flags in scalar shell strings, batch through a shell loop, or add a downstream parser when the tool prints a compact summary.
 
 ## Project Overview
 
-PPT Master turns source material into natively editable DrawingML PPTX.
+PPT Master turns source material into new, natively editable DrawingML PPTX.
 
-- **Generate PPTX**: Default ([`generate-pptx.md`](skills/ppt-master/workflows/generate-pptx.md), Strategist → Image_Generator → Executor) or self-contained Quick ([`quick-generate.md`](skills/ppt-master/workflows/profiles/quick-generate.md), no strategy/confirmation/spec/lock). Strict 1:1 [`beautify-pptx`](skills/ppt-master/workflows/profiles/beautify-pptx.md) selects Default or explicit Quick; [`image-to-pptx`](skills/ppt-master/workflows/profiles/image-to-pptx.md) is Quick-only on a vision host.
-- **Explicit OCR mode**: see [`routing.md` §1](skills/ppt-master/workflows/routing.md#1-runtime-selection).
-- **SVG authoring references (Default and Quick)**: always-on SVG contract in [`shared-standards-core.md`](skills/ppt-master/references/shared-standards-core.md); canvas sizes in [`canvas-formats.md`](skills/ppt-master/references/canvas-formats.md); bundled icons in [`templates/icons/README.md`](skills/ppt-master/templates/icons/README.md); tool flags and pipeline reference in [`svg-pipeline.md`](skills/ppt-master/scripts/docs/svg-pipeline.md). Default and Quick Generate load the full 20-file universal Executor bundle upfront per [`executor-base.md`](skills/ppt-master/references/executor-base.md); structured-template modules (`executor-structured.md`, `pptx-structure-interface.md`), confirmed catalog leaves, and supporting stages load conditionally.
+- **Generate PPTX**: [Quick Mode](skills/ppt-master/workflows/profiles/quick-generate.md) (default, one-pass authoring, auto-derived themes) or [Guided Mode](skills/ppt-master/workflows/generate-pptx.md) (opt-in, two-stage confirmation, deterministic `compile-lock`). Both verify a draft before publishing. [Beautify](skills/ppt-master/workflows/profiles/beautify-pptx.md) rebuilds a deck with frozen text, count, and order. [Image to PPTX](skills/ppt-master/workflows/profiles/image-to-pptx.md) reconstructs raster pages in Quick Mode on a vision host. [Explicit OCR mode](skills/ppt-master/workflows/profiles/ocr-generate.md) uses a separate local `jchocr` runtime.
+- **Existing decks and templates**: apply existing compatible template workspaces or inspect raw PPTXs as one-off references. See [`routing.md`](skills/ppt-master/workflows/routing.md) for supported source uses and output boundaries.
+- **Core authoring references**: compact [`executor-base.md`](skills/ppt-master/references/executor-base.md), preset-shape/chart/table vocabularies, [`icons/README.md`](skills/ppt-master/templates/icons/README.md), and `svg_slide.py describe` before P01 in Quick and Guided Mode. [`shared-standards-core.md`](skills/ppt-master/references/shared-standards-core.md), structured-template and notes references, [`canvas-formats.md`](skills/ppt-master/references/canvas-formats.md), and standalone CLI docs load on demand.
 
 ## Required Conventions
 

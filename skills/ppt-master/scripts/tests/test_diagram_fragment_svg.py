@@ -416,7 +416,8 @@ class DiagramFragmentTests(unittest.TestCase):
         return root, summary
 
     def _export(self, *fragments: ET.Element, host_attrs: str = "", facets: int = 0,
-                view_box: str = "0 0 1280 720") -> ET.Element:
+                view_box: str = "0 0 1280 720", expected_panel_gap: float | None = None,
+                expected_readability: str | None = None) -> ET.Element:
         body = "".join(ET.tostring(el, encoding="unicode") for el in fragments)
         slide = self.project / "svg_output/01_flow.svg"
         slide.write_text(
@@ -426,7 +427,14 @@ class DiagramFragmentTests(unittest.TestCase):
         )
         result = SVGQualityChecker(quick_generate=True, canonical_authoring=True).check_file(str(slide))
         self.assertEqual(result["errors"], [])
-        self.assertEqual(result["warnings"], [])
+        # Preserve the measured type sizes of fixtures that exercise tight geometry and wrapping.
+        expected_rules = [expected_readability] if expected_readability else []
+        if expected_panel_gap is not None:
+            # These dense fixtures exercise card borders and native shape recovery.
+            finding, = [item for item in result["diagnostics"] if item["rule"] == "crowded_sibling_panels"]
+            self.assertEqual(finding["metrics"]["gap_px"], expected_panel_gap)
+            expected_rules.append("crowded_sibling_panels")
+        self.assertCountEqual([item["rule"] for item in result["diagnostics"]], expected_rules, result["warnings"])
         expected = [el for f in fragments for el in f.findall("./g[@data-pptx-object='connector']")]
         arrows = sum(edge.find("path[@marker-end]") is not None for edge in expected)
         self.assertEqual(result["info"]["carrier_receipt"]["geometry"]["marker_uses"]["end"], arrows)
@@ -593,6 +601,50 @@ class DiagramFragmentTests(unittest.TestCase):
                 self.assertEqual(diagnostic["frame"], spec["frame"])
                 self.assertIn("frame", diagnostic["issues"][0]["message"])
 
+    def test_describe_multiple_preserves_single_schemas(self) -> None:
+        catalog = json.loads(_invoke("describe")[1])
+        expected = {}
+        for kind in ("sequence", "hierarchy"):
+            schema = {k: v for k, v in catalog.items() if k not in diagram_fragment_svg.INPUTS or k == kind}
+            single = json.dumps(schema, ensure_ascii=False, separators=(",", ":")) + "\n"
+            self.assertEqual(_invoke("describe", kind), (0, single, ""))
+            expected[kind] = schema
+        code, out, err = _invoke("describe", *expected)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(json.loads(out), {"items": expected})
+
+    def test_describe_unknown_kind_never_prints_partial_schemas(self) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as caught:
+            diagram_fragment_svg.main(["describe", "sequence", "unknown_kind"])
+        self.assertEqual((caught.exception.code, out.getvalue()), (2, ""))
+        self.assertIn("unknown_kind", err.getvalue())
+
+    def test_object_frame_preserves_geometry_and_retry_size(self) -> None:
+        frame = dict(height=477, x=60, width=760, y=157)
+        args = ("render", "--input", "-", "--json-summary")
+        expected = _invoke(*args, stdin=json.dumps(_spec(frame=[60, 157, 760, 477])))
+        self.assertEqual(expected[0], 0, expected[2])
+        self.assertEqual(_invoke(*args, stdin=json.dumps(_spec(frame=frame))), expected)
+
+        tiny = dict(frame, width=20, height=10)
+        error = self._error(_spec(frame=tiny))
+        self.assertEqual(error["frame"], tiny)
+        self.assertEqual(error["min_required"], self._error(_spec(frame=[60, 157, 20, 10]))["min_required"])
+        tiny.update(error["min_required"])
+        code, _, err = _invoke("render", "--input", "-", "--check-only", stdin=json.dumps(_spec(frame=tiny)))
+        self.assertEqual((code, err), (0, ""))
+
+    def test_invalid_object_frames_are_rejected(self) -> None:
+        valid = dict(x=60, y=157, width=760, height=477)
+        for frame in (
+            dict(valid, extra=3), dict(x=60, y=157, height=477), dict(valid, width=0),
+            dict(valid, height=-1), dict(valid, x=False), dict(valid, y="157"),
+            dict(valid, width=True), dict(valid, x=math.nan), dict(valid, y=math.inf),
+        ):
+            with self.subTest(frame=frame):
+                self._error(_spec(frame=frame))
+
     def test_describe_file_stdin_check_only_and_repeatability(self) -> None:
         all_kinds = ("sequence", "hierarchy", "swimlane", "cycle", "quadrant", "pyramid", "compare",
                      "grid", "columns", "relation", "wordcloud")
@@ -653,6 +705,19 @@ class DiagramFragmentTests(unittest.TestCase):
         self.assertEqual([[p.findtext("a:r/a:t", namespaces=NS) for p in body.findall("a:p", NS)]
                           for body in bodies], [hard.splitlines(), [soft]])
         self.assertFalse(any(body.findall(".//a:br", NS) for body in bodies))
+
+    def test_reflow_restores_only_consumed_label_spaces(self) -> None:
+        labels = ["系统集成方案页面主标题 Wi-Fi", "系统集成方案页面主标题Wi-Fi"]
+        spec = _spec(sizing="equal", direction="vertical", frame=[40, 40, 270, 450],
+                     nodes=[dict(id=key, body=value) for key, value in zip("ab", labels)])
+        root, _ = self._render(spec)
+        spans = root.findall(".//text/tspan")
+        self.assertEqual([s.get("data-paragraph-join-space") for s in spans], ["1", "0"])
+        self._export(root)
+        slide = self.project / "svg_output/01_flow.svg"
+        xml, *_ = convert_svg_to_slide_shapes(slide, resource_root=self.project, text_flow="reflow")
+        bodies = ET.fromstring(xml).findall(".//p:txBody", NS)
+        self.assertEqual(["".join(t.text for t in b.findall(".//a:t", NS)) for b in bodies], labels)
 
     def test_vertical_measures_each_height(self) -> None:
         root, summary = self._render(_spec(direction="vertical", connector="line"))
@@ -756,6 +821,27 @@ class DiagramFragmentTests(unittest.TestCase):
         self.assertEqual(len(xml.findall(".//a:stCxn[@idx='3']", NS)), 3)
         self.assertEqual(len(xml.findall(".//a:endCxn[@idx='1']", NS)), 3)
         self.assertEqual(len(xml.findall(".//p:cxnSp/p:spPr/a:prstGeom[@prst='straightConnector1']", NS)), 1)
+
+    def test_preset_layout_options_preflight_and_render_the_same_nodes(self) -> None:
+        nodes = [{"id": name, "title": name.title()} for name in ("plan", "build", "review")]
+        for options, preset in (
+            ({"kind": "pyramid"}, "trapezoid"),
+            ({"kind": "sequence", "variant": "funnel"}, "trapezoid"),
+            ({"kind": "sequence", "variant": "ribbon-overlap"}, "parallelogram"),
+            ({"kind": "cycle", "variant": "segmented-ring"}, "blockArc"),
+            ({"kind": "cycle", "variant": "circle-arrows"}, "blockArc"),
+            ({"kind": "sequence", "direction": "horizontal", "item_style": "chevron", "connector": "interlock"},
+             "chevron"),
+            ({"kind": "sequence", "direction": "horizontal", "item_style": "homePlate", "connector": "interlock"},
+             "homePlate"),
+        ):
+            with self.subTest(options=options):
+                spec = _spec(nodes=nodes, **options)
+                code, out, err = _invoke("render", "--input", "-", "--check-only", stdin=json.dumps(spec))
+                self.assertEqual(code, 0, err)
+                root, summary = self._render(spec)
+                self.assertEqual(summary, json.loads(out))
+                self.assertEqual(len(root.findall(f".//g[@data-pptx-prst='{preset}']")), len(nodes))
 
     def test_presets_keep_even_seams_through_native_export(self) -> None:
         for style in ("chevron", "homePlate"):
@@ -1109,6 +1195,42 @@ class DiagramFragmentTests(unittest.TestCase):
                 xml = self._export(root)
                 self.assertEqual(len(xml.findall(f".//a:prstGeom[@prst='{style}']", NS)), 6)
 
+    def test_swimlane_reflow_uses_inner_width_and_reserves_pill_caps(self) -> None:
+        spec = _swimlane(item_style="left-accent", edges=[["w", "x"], ["y", "z"]])
+        spec["nodes"][-1]["lane"] = "b"
+        spec["nodes"][0]["body"] = "中微：射频/匹配器/RPS/高压\n拓荆：RPS · 华创：CVD/PVD"
+        spec["nodes"][2].update(item_style="pill", body="2025-09 大连厂切换后继续服务\nSK 海力士大连厂，沉淀工况")
+        root, summary = self._render(spec)
+        preserve = self._export(root)
+        slide = self.project / "svg_output/01_flow.svg"
+        xml, *_ = convert_svg_to_slide_shapes(slide, resource_root=self.project, text_flow="reflow")
+        reflow = ET.fromstring(xml)
+        for index in (0, 2):
+            node = spec["nodes"][index]
+            x, _, w, h = _boxes(summary)[node["id"]]
+            title, body = root.findall(f".//g[@id='flow--node-{index + 1}']/text")
+            self.assertIsNone(title.get("data-pptx-reflow-width"))
+            width = float(body.attrib["data-pptx-reflow-width"])
+            if index == 0:
+                self.assertAlmostEqual(width, w - 2 * spec["theme"]["body_size"], delta=0.01)
+            else:
+                self.assertLessEqual(width, w - h)
+            for page in (preserve, reflow):
+                shape, = [sp for sp in page.findall(".//p:sp", NS) if sp.findtext(".//a:t", namespaces=NS) == body.text]
+                self.assertEqual([t.text for t in shape.findall(".//a:t", NS)], node["body"].splitlines())
+                frame = shape.find("p:spPr/a:xfrm", NS)
+                cx = int(frame.find("a:ext", NS).get("cx")) / EMU_PER_PX
+                if page is preserve:
+                    self.assertLess(cx, width)
+                    self.assertIsNotNone(shape.find(".//a:bodyPr[@wrap='none']/a:spAutoFit", NS))
+                    self.assertIsNotNone(shape.find(".//a:br", NS))
+                else:
+                    self.assertAlmostEqual(cx, width, delta=0.001)
+                    left = int(frame.find("a:off", NS).get("x")) / EMU_PER_PX
+                    self.assertAlmostEqual(left, x + (w - width) / 2, delta=0.01)
+                    self.assertIsNotNone(shape.find(".//a:bodyPr[@wrap='square']/a:noAutofit", NS))
+                    self.assertEqual(len(shape.findall(".//a:p", NS)), 2)
+
     def test_swimlane_native_handoffs_follow_longest_path_in_both_directions(self) -> None:
         for direction in ("horizontal", "vertical"):
             with self.subTest(direction=direction):
@@ -1369,7 +1491,8 @@ class DiagramFragmentTests(unittest.TestCase):
         root, _ = self._render(spec)
         for block in root.iter("text"):
             self.assertNotIn("•", [line.strip() for line in block.itertext()])
-        self.assertEqual(len(self._export(root).findall(".//a:buChar", NS)), 8)
+        xml = self._export(root)
+        self.assertEqual(len(xml.findall(".//a:buChar", NS)), 8)
 
     def test_shared_pyramid_taper_is_collinear_in_native_drawingml(self) -> None:
         for direction, mode, apex in (("up", "side", "flat"), ("down", "inside", "flat"),
@@ -2123,7 +2246,7 @@ class DiagramFragmentTests(unittest.TestCase):
                 root, _ = self._render(_spec(nodes=nodes, variant=variant))
                 ids = [e.get("id") for e in root.iter() if e.get("id")]
                 self.assertEqual(len(ids), len(set(ids)))
-                xml = self._export(root)
+                xml = self._export(root, expected_panel_gap=8.49 if variant == "stairs-front" else None)
                 self.assertEqual(len(_native_shapes(xml, "blockArc")), 1 + int(variant == "color-snake"))
                 self.assertGreaterEqual(len(_native_shapes(xml, "roundRect")), 6)
 
@@ -2463,6 +2586,7 @@ class DiagramFragmentTests(unittest.TestCase):
             ("swimlane", None, "team handoffs", "泳道"),
             ("pyramid", None, "tiers", "金字塔"),
             ("quadrant", "grid", "quadrants", "象限"),
+            ("quadrant", "grid", "matrix", "矩阵"),
             ("cycle", "circle-arrows", "feedback loop", "循环"),
         )
         for kind, variant, english, chinese in cases:
@@ -2573,7 +2697,8 @@ class DiagramFragmentTests(unittest.TestCase):
                      nodes=[dict(id="a", title="甲乙\n丙丁戊", body="甲\n乙丙\n丁戊"), dict(id="b", title="完")])
         spec["theme"].update(title_size=32, body_size=14)
         root, _ = self._render(spec)
-        self.assertEqual(len(self._export(root).findall(".//a:br", NS)), 6)
+        xml = self._export(root, expected_readability="readability_small_text_ratio")
+        self.assertEqual(len(xml.findall(".//a:br", NS)), 6)
         paint = diagram_fragment_svg.items.render
         with patch.object(diagram_fragment_svg.items, "render",
                           lambda *args: paint(*args).replace(" dy=", " data-dy=")):
@@ -2596,7 +2721,7 @@ class DiagramFragmentTests(unittest.TestCase):
         self.assertEqual((root.get("stroke"), root.get("stroke-width")), ("none", "1"))
         host = ET.Element("g", id="stage", **{"data-pptx-bounds": "0 0 1280 720", "stroke-width": "12"})
         host.append(root)
-        xml = self._export(host)
+        xml = self._export(host, expected_panel_gap=2.0)
         self.assertEqual([int(p.find("a:ln", NS).get("w")) for p in _native_shapes(xml, "roundRect")],
                          [EMU_PER_PX, EMU_PER_PX])
 

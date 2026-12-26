@@ -8,10 +8,8 @@ import binascii
 import hashlib
 import io
 import json
-import math
 import posixpath
 import re
-import shutil
 import sys
 import zipfile
 from dataclasses import dataclass
@@ -26,11 +24,11 @@ if str(_SCRIPTS_DIR) not in sys.path:
 
 from attribution_guard import require_skill_integrity  # noqa: E402
 from console_encoding import configure_utf8_stdio  # noqa: E402
+from delivery_artifacts import write_atomic_json  # noqa: E402
 from language_tags import (  # noqa: E402
     LanguageTagError,
     normalize_language_tag,
 )
-from native_payloads import PAYLOAD_STORE_RELATIVE_PATH  # noqa: E402
 from pptx_embedded_fonts import (  # noqa: E402
     EmbeddedFontBundle,
     EmbeddedFontError,
@@ -46,17 +44,15 @@ from pptx_ooxml.ooxml import (  # noqa: E402
     P14_NS,
 )
 from pptx_animations import (  # noqa: E402
-    ANIMATIONS,
     animation_seconds_to_milliseconds,
     normalize_animation_effect,
     normalize_animation_trigger,
 )
 from pptx_transitions import (  # noqa: E402
-    LEGACY_TRANSITION_KEYS,
-    NATIVE_TRANSITION_KEYS,
     normalize_transition_effect_request,
     validate_seconds,
 )
+from project_management.spec_blocks import outline_mode  # noqa: E402
 from slide_roster import discover_slide_svgs  # noqa: E402
 
 configure_utf8_stdio()
@@ -71,6 +67,8 @@ if __package__ in {None, ''}:
 
 from .dimensions import CANVAS_FORMATS, NAMESPACES, get_project_info
 from .discovery import NotesFileReadError, find_notes_files, find_svg_files
+from . import export_artifacts
+from .export_artifacts import svg_source_fingerprint as _svg_source_fingerprint
 from .builder import create_pptx_with_native_svg
 from ..native_objects import (
     native_fallback_kind,
@@ -87,14 +85,13 @@ from ..native_objects.marker_common import (
     PACKAGE_REL_TYPE,
 )
 from ..native_objects.marker_status import (
-    collect_active_native_markers,
     native_marker_release_block_reason,
     reconcile_design_spec_native_ready,
 )
 from ..drawingml.theme_colors import (
     ThemeColorError,
     ThemeColorSpec,
-    load_theme_color_spec,
+    resolve_project_colors,
 )
 from ..drawingml.context import (
     TEXT_FLOW_PRESERVE,
@@ -106,11 +103,12 @@ from ..drawingml.theme_fonts import (
     ThemeFontFace,
     ThemeFontSpec,
     infer_master_text_style_spec,
-    load_master_text_style_spec,
-    load_theme_font_spec,
     load_theme_font_spec_from_pages,
+    resolve_master_text_style,
+    resolve_project_typography,
 )
 from ..drawingml.utils import unsafe_exported_font_faces
+from .playback_options import add_playback_arguments
 from .template_structure import (
     SOURCE_THEMES_FILENAME,
     TemplateStructureError,
@@ -123,15 +121,21 @@ from .template_structure import (
     template_prototype_errors,
 )
 from ..animation_config import (
+    advance_only_config,
     load_animation_config,
-    resolve_morph_pairs,
-    resolve_slide_animation_config,
     validate_animation_config,
     validate_animation_config_errors,
     validate_transition_config,
 )
 def _as_dict(value: object) -> dict:
     return value if isinstance(value, dict) else {}
+
+
+def _project_name(project_path: Path) -> str:
+    try:
+        return get_project_info(str(project_path)).get('name', project_path.name)
+    except Exception:
+        return project_path.name
 
 
 _PPTX_STRUCTURE_SECTION_RE = re.compile(
@@ -593,25 +597,6 @@ def _source_resource_audit(svg_files: list[Path]) -> dict[str, object]:
     }
 
 
-def _svg_source_fingerprint(svg_files: list[Path]) -> dict[str, object]:
-    """Return one deterministic digest for the exact SVG export inputs."""
-    files: list[dict[str, object]] = []
-    aggregate = hashlib.sha256()
-    for path in sorted(svg_files, key=lambda item: item.name):
-        file_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
-        files.append({'file': path.name, 'sha256': file_sha256})
-        aggregate.update(path.name.encode('utf-8'))
-        aggregate.update(b'\0')
-        aggregate.update(file_sha256.encode('ascii'))
-        aggregate.update(b'\n')
-    return {
-        'algorithm': 'sha256',
-        'digest': aggregate.hexdigest(),
-        'file_count': len(files),
-        'files': files,
-    }
-
-
 def _quality_report_context(
     project_path: Path,
     source_fingerprint: dict[str, object],
@@ -768,9 +753,11 @@ def _write_postflight_report(
     pptx_structure: str,
     backup_path: Path | None,
     conversion_trace_path: Path | None,
+    deck_motion: dict[str, object],
     dangerous_nonconforming_export: bool,
     native_objects_requested: bool = False,
     require_canonical: bool = False,
+    draft: bool = False,
 ) -> _PostflightReceipt:
     """Write the unified package/resource audit for a successful PPTX."""
     try:
@@ -826,7 +813,8 @@ def _write_postflight_report(
     else:
         report_status = 'passed-with-warnings'
     report_path = (
-        project_path / 'validation' / f'{output_path.stem}.report.json'
+        project_path / export_artifacts.REPORT if draft
+        else project_path / 'validation' / f'{output_path.stem}.report.json'
     )
     report = {
         'schema': 'ppt-master.pptx-postflight-report.v1',
@@ -884,6 +872,7 @@ def _write_postflight_report(
             ),
             'dangerous_normalization_count': dangerous_normalization_count,
         },
+        'deck_motion': deck_motion,
         'backup_path': str(backup_path.resolve()) if backup_path else None,
         'conversion_trace_path': (
             str(conversion_trace_path.resolve())
@@ -891,11 +880,6 @@ def _write_postflight_report(
             else None
         ),
     }
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + '\n',
-        encoding='utf-8',
-    )
     warnings = _postflight_warning_summaries(
         quality_gate=quality_gate,
         introduced_warning_count=introduced_warning_count,
@@ -906,6 +890,15 @@ def _write_postflight_report(
         dangerous_nonconforming_export=dangerous_nonconforming_export,
         dangerous_normalization_count=dangerous_normalization_count,
     )
+    report['warning_summaries'] = list(warnings)
+    if draft:
+        write_atomic_json(report_path, report, indent=2)
+    else:
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + '\n',
+            encoding='utf-8',
+        )
     return _PostflightReceipt(
         output_path=output_path,
         report_path=report_path,
@@ -981,8 +974,7 @@ _XML_LANG_ATTR = '{http://www.w3.org/XML/1998/namespace}lang'
 def _svg_root_language(project_path: Path) -> str | None:
     """Return the ``lang`` / ``xml:lang`` the first svg_output page declares.
 
-    Quick has no lock; its pages carry the deck language on the root
-    ``<svg lang="...">`` instead.
+    Quick Mode pages carry the deck language on the root ``<svg lang="...">``.
     """
     pages = discover_slide_svgs(project_path / 'svg_output')
     for page in pages[:1]:
@@ -1102,7 +1094,7 @@ def _native_object_preflight_findings(
             ancestors: list[ET.Element] = []
             parent = parent_map.get(elem)
             while parent is not None and parent is not root:
-                if parent.tag.rsplit('}', 1)[-1] == 'g':
+                if parent.tag.rsplit('}', 1)[-1] in {'g', 'a', 'svg'}:
                     ancestors.append(parent)
                 parent = parent_map.get(parent)
             try:
@@ -1123,25 +1115,32 @@ def _native_object_preflight_findings(
     return payload_findings, projection_findings
 
 
-def _release_blocked_graphics(
+def _native_marker_status(
     svg_files: list[Path],
-) -> list[tuple[str, str, str]]:
-    """Return graphics whose status metadata is invalid."""
+    *,
+    native_objects: bool,
+) -> tuple[bool, list[tuple[str, str, str]]]:
+    """Find requested replacements, including unreachable ones, and invalid statuses."""
+    has_markers = False
     blocked: list[tuple[str, str, str]] = []
     for svg_path in svg_files:
         try:
             root = ET.parse(svg_path).getroot()
-        except (OSError, ET.ParseError):
+        except (OSError, ET.ParseError) as exc:
+            if native_objects:
+                blocked.append((svg_path.name, '<svg>', f'cannot inspect markers: {exc}'))
             continue
         for elem in root.iter():
-            if elem.tag.rsplit('}', 1)[-1] == 'metadata':
+            if not native_objects and elem.tag.rsplit('}', 1)[-1] == 'metadata':
                 continue
             reason = native_marker_release_block_reason(elem)
             if reason is None:
+                if native_objects and native_replacement_kind(elem) in {'chart', 'table'}:
+                    has_markers = True
                 continue
             marker_id = elem.get('id') or elem.get('data-name') or '<unnamed>'
             blocked.append((svg_path.name, marker_id, reason))
-    return blocked
+    return has_markers, blocked
 
 
 def _reconstruction_only_graphics(
@@ -1167,34 +1166,9 @@ def _reconstruction_only_graphics(
     return diagnostics
 
 
-def _advance_only_config(config: dict) -> dict:
-    """Keep inherited and per-slide dwell times when visual motion is off."""
-    def advance(scope: object) -> dict:
-        transition = _as_dict(_as_dict(scope).get('transition'))
-        if 'auto_advance' in transition:
-            return {'transition': {'auto_advance': transition['auto_advance']}}
-        return {}
-
-    return {
-        'defaults': advance(config.get('defaults')),
-        'slides': {
-            name: timing for name, slide in _as_dict(config.get('slides')).items()
-            if (timing := advance(slide))
-        },
-    }
-
-
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for the SVG to PPTX conversion tool."""
     require_skill_integrity()
-    transition_choices = [
-        'none',
-        *NATIVE_TRANSITION_KEYS,
-        *LEGACY_TRANSITION_KEYS,
-    ]
-
-    animation_choices = ['none', *ANIMATIONS, 'auto', 'mixed', 'random']
-
     parser = argparse.ArgumentParser(
         description='PPT Master - SVG to native DrawingML PPTX Tool',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1249,13 +1223,19 @@ Speaker notes:
     - Supports two naming conventions:
       1. Match by filename (recommended): 01_cover.md corresponds to 01_cover.svg
       2. Match by index: slide01.md corresponds to the 1st SVG (backward compatible)
-    - Enabled by default whenever notes/ files exist (both Default and Quick Generate); use --no-notes to disable
+    - Quick Mode and Guided Mode embed notes/ files by default. Use --no-notes to disable embedding.
     - --with-notes remains accepted as an explicit opt-in flag
 ''',
     )
 
     parser.add_argument('project_path', type=str, help='Project directory path')
     parser.add_argument('-o', '--output', type=str, default=None, help='Output file path')
+    parser.add_argument('--draft', action='store_true',
+                        help='Stage draft.pptx and its report under validation/preview/ without a backup.')
+    parser.add_argument('--publish-draft', action='store_true',
+                        help='Publish the checked draft bytes and snapshot the authored SVGs.')
+    parser.add_argument('--also-pdf', action='store_true',
+                        help='Include validation/preview/draft.pdf with --publish-draft.')
     parser.add_argument('-s', '--source', type=str, default=None,
                         help='Project-relative SVG source directory. Default: '
                              'svg_output/. Pass another directory explicitly.')
@@ -1267,7 +1247,7 @@ Speaker notes:
         '--quick-generate',
         action='store_true',
         help=(
-            'Export a Quick Generate SVG roster from svg_output/ without '
+            'Export a Quick Mode SVG roster from svg_output/ without '
             'spec_lock.md. Require a matching final quality report, infer one '
             'consistent canvas, infer flat versus structured output from the '
             'complete SVG roster, and support normal export capabilities.'
@@ -1327,16 +1307,6 @@ Speaker notes:
     )
     parser.set_defaults(text_flow=TEXT_FLOW_PRESERVE)
     parser.add_argument(
-        '--conversion-trace',
-        nargs='?',
-        const='',
-        default=None,
-        metavar='PATH',
-        help='Write per-slide SVG conversion diagnostics. Without PATH, write '
-             '<project>/validation/<output_stem>.trace.json; relative PATHs '
-             'are resolved from the project root.',
-    )
-    parser.add_argument(
         '--native-charts-and-tables',
         dest='native_objects',
         action='store_true',
@@ -1345,8 +1315,10 @@ Speaker notes:
             'Replace opt-in data-pptx-replace-with chart/table groups with '
             'PowerPoint native Chart/Table objects. This data-object route may '
             'normalize styling or omit fallback-only visuals. Default-off markers '
-            'export as editable SVG-derived DrawingML shapes. The default-flow '
-            'output uses <project>_<ts>_native_charts_tables.pptx.'
+            'export as editable SVG-derived DrawingML shapes. With no chart/table '
+            'markers this flag is a no-op. Only enabled replacements add '
+            '_native_charts_tables before any _kiosk suffix. '
+            'An explicit -o name is always used unchanged.'
         ),
     )
     parser.add_argument(
@@ -1368,8 +1340,8 @@ Speaker notes:
         help=(
             'PPTX structure strategy for native export. Omitting this flag reads '
             'spec_lock.md; a legacy lock without pptx_structure.mode defaults to '
-            'flat. Quick Generate requires omission and infers flat/structured '
-            'from its complete SVG roster. Flat is the style-reference/free-design/'
+            'flat. Quick Mode requires this flag to be omitted and infers flat/structured '
+            'from the complete SVG roster. Flat is the style-reference/free-design/'
             'brand-only release mode and '
             'builds one clean project-owned Master plus Blank Layout while keeping '
             'all SVG objects slide-local; structured is the mirror/layout reuse '
@@ -1396,95 +1368,32 @@ Speaker notes:
                         help='JPEG quality for raster images re-encoded during optimization, '
                              '1-100 (default: 85).')
 
-    def non_negative_float(value: str) -> float:
-        try:
-            number = float(value)
-        except ValueError as exc:
-            raise argparse.ArgumentTypeError(f"must be a number: {value}") from exc
-        if not math.isfinite(number):
-            raise argparse.ArgumentTypeError("must be finite")
-        if number < 0:
-            raise argparse.ArgumentTypeError("must be non-negative")
-        return number
-
-    def positive_float(value: str) -> float:
-        number = non_negative_float(value)
-        if number <= 0:
-            raise argparse.ArgumentTypeError("must be greater than zero")
-        return number
-
-    parser.add_argument('-t', '--transition', type=str, choices=transition_choices, default=None,
-                        help='Page transition effect (default: fade; "none" removes visual motion)')
-    parser.add_argument('--transition-duration', type=non_negative_float, default=None,
-                        help='Transition duration in seconds (default: 0.4)')
-    parser.add_argument('--auto-advance', type=non_negative_float, default=None,
-                        help='Auto-advance interval in seconds (default: manual advance)')
-    parser.add_argument('--kiosk', action='store_true',
-                        help='Export as a looping kiosk show: PowerPoint ignores click and '
-                             'keyboard advance, so only --auto-advance timings and hyperlinks '
-                             'move between slides')
-
-    parser.add_argument('-a', '--animation', type=str, choices=animation_choices,
-                        default=None,
-                        help='Per-element object animation (native shapes mode '
-                             'only). Default "none" (no auto element builds; page '
-                             'transitions still apply). Pick a native entrance_*/'
-                             'emphasis_*/path_*/exit_* key or "auto" '
-                             '(map effect from group id — image-like ids cycle a '
-                             'richer canonical pool for visual variation, fallback '
-                             'cycles entrance_fade/entrance_wipe/entrance_fly/'
-                             'entrance_zoom), "mixed" (canonical 16-preset entrance '
-                             'pool), or "random" (the same entrance pool). Use '
-                             'explicit keys for emphasis/path/exit. Legacy short '
-                             'names remain accepted only for compatibility.')
-    parser.add_argument('--animation-duration', type=positive_float, default=None,
-                        help='Per-element object-animation duration in seconds '
-                             '(default: 0.4; instantaneous native presets keep their '
-                             'PowerPoint-authored duration)')
-    parser.add_argument('--animation-trigger', type=str,
-                        choices=['on-click', 'with-previous', 'after-previous'],
-                        default=None,
-                        help='Per-element Start mode (matches PowerPoint Start dropdown): '
-                             '"on-click" (one click per element), '
-                             '"with-previous" (all start together on slide entry), '
-                             '"after-previous" (default, cascade after the previous element).')
-    parser.add_argument('--animation-stagger', type=non_negative_float, default=None,
-                        help='Delay between elements in --animation-trigger=after-previous '
-                             '(seconds, default 0.2). Ignored in other modes.')
-    animation_source = parser.add_mutually_exclusive_group()
-    animation_source.add_argument(
-        '--animation-config',
-        type=str,
-        default=None,
-        help=(
-            'Per-slide/per-object animation config. '
-            'Defaults to <project>/animations.json when present.'
-        ),
-    )
-    animation_source.add_argument(
-        '--no-animations',
-        action='store_true',
-        help=(
-            'Export without object animations or page-transition motion. '
-            'Slide advance timings are preserved.'
-        ),
-    )
-
-    notes_mode = parser.add_mutually_exclusive_group()
-    notes_mode.add_argument(
-        '--with-notes',
-        action='store_true',
-        help='Explicitly enable speaker notes embedding (enabled by default whenever notes/ files exist)',
-    )
-    notes_mode.add_argument(
-        '--no-notes',
-        action='store_true',
-        help='Disable speaker notes embedding (enabled by default whenever notes/ files exist)',
-    )
+    add_playback_arguments(parser)
 
     raw_argv = list(argv) if argv is not None else sys.argv[1:]
     legacy_native_objects = '--native-objects' in raw_argv
     args = parser.parse_args(raw_argv)
+    if args.draft and args.publish_draft:
+        print("Error: --draft and --publish-draft are mutually exclusive.", file=sys.stderr)
+        return 1
+    if (args.draft or args.publish_draft) and args.output is not None:
+        mode = "--draft" if args.draft else "--publish-draft"
+        print(f"Error: {mode} cannot be combined with -o/--output.", file=sys.stderr)
+        return 1
+    if args.also_pdf and not args.publish_draft:
+        print("Error: --also-pdf requires --publish-draft.", file=sys.stderr)
+        return 1
+    if args.publish_draft:
+        project = Path(args.project_path)
+        try:
+            export_artifacts.publish_draft(
+                project, _project_name(project), now=datetime.now(), also_pdf=args.also_pdf,
+            )
+        except (OSError, ValueError) as exc:
+            print(f"Error: cannot publish draft: {exc}", file=sys.stderr)
+            return 1
+        return 0
+
     compatibility_export = args.enable_dangerous_nonconforming_svg_export
     if legacy_native_objects:
         print(
@@ -1527,7 +1436,7 @@ Speaker notes:
             conflicts.append('--source must be omitted or output')
         if args.pptx_structure is not None:
             conflicts.append(
-                '--pptx-structure must be omitted; Quick infers it from svg_output/'
+                '--pptx-structure must be omitted in Quick Mode (inferred from svg_output/)'
             )
         if conflicts:
             print(
@@ -1641,31 +1550,26 @@ Speaker notes:
     source_theme_xml = None
     source_theme_xml_by_master = None
     source_embedded_fonts = None
+    mirror_source_themes = (
+        structure_lock is not None
+        and structure_lock.mode == "structured"
+        and structure_lock.template_reuse_scope == "mirror"
+    )
     if (
         pptx_structure in {'flat', 'structured'}
         and not lockless_export
     ):
         try:
-            theme_font_spec = load_theme_font_spec(project_path, primary_language)
-            master_text_style_spec = load_master_text_style_spec(project_path)
-            theme_color_spec = load_theme_color_spec(project_path)
+            if pptx_structure == "structured" and not mirror_source_themes:
+                # Resolve authored themes in the builder once Layout prototypes are known.
+                master_text_style_spec = resolve_master_text_style(project_path)
+            else:
+                theme_font_spec, master_text_style_spec = resolve_project_typography(
+                    project_path, primary_language,
+                )
+                theme_color_spec = resolve_project_colors(project_path, exclude_shifted=True)
         except (ThemeFontError, ThemeColorError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
-            return 1
-        missing_theme_fields = []
-        if theme_font_spec is None:
-            missing_theme_fields.append(
-                'typography font_family/title_family/body_family'
-            )
-        if theme_color_spec is None:
-            missing_theme_fields.append('colors')
-        if missing_theme_fields:
-            print(
-                f"Error: {pptx_structure} export requires a current-project "
-                "theme contract in spec_lock.md; missing: "
-                + ", ".join(missing_theme_fields),
-                file=sys.stderr,
-            )
             return 1
     elif (
         pptx_structure == 'flat'
@@ -1681,12 +1585,8 @@ Speaker notes:
         except (EmbeddedFontError, ThemeFontError, ThemeColorError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
-    source_themes_path = project_path / "templates" / SOURCE_THEMES_FILENAME
-    mirror_source_themes = (
-        structure_lock is not None
-        and structure_lock.mode == "structured"
-        and structure_lock.template_reuse_scope == "mirror"
-    )
+    template_dir = project_path / "templates"
+    source_themes_path = template_dir / SOURCE_THEMES_FILENAME
     if (
         source_themes_path.exists()
         and not mirror_source_themes
@@ -1700,9 +1600,7 @@ Speaker notes:
         return 1
     if mirror_source_themes:
         try:
-            source_theme_xml_by_master = load_template_source_themes(
-                project_path / "templates"
-            )
+            source_theme_xml_by_master = load_template_source_themes(template_dir)
         except TemplateStructureError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
@@ -1716,30 +1614,7 @@ Speaker notes:
         print("Error: --image-quality must be between 1 and 100", file=sys.stderr)
         return 1
 
-    try:
-        project_info = get_project_info(str(project_path))
-        project_name = project_info.get('name', project_path.name)
-    except Exception:
-        project_name = project_path.name
-
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
-    backup_dir: Path | None = None
-    if args.output:
-        native_path = Path(args.output)
-    else:
-        exports_dir = project_path / "exports"
-        # --native-charts-and-tables yields a materially different file (PowerPoint
-        # Chart/Table objects instead of SVG-derived DrawingML shapes), so mark it
-        # in the default-flow name to distinguish the two editable object models.
-        native_tag = "_native_charts_tables" if args.native_objects else ""
-        kiosk_tag = "_kiosk" if args.kiosk else ""
-        native_path = exports_dir / f"{project_name}_{timestamp}{native_tag}{kiosk_tag}.pptx"
-        # Preserve svg_output/ only when it is the actual source. A custom -s
-        # directory remains the caller-owned source and is not copied under a
-        # misleading svg_output backup name.
-        if not diagnostic_source:
-            backup_dir = project_path / "backup" / timestamp
+    project_name = _project_name(project_path)
 
     canvas_format = args.format
     expected_viewbox = (
@@ -1769,6 +1644,17 @@ Speaker notes:
         native_source,
         allow_fallback=False,
     )
+    draft_meta = None
+    if args.draft:
+        try:
+            draft_meta = export_artifacts.prepare_draft(
+                project_path, project_name=project_name, svg_dir=native_source_dir,
+                diagnostic_source=diagnostic_source, include_notes=not args.no_notes,
+                animation_config=args.animation_config,
+            )
+        except (OSError, ValueError) as exc:
+            print(f"Error: cannot prepare draft: {exc}", file=sys.stderr)
+            return 1
     if not native_files:
         if args.quick_generate:
             print(
@@ -1799,7 +1685,7 @@ Speaker notes:
             quick_template_specs = parse_optional_layout_slides(native_files)
         except TemplateStructureError as exc:
             print(
-                "Error: Quick Generate SVG structure inference failed: "
+                "Error: Quick Mode SVG structure inference failed: "
                 f"{exc}",
                 file=sys.stderr,
             )
@@ -1808,40 +1694,36 @@ Speaker notes:
             'structured' if quick_template_specs is not None else 'flat'
         )
         print(
-            "  Quick PPTX structure: "
+            "  Quick Mode PPTX structure: "
             f"{pptx_structure} (inferred from {len(native_files)} SVG page(s))"
         )
-        if primary_language is not None and theme_font_spec is None:
-            # A lockless roster that declares its language still gets theme
-            # fonts (and their script slots) from the faces its pages use.
-            theme_font_spec = load_theme_font_spec_from_pages(project_path, primary_language)
-        if quick_template_specs is not None:
-            try:
-                (
-                    master_text_style_spec,
-                    quick_title_px,
-                    quick_body_px,
-                ) = infer_master_text_style_spec(native_files)
-            except ThemeFontError as exc:
-                print(f"Error: {exc}", file=sys.stderr)
-                return 1
+        try:
+            if quick_template_specs is None:
+                theme_font_spec, master_text_style_spec = resolve_project_typography(project_path, primary_language)
+                theme_color_spec = resolve_project_colors(project_path, exclude_shifted=True)
+            else:
+                if primary_language is not None and source_themes_path.exists():
+                    theme_font_spec = load_theme_font_spec_from_pages(project_path, primary_language)
+                master_text_style_spec, _, _ = infer_master_text_style_spec(native_files)
             print(
-                "  Quick Master text defaults: "
-                f"title {quick_title_px:g}px, body {quick_body_px:g}px "
-                "(inferred from structured SVG pages)"
+                "  Quick Mode Master text defaults: "
+                f"title {master_text_style_spec.title_hpt / 75:g}px, "
+                f"body {master_text_style_spec.body_hpt / 75:g}px "
+                f"(resolved from {pptx_structure} SVG pages and declared roles)"
             )
+        except (ThemeFontError, ThemeColorError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
         if source_themes_path.exists():
             if quick_template_specs is None:
                 print(
                     "Warning: templates/source_themes.json is ignored because "
-                    "Quick SVG pages declare no structured Master/Layout contract.",
+                    "Quick Mode SVG pages declare no structured Master/Layout contract.",
                     file=sys.stderr,
                 )
             else:
                 try:
-                    available_source_themes = load_template_source_themes(
-                        project_path / "templates"
-                    ) or {}
+                    available_source_themes = load_template_source_themes(template_dir) or {}
                 except TemplateStructureError as exc:
                     print(f"Error: {exc}", file=sys.stderr)
                     return 1
@@ -1853,7 +1735,7 @@ Speaker notes:
                 )
                 if missing_source_themes:
                     print(
-                        "Error: Quick structured SVG pages reference Master(s) "
+                        "Error: Quick Mode structured SVG pages reference Master(s) "
                         "missing from templates/source_themes.json: "
                         + ", ".join(missing_source_themes),
                         file=sys.stderr,
@@ -1887,7 +1769,7 @@ Speaker notes:
             quick_flag = ' --quick-generate' if args.quick_generate else ''
             print(
                 "Run: python3 skills/ppt-master/scripts/svg_quality_checker.py "
-                f'"{project_path}"{quick_flag} --canonical-authoring --stage final --json',
+                f'"{project_path}"{quick_flag} --canonical-authoring --stage final --receipt json',
                 file=sys.stderr,
             )
             return 1
@@ -1935,7 +1817,9 @@ Speaker notes:
                 print(f"  {message}", file=sys.stderr)
             return 1
 
-    release_blocked = _release_blocked_graphics(native_files)
+    use_native_objects, release_blocked = _native_marker_status(
+        native_files, native_objects=args.native_objects,
+    )
     if release_blocked:
         print(
             "Error: invalid PPTX graphic status metadata cannot enter an export. "
@@ -1972,7 +1856,16 @@ Speaker notes:
                 file=sys.stderr,
             )
 
-    if args.native_objects:
+    spec_text = ""
+    spec_path = project_path / "design_spec.md"
+    if (args.native_objects or not lockless_export) and spec_path.is_file():
+        try:
+            spec_text = spec_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"Error: cannot check native markers against {spec_path}: {exc}", file=sys.stderr)
+            return 1
+    unrestricted = outline_mode(spec_text) == "unrestricted"
+    if use_native_objects and not unrestricted:
         payload_findings, projection_findings = _native_object_preflight_findings(native_files)
         if payload_findings:
             print(
@@ -2006,42 +1899,31 @@ Speaker notes:
             )
         if payload_findings or projection_findings:
             return 1
-        fallbacks = _native_object_fallbacks(native_files)
-        active_native_count, _active_native_ids = collect_active_native_markers(
-            native_files
-        )
-        spec_path = project_path / 'design_spec.md'
-        if spec_path.is_file():
-            try:
-                spec_text = spec_path.read_text(encoding='utf-8')
-            except OSError:
-                spec_text = ''
-            spec_errors = reconcile_design_spec_native_ready(
-                spec_text,
-                native_files,
-                require_declared_slides=True,
-            )
-            if spec_errors:
-                print(
-                    "Error: --native-charts-and-tables stopped because "
-                    "design_spec.md §IX Native-ready declarations disagree "
-                    "with visible active markers:",
-                    file=sys.stderr,
-                )
-                for message in spec_errors:
-                    print(f"  {message}", file=sys.stderr)
-                return 1
-        if active_native_count == 0:
+
+    # Runtime markers have no §IX counterpart. Validate their metadata and
+    # projection even when exporting their fallback shapes.
+    if spec_text and (unrestricted or args.native_objects):
+        spec_errors = reconcile_design_spec_native_ready(spec_text, native_files)
+        if spec_errors:
             print(
-                "Error: --native-charts-and-tables found 0 visible active "
-                'data-pptx-replace-with="chart|table" markers across the '
-                "selected SVG slides. Add data-pptx-replace-with=\"chart|table\" "
-                'with a child <metadata type="application/json"> payload to '
-                "eligible objects, or omit --native-charts-and-tables for "
-                "shape-based export.",
+                "Error: invalid runtime chart/table markers:"
+                if unrestricted else
+                "Error: --native-charts-and-tables stopped because design_spec.md §IX "
+                "Native-ready declarations disagree with visible active markers:",
                 file=sys.stderr,
             )
+            for message in spec_errors:
+                print(f"  {message}", file=sys.stderr)
             return 1
+    if args.native_objects and not use_native_objects:
+        print(
+            "Info: --native-charts-and-tables found 0 chart/table markers. "
+            "Continuing with the default export (no-op).",
+            file=sys.stderr,
+        )
+
+    if use_native_objects:
+        fallbacks = _native_object_fallbacks(native_files)
         print(
             "Warning: --native-charts-and-tables replaces shape-based SVG fallbacks "
             "with PowerPoint Chart/Table objects. The native objects may normalize "
@@ -2060,6 +1942,26 @@ Speaker notes:
                 print(f"  {filename}: {marker_id} ({status})", file=sys.stderr)
             if len(fallbacks) > 20:
                 print(f"  ... and {len(fallbacks) - 20} more", file=sys.stderr)
+
+    # Name the effective export after preflight. A marker-free request must
+    # share the default name, trace and report conventions.
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    backup_dir: Path | None = None
+    if args.draft:
+        native_path = project_path / export_artifacts.DRAFT
+    elif args.output:
+        native_path = Path(args.output)
+    else:
+        tags = export_artifacts.export_tags(
+            native_objects=use_native_objects, kiosk=args.kiosk,
+        )
+        stem = export_artifacts.export_stem(project_name, timestamp, tags)
+        native_path = project_path / "exports" / f"{stem}.pptx"
+        # Preserve svg_output/ only when it is the actual source. A custom -s
+        # directory remains the caller-owned source and is not copied under a
+        # misleading svg_output backup name.
+        if not diagnostic_source:
+            backup_dir = project_path / "backup" / timestamp
 
     native_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -2095,7 +1997,7 @@ Speaker notes:
     try:
         animation_config = load_animation_config(project_path, args.animation_config)
         if args.no_animations and animation_config:
-            animation_config = _advance_only_config(animation_config)
+            animation_config = advance_only_config(animation_config)
     except Exception as exc:
         print(f"Error: Failed to load animation config: {exc}", file=sys.stderr)
         return 1
@@ -2108,34 +2010,6 @@ Speaker notes:
         for error in config_errors:
             print(f"Error: {error}", file=sys.stderr)
         return 1
-
-    config_warnings: list[str] = []
-    if animation_config:
-        reference_messages = validate_animation_config(
-            project_path,
-            animation_config,
-            svg_files=native_files,
-        )
-        config_warnings = [
-            message for message in reference_messages
-            if ' has no id and cannot be customized in animations.json' in message
-        ]
-        reference_errors = [
-            message for message in reference_messages
-            if message not in config_warnings
-        ]
-        if reference_errors:
-            for error in reference_errors:
-                print(f"Error: {error}", file=sys.stderr)
-            return 1
-
-    if animation_config and verbose:
-        config_label = args.animation_config or str(project_path / 'animations.json')
-        print(f"  Animation config: {config_label}")
-        for warning in config_warnings:
-            print(f"  [warn] {warning}")
-    elif args.no_animations and verbose:
-        print("  Animations: disabled")
 
     defaults = _as_dict(_as_dict(animation_config).get('defaults'))
     transition_defaults = _as_dict(defaults.get('transition'))
@@ -2191,13 +2065,10 @@ Speaker notes:
                 else animation_defaults.get('effect', 'none')
             )
         )
+        normalized_animation = normalize_animation_effect(animation_effect)
         # Keep the raw request for the builder so legacy directional aliases
         # can desugar into canonical effect_options.
-        animation = (
-            None
-            if normalize_animation_effect(animation_effect) is None
-            else str(animation_effect)
-        )
+        animation = None if normalized_animation is None else str(animation_effect)
         animation_duration = validate_seconds(
             args.animation_duration
             if args.animation_duration is not None
@@ -2240,6 +2111,36 @@ Speaker notes:
         'animation_stagger': args.animation_stagger is not None,
         'animation_trigger': args.animation_trigger is not None,
     }
+
+    config_warnings: list[str] = []
+    if animation_config or transition == 'morph':
+        reference_messages = validate_animation_config(
+            project_path,
+            animation_config or {},
+            svg_files=native_files,
+            default_transition=transition or 'none',
+            override_transition=animation_cli_overrides['transition'],
+        )
+        config_warnings = [
+            message for message in reference_messages
+            if ' has no id and cannot be customized in animations.json' in message
+        ]
+        reference_errors = [
+            message for message in reference_messages
+            if message not in config_warnings
+        ]
+        if reference_errors:
+            for error in reference_errors:
+                print(f"Error: {error}", file=sys.stderr)
+            return 1
+
+    if animation_config and verbose:
+        config_label = args.animation_config or str(project_path / 'animations.json')
+        print(f"  Animation config: {config_label}")
+        for warning in config_warnings:
+            print(f"  [warn] {warning}")
+    elif args.no_animations and verbose:
+        print("  Animations: disabled")
 
     # Optional per-project document properties. Absent file → factual fields
     # are still stamped at export; only the authored fields stay blank.
@@ -2289,7 +2190,7 @@ Speaker notes:
         image_sizing=args.image_sizing,
         image_scale=args.image_scale,
         image_quality=args.image_quality,
-        native_objects=args.native_objects,
+        native_objects=use_native_objects,
         pptx_structure=pptx_structure,
         structured_baseline=structured_baseline,
         baseline_layout_specs=baseline_layout_specs,
@@ -2316,22 +2217,17 @@ Speaker notes:
         print()
 
     conversion_trace_path: Path | None = None
-    if args.conversion_trace is not None:
-        if args.conversion_trace:
-            requested_trace_path = Path(args.conversion_trace).expanduser()
-            conversion_trace_path = (
-                requested_trace_path
-                if requested_trace_path.is_absolute()
-                else project_path / requested_trace_path
-            )
-        else:
-            conversion_trace_path = (
-                project_path / 'validation' / f'{native_path.stem}.trace.json'
-            )
-    elif compatibility_export:
-        conversion_trace_path = (
-            project_path / 'validation' / f'{native_path.stem}.trace.json'
-        )
+    if args.conversion_trace:
+        conversion_trace_path = project_path / Path(args.conversion_trace).expanduser()
+    elif args.conversion_trace is not None or compatibility_export:
+        trace_dir = native_path.parent if args.draft else project_path / 'validation'
+        conversion_trace_path = trace_dir / f'{native_path.stem}.trace.json'
+    if args.draft and conversion_trace_path is not None:
+        try:
+            export_artifacts.check_draft_trace(project_path, conversion_trace_path)
+        except (OSError, ValueError) as exc:
+            print(f"Error: invalid draft --conversion-trace: {exc}", file=sys.stderr)
+            return 1
     try:
         success = create_pptx_with_native_svg(
             output_path=native_path,
@@ -2340,7 +2236,7 @@ Speaker notes:
             conversion_trace_path=conversion_trace_path,
             **shared_kwargs,
         )
-    except (TemplateStructureError, ValueError) as exc:
+    except (TemplateStructureError, ThemeColorError, ThemeFontError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     # Archive svg_output/ once per default-flow export. This preserves the
@@ -2348,32 +2244,7 @@ Speaker notes:
     # deterministic re-export.
     backup_path: Path | None = None
     if success and backup_dir is not None:
-        svg_output_src = project_path / "svg_output"
-        if svg_output_src.is_dir():
-            backup_dir.mkdir(parents=True, exist_ok=True)
-            svg_output_dst = backup_dir / "svg_output"
-            try:
-                shutil.copytree(svg_output_src, svg_output_dst)
-            except Exception as exc:
-                if verbose:
-                    print(f"  [warn] svg_output backup skipped: {exc}")
-            else:
-                backup_path = svg_output_dst
-                if verbose:
-                    print(f"  svg_output backup: {svg_output_dst}")
-                payload_store_src = project_path / PAYLOAD_STORE_RELATIVE_PATH
-                if payload_store_src.is_file():
-                    try:
-                        payload_store_dst = backup_dir / PAYLOAD_STORE_RELATIVE_PATH
-                        payload_store_dst.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(payload_store_src, payload_store_dst)
-                        if verbose:
-                            print(f"  native payload backup: {payload_store_dst}")
-                    except Exception as exc:
-                        if verbose:
-                            print(f"  [warn] native payload backup skipped: {exc}")
-        elif verbose:
-            print(f"  [info] svg_output/ not found, backup skipped")
+        backup_path = export_artifacts.backup_sources(project_path, backup_dir, verbose=verbose)
 
     if success:
         try:
@@ -2385,11 +2256,29 @@ Speaker notes:
                 pptx_structure=pptx_structure,
                 backup_path=backup_path,
                 conversion_trace_path=conversion_trace_path,
+                deck_motion={
+                    'kiosk': args.kiosk,
+                    'transition': {
+                        'effect': transition,
+                        'effect_options': transition_effect_options,
+                        'duration': transition_duration,
+                        'auto_advance': auto_advance,
+                    },
+                    'animation': {
+                        'effect': normalized_animation or 'none',
+                        'effect_request': animation,
+                        'duration': animation_duration,
+                        'stagger': animation_stagger,
+                        'trigger': animation_trigger,
+                    },
+                    'cli_overrides': animation_cli_overrides,
+                },
                 dangerous_nonconforming_export=(
                     compatibility_export
                 ),
-                native_objects_requested=bool(args.native_objects),
+                native_objects_requested=use_native_objects,
                 require_canonical=release_quality_gate,
+                draft=args.draft,
             )
         except PptxPostflightValidationError as exc:
             print(
@@ -2410,6 +2299,15 @@ Speaker notes:
             )
             print(f"  PPTX output remains at: {native_path}", file=sys.stderr)
             return 1
+        if draft_meta is not None:
+            tags = export_artifacts.export_tags(
+                native_objects=use_native_objects, kiosk=args.kiosk,
+            )
+            try:
+                export_artifacts.finish_draft(project_path, draft_meta, tags)
+            except (OSError, ValueError) as exc:
+                print(f"Error: cannot finish draft: {exc}", file=sys.stderr)
+                return 1
         if verbose:
             _print_postflight_receipt(receipt)
 

@@ -6,8 +6,8 @@
 |---|---|
 | Template kind | `layout`: structure only |
 | Workspace provenance | Existing `replication_mode` metadata; `mirror` permits literal reuse under the same brand-neutral and application-neutral boundary |
-| Application planning | Strategist decides literal, structural, or style-only use and any strict/adaptive value |
-| PPTX structure | The workspace is `structured`; the plan decides whether pages compile its structure or use it as visual reference |
+| Application planning | Guided Mode Strategist or Quick Mode context decides literal, structural, or style-only use and any strict/adaptive value |
+| PPTX structure | The workspace is `structured`. Generated PPTX is structured unless the user requests visual-only application |
 
 The tracked built-in [`layouts_index.json`](./layouts_index.json) maps `layout_id → { summary, canvas_format, page_count, page_types }`; this README defines the kind and enumerates no layouts.
 

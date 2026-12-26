@@ -1,6 +1,6 @@
 # Visual Styles — Index
 
-A **visual style** is how the deck **looks** — shape language, decoration density, whitespace rhythm, typographic character, texture / elevation. Resolve **one per deck**; Default locks it, while Quick keeps it only in active context. It anchors the aesthetic of the SVG layout itself (cards, dividers, spacing, corner radius, shadow use).
+A **visual style** is how the deck **looks** — surface temperament, shape character, decoration density, whitespace rhythm, typographic character, and texture / elevation. Resolve **one per deck**; Guided Mode locks it only when restricted. Quick Mode keeps it in context. It anchors cross-page visual identity (polarity, surface tone, typographic pairing, whitespace rhythm, structural coherence) while leaving per-page corner geometry, contours, overlays, and image treatments to Executor.
 
 **Hard rule — capability boundary**: A style governs treatment, visual weight,
 density, recurrence, and coherence across native contours, clipping, overlays,
@@ -10,17 +10,15 @@ Boolean, necessary-freeform, image-treatment, or overlay authoring vocabulary.
 Page purpose selects the carriers and construction; the style makes the chosen
 forms belong to one visual system.
 
-> **Styles carry NO fixed HEX and define no palette.** Default core color identity and recurring role behavior live in `design_spec.colors` / `spec_lock.colors` (confirmation `e`); Quick resolves equivalent palette anchors in active context. A visual style describes how those anchors behave in SVG composition and may call for contextual tints, gradients, effects, or material transitions; it does not substitute an unrelated palette. Generated images follow the same anchor model through [`image-renderings/`](../image-renderings/). [`image-palettes/`](../image-palettes/) is legacy compatibility material only.
->
-> A visual style is *not* a mode. **Visual style = how it looks; mode = how you argue** (see [`modes/_index.md`](../modes/_index.md)). Resolve them independently — any style pairs with any mode.
+> **Styles carry NO fixed HEX and define no palette.** In Guided Mode restricted color identity and recurring role behavior live in `design_spec.colors` / `spec_lock.colors` (confirmation `e`); Quick Mode resolves equivalent palette anchors in active context. A visual style describes how those anchors behave in SVG composition and may call for contextual tints, gradients, effects, or material transitions; it does not substitute an unrelated palette. Generated images follow the same anchor model through [`image-renderings/`](../image-renderings/). Independent of [`modes/_index.md`](../modes/_index.md).
 
 ---
 
 ## 1. Catalog
 
-Each style keeps its own authoritative file with: shape & decoration, typography character, color-usage discipline (no HEX), texture / elevation, and the paired image-rendering. Read this index alone while choosing a direction. Only after a preset or custom bases are fixed may the active role read the selected sibling files: one file for a preset, every exact `visual_style_references` file for a catalog-based custom, and none for a novel custom. Never glob the directory or read an unselected sibling. The catalog mirrors [`image-renderings`](../image-renderings/_index.md): each style's "Paired rendering" names the illustration family that shares its aesthetic.
+Each style keeps its own authoritative file (shape & decoration, typography character, color-usage discipline without HEX, texture / elevation, paired rendering). Opt-in loading in Guided Mode confirmation is owned by [`strategist.md`](../strategist.md) §c; selective on-demand absorption for free design is owned by [`quick-generate.md`](../../workflows/profiles/quick-generate.md) §2 and [`generate-pptx.md`](../../workflows/generate-pptx.md) Step 6. The catalog mirrors [`image-renderings`](../image-renderings/_index.md): "Paired rendering" names the illustration family that shares its aesthetic.
 
-> The **`visual_style` value is only ever a first-column `id`** (`swiss-minimal`, `editorial`, …). The "Paired rendering" column lists **image-rendering** names (`flat`, `minimalist-swiss`, `digital-dashboard`, …) — never treat one of those as the `visual_style`. Default records rendering under confirmation h; Quick keeps the selected rendering only in active context and any required image manifest.
+> The **`visual_style` value is only ever a first-column `id`** (`swiss-minimal`, `editorial`, …). The "Paired rendering" column lists **image-rendering** names (`flat`, `minimalist-swiss`, `digital-dashboard`, …) — never treat one of those as the `visual_style`. Guided Mode records rendering under confirmation h; Quick Mode keeps the selected rendering only in active context and any required image manifest.
 >
 > The **`Illus.`** column describes illustration's role only after the resource-need review selects illustration — `core` (illustration may lead the look), `supportive` (illustration may share the composition), or `sparse` (illustration stays selective so the style's lead visual remains clear). It tunes selected illustration's centrality and recurrence; it never recommends adding illustration, selects an AI source or image row, or narrows eligible page types, element scale, or carrier combinations. An explicit user request to use / skip illustrations overrides it either way, and `image_usage: none` always writes no illustration rows. Full per-style rule in each file's §6.
 >
@@ -75,10 +73,10 @@ Each style keeps its own authoritative file with: shape & decoration, typography
 
 ## 2. Selection Boundary
 
-**Reference — not a constraint**: Resolve the audience task, outcome, delivery
+**Reference — not a constraint (anti-homogenization owner)**: Resolve the audience task, outcome, delivery
 context, required carriers, and artifact afterlife before choosing. Compare the
 complete catalog's character, composition language, density, typography, and
-texture with the project as a whole. A topic, industry, or style keyword never
+texture with the project as a whole — **actively match ground polarity and visual family across all five families** (dark `dark-tech`/`blueprint` for aerospace/hardware/engineering; **unified dark ground across content slides for nocturnal, astronomical, deep-sea, or dark-scene festival decks**; `#FFFFFF` `swiss-minimal` for sharp quantitative theses; `soft-rounded`/`chalkboard`/`sketch-notes` for courseware; `photo-editorial`/`glassmorphism` or `ink-wash`/`paper-cut`/`vintage-poster`/`brutalist`/`memphis` for brand and cultural stories) rather than collapsing into `#F6F3EB` warm-beige newsprint. A topic, industry, or style keyword never
 selects a row; the same subject may support different visual systems when its
 communication job changes.
 
@@ -106,9 +104,11 @@ an exact authoring preset here.
 
 ---
 
-## 3. Editable `custom` projection
+## 3. Multi-reference synthesis & editable `custom` projection
 
-Each Default Stage-2 direction authors one visible, non-empty `custom` aesthetic under [`strategist.md`](../strategist.md) §d — its executable shape language, composition geometry, decoration density, whitespace, typography character, and texture — naming only the catalog bases it actually uses. Quick resolves one preset or custom behavior under [`quick-generate.md`](../../workflows/profiles/quick-generate.md) §2 and persists nothing.
+When combining a lead style with 1 complementary reference (or a rare 3rd with a genuinely separate job), assign each reference a concrete design role (e.g., `data-journalism` for evidence/micro-charts, `blueprint` for technical schematics, `swiss-minimal` for numeral scale and whitespace) and synthesize **one dominant visual system** — never average references into a bland generic corporate lowest common denominator.
+
+When a user or template restricts visual style under [`strategist.md`](../strategist.md) §c, author concise `custom` aesthetic guidance — surface temperament, composition energy, density, whitespace rhythm, typography character, texture, and structural coherence — never generic filler ("modern/clean/minimal"), avoidance lists, per-page corner-radius/shadow/clipping/overlay bans outside the capability boundary above (prohibitions belong only to explicit user, material, or template constraints), naming only catalog bases actually referenced. Quick Mode and unrestricted Guided Mode synthesize in active context under [`quick-generate.md`](../../workflows/profiles/quick-generate.md) §2 / [`generate-pptx.md`](../../workflows/generate-pptx.md) Step 6 without writing unrequested locks.
 
 ---
 

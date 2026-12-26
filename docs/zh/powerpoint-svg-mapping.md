@@ -44,14 +44,14 @@ PowerPoint 意图
 | 对象位置与尺寸 | SVG 绝对坐标与元素边界 | `a:xfrm` 偏移和范围 | 经坐标换算后为 `Native-normalized` | 数值必须有限，并使用已登记坐标语法 |
 | Z 顺序 | SVG 源码顺序，由后到前 | PowerPoint shape tree 顺序 | 按 shape tree 顺序重建 | 不得依赖浏览器专属堆叠行为 |
 | 旋转、缩放、平移与镜像 | 受支持的 SVG transform 形式 | DrawingML transform 或归一化几何 | `Native-normalized`；matrix 可能被分解 | 已登记 transform 合同以外的倾斜与错切不可接受 |
-| 主题颜色与字体 | Default 使用 `spec_lock.md` 锚定的稳定角色；Quick 在当前上下文维持临时设计锚点，但不持久化 lock | Default 派生包内 Theme，并在精确匹配锚点角色时保留 theme token，否则写直接 DrawingML 值。Flat Quick 使用转换器默认 Theme 脚手架，并在首页声明语言/字体时也可从首页推导 Theme 字体、匹配时写 theme 字体 token；structured Quick 在工作区提供时保留逐 Master 源 Theme，并从语义 slot carrier 推导 Master 标题／正文字号默认值；SVG 页面颜色与字体仍写成直接值 | 已登记角色与直接值为 `Native-stable` | Default 校验 lock 对齐，Quick 跳过该比较；两者都拒绝非法值，字体可移植性与目标系统可用性仅作提示；情境色和 export-safe 一次性字体仍然允许 |
+| 主题颜色与字体 | 快速模式在上下文中保留设计决策。常规模式将限制项写入 `design_spec.md`，据此编译 `spec_lock.md` | 扁平导出遵循锁定的角色，从成品 SVG 提取未限制项，生成主题。精确匹配角色的值可使用主题标记。结构化导出在有来源主题时按母版保留，可从槽位载体推导母版字号 | 已登记角色与直接值为 `Native-stable` | 常规模式校验锁定项。两种模式均拒绝非法值，字体可移植性仅作提示，允许情境色和可安全导出的一次性字体 |
 | PowerPoint 包身份 | `spec_lock.md` 结构声明与打包器 | Presentation、Master、Layout、relationship 与 content type 注册 | 从包结构读回，不从页面外观推断 | 最终包读回必须与声明的 roster 一致 |
 
 受支持的画布见 [`canvas-formats.md`](../../skills/ppt-master/references/canvas-formats.md)，根 `viewBox` 的规范合同见 [`shared-standards-core.md` §3](../../skills/ppt-master/references/shared-standards-core.md#3-canvas-format-quick-reference)。
 
 ## 2. Master、Layout、背景与占位符功能
 
-**结构边界**：主 SVG 流程中的自由设计以及仅使用 Brand/Style 的项目从规划到导出始终采用 `pptx_structure.mode: flat`。即使多个页面出现相同 Logo、页脚或排版，导出器也不会切换到 `structured`，不会自动提升到 Master/Layout，也不会推断占位符或去重。若要生成可复用的原生 Master、Layout 或占位符，请选用[已有的兼容 Layout 或 Deck 工作区](./templates-guide.md)。flat 导出创建的最小 Master 和 Blank Layout 只是 PPTX 格式必需的包结构，不是从页面总结出的设计母版。
+**结构边界**：自由设计、仅使用 Brand/Style，以及明确要求仅复用视觉的文稿均保持 `pptx_structure.mode: flat`。编译器不会把重复元素提升至母版或版式，不推断占位符，也不去重。需要生成原生可复用结构时，应应用已有兼容 Layout 或 Deck 工作区。扁平导出中的项目母版与空白版式只是包脚手架。
 
 | PowerPoint 功能 | 项目表达 | PPTX 结果 | 回导与保真度 | 校验边界 |
 |---|---|---|---|---|
@@ -121,7 +121,7 @@ PowerPoint 意图
 | 斜体、下划线与删除线 | `<text>`/`<tspan>` 上已登记的 `font-style` / `text-decoration` | DrawingML 斜体、下划线与删除线 run 属性 | 已登记 token 为 `Native-stable` | 拒绝未知 token；精确语法属于 [`svg-effects.md` §6.7](../../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
 | 普通文本上标与下标 | `<tspan>` 上精确的直接属性 `baseline-shift="super|sub"`；显式 run `font-size` 与之独立 | 可编辑普通文本 `a:rPr@baseline`，取值为 `30000` / `-25000`；不会自动缩小字号 | 正向为原生导出；PPTX-to-SVG 不在可见 SVG 中重建基线偏移 | 拒绝 inline style、其他元素、数值偏移及与行内公式 marker 组合；结构化数学使用可编辑 OMML，Unicode 字形仍是字面文字 |
 | 纯色/渐变文本填充与透明度 | 规范纯色/渐变 fill 加 run alpha | DrawingML run fill 与 alpha | `Native-normalized` | 使用语义 alpha 通道，不使用未登记 CSS 效果 |
-| 图片或纹理文本填充 | `<text>` / 不带定位的 `<tspan>` 的 fill 引用一个带注解的单图 `pattern` | 可编辑 DrawingML run `a:blipFill`，使用原生 `stretch` 或 `tile` | 正向导出为原生能力；`stretch` 为 `Native-normalized`，`tile` 的缩放/相位可能归一化；回导暂不重建该填充 | 要求 `data-pptx-text-image-fill="stretch|tile"`、一个直接有效的 `<image>`，且 `<image>` 不带 `clip-path` / `filter` / `mask` / `transform`；见 [`svg-effects.md` §6.3](../../skills/ppt-master/references/svg-effects.md#63-gradients-and-paint-effects) |
+| 图片或纹理文本填充 | `<text>` / 不带定位的 `<tspan>` 的 fill 引用一个带注解的单图 `pattern` | 可编辑 DrawingML run `a:blipFill`，使用原生 `stretch` 或 `tile` | 回导提取文字内嵌图片，重新导出时绑定本地媒体。通过校验的纯改字保留原模式。预览可能归一化平铺的缩放或相位。 | 要求 `data-pptx-text-image-fill="stretch\|tile"`、一个直接有效的 `<image>`，且 `<image>` 不带 `clip-path` / `filter` / `mask` / `transform`；见 [`svg-effects.md` §6.3](../../skills/ppt-master/references/svg-effects.md#63-gradients-and-paint-effects) |
 | 文本轮廓 | 文本上已登记 stroke | DrawingML run outline | `Native-normalized` | 描边文本不支持直接设置或继承 `stroke-miterlimit`。 |
 | 文本对齐 | 已登记的 `text-anchor` 与段落语义 | 段落对齐加归一化文本框位置 | `Native-normalized` | 不支持 run 级锚定与浏览器 baseline 启发式；精确放置属于 [`svg-effects.md` §6.7](../../skills/ppt-master/references/svg-effects.md#67-advanced-text-treatments) |
 | 文本框垂直对齐 | 无规范生成 SVG 控制；生成文本框使用顶部对齐 | 顶部对齐的 DrawingML text body | 导入的文本框垂直锚定可能被归一化，但主路线不公开通用创作控制 | 不得从 SVG baseline 或浏览器排版行为推断垂直对齐 |
@@ -130,7 +130,7 @@ PowerPoint 意图
 | 项目符号段落 | 已识别的前导项目符号形式（`·•●▪■◆◇◦‣`） | 原生 DrawingML bullet | `Native-normalized` | 仅提升已登记 bullet 语法 |
 | 旋转文本 | 文本对象上受支持的 transform | 旋转文本 shape | `Native-normalized` | 倾斜文本与浏览器专属 transform 不受支持 |
 | 文本阴影或发光 | 受支持 filter/effect 合同 | 一个原生外阴影或发光 | `Approximate` | 仅支持一个已登记效果图；实质效果需复核 |
-| WordArt、文本变形或沿路径文本 | 装饰文字使用已准备的图片资产，或用普通 `<text>` 作为可编辑兜底 | 图片或普通文字；不新建原生 WordArt | 创作装饰文字时，如要精确保留其视觉效果，需预渲染为图片（`Bake-required`） | 不登记任何生成 SVG 的 WordArt / 变形 / 路径文字属性；浏览器可渲染不代表 PowerPoint 受支持 |
+| 单行弧形文字 | `svg_slide.py` 文字设置 `warp="textArchUp"` 或 `textArchDown`，仅一行一个 run | 原生可编辑文字的 `a:prstTxWarp` | SVG 预览仍显示直线文字 | 在 PowerPoint 中核查曲线。任意 WordArt 或沿路径文字仍使用准备好的图形或普通文字 |
 
 ## 5. PowerPoint 图片功能
 
@@ -142,7 +142,8 @@ PowerPoint 意图
 | 图片裁剪填充 | 一个已登记对齐值加显式 `slice` | 原生 `a:srcRect` 裁剪 | 源尺寸可读时为 `Native-stable` | 对齐值区分大小写；未知模式与额外 token 为 error |
 | 图片适应框 | 省略时使用默认值，或一个已登记对齐值加显式 `meet` | 原生 fitted picture frame（依赖源图片尺寸可读以完成自动缩框） | `Native-normalized` | 仅写对齐值是兼容输入，Checker 会给出规范化建议 |
 | 图片透明度 | 原子 image `opacity` | 原生 `a:alphaModFix` | `Native-stable` | 值必须有限，并在可接受 opacity 语法内 |
-| 图片阴影或发光 | 未裁剪 `<image>` 直接承载一个已登记效果 filter；裁剪图片或导入 crop 使用精确单图片外层载体 | 原生 `p:pic/p:spPr/a:effectLst` | `Approximate`；单一效果以一个可编辑图片往返，也可作为直接 Master/Layout 原子 | `filter` 与 `clip-path` 不得同挂一个 `<image>`；仅直接固定原子可在载体上声明 `data-pptx-layer="master|layout"`，Placeholder/Binding/替换所有权仍留在外层；普通组 filter、其他 primitive、效果 DAG 与多个独立效果仍不支持 |
+| 图片阴影或发光 | 未裁剪 `<image>` 直接承载一个已登记效果 filter；裁剪图片或导入 crop 使用精确单图片外层载体 | 原生 `p:pic/p:spPr/a:effectLst` | `Approximate`；单一效果以一个可编辑图片往返，也可作为直接 Master/Layout 原子 | `filter` 与 `clip-path` 不得同挂一个 `<image>`；仅直接固定原子可在载体上声明 `data-pptx-layer="master|layout"`，Placeholder/Binding/替换所有权仍留在外层；普通组 filter、其他 primitive、效果 DAG 与多个独立效果无法合写为一个 SVG filter |
+| 图片高级特效和 3D | `data-pptx-reflection`、`data-pptx-soft-edge`、`data-pptx-camera`、`data-pptx-bevel` 等创作控制属性 | 编译为图片的原生特效和 `scene3d` / `sp3d` | SVG 预览不显示高级特效与 3D | 使用显式控制属性创作；导入时的原始 DrawingML 传输字段不是公开创作接口 |
 | 图片裁成形状 | 作用于 image/crop wrapper 且只含一个 SVG 命名空间形状的已登记 `clip-path`（支持 `preset_shape_svg.py --as-clip-path` 与 `shape_boolean_svg.py --as-clip-path`） | 覆盖完整图片框的 `circle`/`ellipse`/`rect`（含 `rx`/`ry`）映射为 `ellipse`/`roundRect` 预设；局部、偏移或非等圆角基本形以及所有 `<path>`/`<polygon>` 自动映射为 `a:custGeom` | `Native-normalized` | 裁剪图片（含局部/偏移 `<rect>` 裁剪）须配 `preserveAspectRatio="xMidYMid slice"` 或匹配原图比例（覆盖完整图片框的直角 `<rect>` 裁剪为无操作并保留 `meet` 等比缩框）；不接受任意 mask、transform 或依赖绕组规则（winding rule）的轮廓 |
 | 导入的裁剪图片 | 导入器产生的精确 SVG 命名空间嵌套 crop wrapper，在可视根/`g` 树中内含一个直接 unit-frame image | 重新导出为原生 signed `a:srcRect` | crop 合同内为 `Native-stable`，包括负裁剪值 | 拒绝通用嵌套 viewport、非可视或仅渲染所属容器、额外可视子元素、不可表示的 crop window、无裁剪的冗余 wrapper，以及无法解析的 clip-marker 配对 |
 | 图片重着色、艺术滤镜、模糊或复杂 mask | 无通用 SVG 滤镜映射；确定性像素派生在创作前使用 `image_treat.py`（`--brightness`、`--contrast`、`--desaturate`、`--grayscale`、`--duotone`、`--blur`、`--fit`） | 使用受支持 overlay 重建或预渲染派生图片 | `Bake-required` | 未登记 SVG filter 和 blend mode 违反主合同 |
@@ -156,22 +157,22 @@ PowerPoint 意图
 | 填充透明度 | 不透明 fill 加 `fill-opacity` | 原生 alpha | `Native-stable` | 生成值为 0 到 1 的有限无单位数 |
 | 线性渐变填充 | `<defs>` 中已登记 `<linearGradient>` | 原生 `a:gradFill` | `Native-normalized` | 斜向 `scaled="0"` 渐变按实际框宽高比换算，保持物理角度。 |
 | 径向渐变填充 | 已登记 `<radialGradient>` | 可偏心单点焦点的圆形 DrawingML 渐变 | `Approximate`；位于规范圆内的有效焦点可往返，外圆中心与半径会归一化 | 有效焦点必须落在中心 `(0.5,0.5)`、半径 `0.5` 的规范圆内；回导会居中越界焦点并记录诊断；对半径或外圆中心敏感的设计需复核 |
-| 图案填充 | 带注解的项目 pattern 定义 | 原生 `a:pattFill` | `Native-normalized` | 仅支持已登记 PowerPoint 预设 pattern |
+| 图案填充或描边 | `fill` 或 `stroke` 引用带注解的 `<pattern>` | 形状或其 `a:ln` 下的原生 `a:pattFill` | `Native-normalized` | 全部 54 种预设保留前景和背景的颜色与透明度。SVG 使用预览图元。 |
 | 无轮廓 | `stroke="none"` 或已登记线缺省 | `a:ln` 内的 `a:noFill` | `Native-stable` | 不得用零线宽模糊 CSS 模拟缺省 |
 | 实线轮廓 | 已登记 `stroke` 与宽度 | 原生 `a:ln` | `Native-stable` | 宽度与 paint 必须使用规范单位/语法 |
 | 复合轮廓线 | 无已登记的单一 SVG stroke 表达 | 显式几何替代或烘焙资产 | 复合线身份为 `Bake-required` | 容错回导省略不支持的轮廓并报告；严格回导拒绝非 `sng` 的 `cmpd` |
 | 内侧对齐轮廓 | 无已登记的普通 SVG stroke 表达 | 显式内缩几何或烘焙资产 | 精确轮廓对齐为 `Bake-required` | 容错回导省略不支持的轮廓并报告；严格回导拒绝非 `ctr` 的 `algn` |
-| 图案、图片或组派生轮廓 paint | 无已登记的线条 paint SVG 映射 | 显式几何替代或烘焙资产 | `Bake-required` | 容错回导省略不支持的轮廓并报告；严格回导拒绝该输入，不虚构纯色线 |
+| 图片或组派生轮廓 paint | 无已登记的线条 paint SVG 映射 | 显式几何替代或烘焙资产 | `Bake-required` | 容错回导会报告并省略不支持的轮廓。严格回导拒绝该输入。 |
 | transform 下的轮廓缩放 | 精确的 `vector-effect="none"` 或 `vector-effect="non-scaling-stroke"` | 选择被解析为原生线宽 | `Native-normalized` | 拒绝其他取值；生成拼法必须精确且为小写 |
-| 虚线或点线轮廓 | 已登记 dash array | 预设或自定义 DrawingML dash | `Native-normalized` | 各预设使用可区分的数组，保留系统虚线和全部点段。未登记的长数组只取首对数值。 |
+| 虚线或点线轮廓 | 预设或自定义 dash array | 预设或自定义 DrawingML dash | `Native-normalized` | 各预设使用可区分的数组，保留系统虚线和全部点段。自定义数组保留全部线段与间隔，奇数项数组先重复一次。 |
 | 线端与连接样式 | 已登记的端点、连接样式与无单位的 `stroke-miterlimit` | 斜接未指定限制值时导出 `800000`。显式指定 SVG 默认值 `4` 可导出 `400000`。 | `Native-stable` | 回导仅接受一个连接样式，显式 `lim="800000"` 保留为 `8`。仅容错导入会将 `lim="0"` 恢复为默认斜接并报告诊断。 |
 | 线条箭头 | 已登记起点/终点 marker | 原生 head/tail end 属性 | marker 大小为 `Approximate` | 仅 triangle、stealth、arrow、diamond、oval 遵循条件 marker 合同 |
-| 外阴影 | 一个受支持 shadow filter 图 | `a:effectLst` 中的原生外阴影 | `Approximate`；仅当非零偏移可稳定分类，且缩放、倾斜和旋转行为为中性或可表达时，才重建单一 shape/connector/picture 来源 `outerShdw` | 非中性的 `sx`/`sy`/`kx`/`ky`、旋转对象上的随形旋转、零偏移，以及不支持的属性或效果图均产生阻塞诊断，不做静默简化 |
+| 外阴影 | 一个受支持的阴影 filter | `a:effectLst` 中的原生外阴影 | 几何效果为 `Approximate`。导入的透明度精确保留，只有新创作的 SVG 阴影使用 0.75 补偿。 | 无法映射的变换或效果图需保留原生 XML。 |
 | 发光 | 一个受支持 glow filter 图 | `a:effectLst` 中的原生发光 | `Approximate`；单一 shape/connector/picture 来源发光保持已登记的半径换算 | 发光承载语义强调时需复核 |
-| 导入的文字 run 效果 | 逻辑 shape 上未变更的 `metadata[data-pptx-part="txbody"]`；继承自 Layout/Master 的列表样式以及竖排、含关系引用、表格单元格降级路径使用仅限导入的阻塞效果状态 | `p:txBody` 内原始的 slide-local 原生 run 效果 | 仅在原始 slide-local payload 仍可用时为 `Native-stable`；继承效果、编辑或降级路径若会丢失非空 run `effectLst` / `effectDag` 则被阻断 | 不是公开创作语法；表格单元格 run 效果还会禁用原生 Table 替换 payload |
+| 导入的文字 run 效果 | 通过校验的 `txbody` 元数据 | `p:txBody` 内原始 run 的 `effectLst` 或 `effectDag` | 轻量视图中可唯一对齐 run 的纯改字为 `Native-stable` | 结构变化时重建前告警。未解析关系、竖排文字、表格单元格仍遵循各自限制。 |
 | 整个对象透明度 | 原子元素 `opacity` | alpha 分发至受支持原生通道 | `Native-normalized` | 除非整个原子对象需要淡出，否则优先通道专属 alpha |
 | 组透明度 | 兼容 `<g opacity>` | 后代归一化近似 | `Approximate`，并产生 warning | 生成 SVG 应优先后代 alpha |
-| 内阴影、柔化边缘、倒影、模糊、湍流、混合模式或任意 mask | 无已登记原生映射 | 显式几何替代或栅格资产 | `Bake-required`；PPTX 回导保留基础对象，并对不支持的效果、效果 DAG 及不符合单一已登记效果的图片/组列表产生阻塞诊断 | 已处理的对象效果不能被改成其他类型或静默省略；文字 run 安全边界见上方未变更 `txBody` 行 |
+| 内阴影、柔化边缘、倒影和模糊 | 前三项可通过图片控制属性创作，四项均可从原生图片回导 | 图片 `a:effectLst` | 原生图片保留规则见 §5 | 任意 SVG 模糊、湍流、混合模式和蒙版仍需预渲染。 |
 
 ## 7. PowerPoint 表格
 

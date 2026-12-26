@@ -20,23 +20,23 @@ That is the gap this project addresses. Compressing only one layer — drafting 
 
 Editable is already table stakes — exporting each slide as an editable `.pptx` is nothing special anymore. The real question is *how deep the editability goes*: PPT Master authors PowerPoint's native object model itself, not a thin editable skin on top — and you reach it from chat:
 
-- **Slide masters & layouts** — real `p:sldMaster` / `p:sldLayout` inheritance when Generate reuses declared structure from an existing compatible workspace, not the same chrome pasted onto every page
+- **Themes, masters, and layouts** — flat decks derive native PowerPoint theme colors and fonts; existing compatible Layout/Deck workspaces can contribute real `p:sldMaster` / `p:sldLayout` inheritance.
 - **Native shapes** — preset geometry with working adjustment handles (block arrows, chevrons, callouts, flowchart nodes…), connectors, and freeform paths, not just rectangles
 - **Native charts & tables, on demand** — data-backed chart and table objects with an Edit-Data workbook when you want them (trade-off note below)
 - **Native equations, block or inline** — every explicitly documented Microsoft 365 LaTeX / mhchem input compiles forward to editable PowerPoint OMML instead of a formula picture; out-of-profile input fails closed
 - **The full text, picture, fill, and effect model** — run/paragraph formatting, picture crop and shape-clip, gradients, patterns, outer shadow, glow
-- **Transitions, entrance / emphasis / path / exit animation, and written speaker notes** — native PowerPoint features you can refine after export
-- **Template reuse** — apply a built-in or existing compatible Brand, Style, Layout, or Deck workspace for a new deck
+- **Transitions, entrance / emphasis / path / exit animation, and written speaker notes** — native PowerPoint features you can refine after export.
+- **Template reuse and one-off design references** — apply an existing compatible Brand, Style, Layout, or Deck workspace, or borrow layout and style cues from reference `.pptx` files without importing them as content.
 
 And this depth is a **direction of travel, not a fixed list.** The project's north star is to keep converging with PowerPoint itself — an ongoing effort to build and integrate more of its native capabilities, release after release, narrowing the gap between what an AI can generate for you and what you could build by hand in PowerPoint.
 
-So the boundary is honest, and it moves. Some things are deliberately outside it — **SmartArt** (a closed, brittle object model, better rebuilt from ordinary native shapes), native WordArt and warped text (AI-generated decorative lettering plus ordinary editable text already cover the use case), a few other decorative effects (reflection, soft edges), and embedded or legacy objects (OLE, video, macros). Native equations cover standalone blocks and same-paragraph inline math, with an executable input profile pinned to the documented Microsoft 365 versions and a PowerPoint 2010+ package target; repository verification is compiler/OMML/package-level rather than complete Microsoft 365 UI certification. Matrices and multiline derivations remain block-level. PPTX import can rebuild only PPT Master-owned, validator-clean OMML into normalized formula markers; it does not recover arbitrary third-party Office Math or the author's original LaTeX spelling. Cross-client rendering/editability is not promised. What's in and what's out is never hand-waved: the exact, feature-by-feature boundary — native / approximate / bake-required / unsupported — is published in the [PowerPoint ↔ SVG Mapping Guide](./powerpoint-svg-mapping.md).
+Editable single-line arches and native picture reflection, soft edges, and perspective are supported, although not all preview renderers show them. Arbitrary WordArt and text-on-path, SmartArt, and embedded or legacy objects such as OLE, video, and macros remain outside the authoring boundary. Native equations cover standalone blocks and same-paragraph inline math, with an executable input profile pinned to the documented Microsoft 365 versions and a PowerPoint 2010+ package target; repository verification is compiler/OMML/package-level rather than complete Microsoft 365 UI certification. Matrices and multiline derivations remain block-level. PPTX import can rebuild only PPT Master-owned, validator-clean OMML into normalized formula markers; it does not recover arbitrary third-party Office Math or the author's original LaTeX spelling. Cross-client rendering/editability is not promised. What's in and what's out is never hand-waved: the exact, feature-by-feature boundary — native / approximate / bake-required / unsupported — is published in the [PowerPoint ↔ SVG Mapping Guide](./powerpoint-svg-mapping.md).
 
 And out of scope rarely means *can't* — more often it means *not yet* (the timing isn't right) or *not worth it* (for a niche effect, a quick manual tweak in PowerPoint beats the engineering cost). That call is easy to make precisely because PPT Master's output is a high-quality **draft you keep editing, not a sealed final deck** — the last mile is yours by design.
 
 Put plainly: **you can ask in chat to reuse layouts from a template workspace, place a native chart, or add written notes to each slide instead of doing the work by hand in PowerPoint.**
 
-> **Why it's possible — SVG as the authoring language.** The AI generates a constrained SVG, then scripts compile SVG → DrawingML. SVG and DrawingML are the same kind of thing — absolute-coordinate 2D vector formats where rectangles, paths, gradients, and shadows map one-to-one — so conversion is a dialect translation, not a format bridge. That shared world-view is exactly why the output can be *deep* native PowerPoint instead of flattened boxes. Full rationale in [Technical Design](./technical-design.md).
+> **Why it's possible — local Python slide engine + constrained SVG → DrawingML.** The AI authors constrained, canonical SVG through a local Python slide engine (grid layout, exact text measurement, unified charts/tables/equations/maps), scripts compile SVG → DrawingML, and draft renders are verified before publishing. SVG and DrawingML are the same kind of thing — absolute-coordinate 2D vector formats where rectangles, paths, gradients, and shadows map one-to-one — so conversion is a dialect translation, not a format bridge. That shared world-view is exactly why the output can be *deep* native PowerPoint instead of flattened boxes. Full rationale in [Technical Design](./technical-design.md).
 
 > **The charts trade-off, stated honestly.** By default, charts and tables export as editable SVG-derived DrawingML shapes — chosen so they render pixel-consistently across PowerPoint / Keynote / LibreOffice / WPS. Pass `--native-charts-and-tables` and eligible ones become native data-backed Chart / Table objects instead. Both are fully editable; **the choice is yours** — cross-app fidelity or a live data workbook, decided by what this deck is for, not locked by the tool.
 
@@ -44,7 +44,7 @@ Put plainly: **you can ask in chat to reuse layouts from a template workspace, p
 
 A deck's value was never only how it looks. What usually decides whether it lands is the reasoning underneath: does the point hold, is the order right, is the hierarchy clear. That step comes before layout and often matters more — and PPT Master owns it too, not just the design that follows.
 
-Before a single slide is drawn, the Strategist reads your source, settles on the core message, and picks a narrative **mode** — `pyramid` (conclusion-first persuasion), `narrative` (story), `instructional` (teaching), `showcase` (impress), or `briefing` (neutral information) — then builds the outline and information hierarchy the visuals go on to serve. From the same material, `pyramid` leads with the conclusion and stacks the support beneath it, while `briefing` lays the facts out evenly and takes no side — a different mode gives the whole deck a different skeleton. Split, merge, reorder, cut, reframe: the structure is reasoned about, not inherited from whatever order your source happened to be in.
+In **Quick Mode** (the default), the AI reads your material, resolves the core message and narrative rhythm, and authors the slides directly in one lean context — without heavy upfront questionnaires or catalog bloat slowing the model down. Whenever you want explicit control before authoring, **Guided Mode** opens a lightweight constraint-first board where you fix only the constraints that matter (or point to a reference document / opt into a slide-by-slide outline) and leave the rest unrestricted. Whether the material calls for conclusion-first persuasion (`pyramid`), storytelling (`narrative`), teaching (`instructional`), visual showcase (`showcase`), or neutral briefing (`briefing`), splitting, merging, reordering, cutting, and reframing follow the argument rather than whatever order your source happened to be in.
 
 This is the less obvious half of the value. A beautiful deck built on a muddled argument is still muddled. PPT Master works the **logic layer and the visual layer**, which is why the output reads like someone thought about it rather than just formatted it — and because both layers stay yours to edit, you keep control of the argument, not only the pixels.
 
@@ -78,9 +78,9 @@ The choice is yours — and it doesn't stop at editors and models. Native chart 
 
 ## Features
 
-### Any Narrative Skeleton × Any Visual Style
+### Unrestricted Creative Range, with On-Demand Style Vocabularies
 
-A deck's design is set by two independent axes you combine freely: the **narrative skeleton** (mode, see the section above) decides how it argues, and the **visual style** decides how it looks — 18 built-ins from `swiss-minimal` and `editorial` to `dark-tech`, `brutalist`, and `ink-wash`, each with a `custom` option. Any one pairs with any other, locked once at confirmation and held stable across the deck.
+Modern models already bring strong visual judgment, so PPT Master defaults to **Unrestricted** design — letting palette, typography, layout rhythm, and visual treatment grow organically from your subject and real assets instead of forcing you to pick from a rigid style menu or pre-locking AI-invented directions. The repository still bundles 5 narrative modes and 18 visual-style references (such as `swiss-minimal`, `editorial`, `dark-tech`, `brutalist`, and `ink-wash`), loaded strictly on demand only when you or a template explicitly name one.
 
 The [PPT Master examples site](https://hugohe3.github.io/ppt-master-examples/) spans government fiscal analysis, AI architecture, editorial magazine, data journalism, Swiss grid, Memphis pop, risograph zine, and more.
 
@@ -103,7 +103,7 @@ Being honest about limitations:
 | Limitation | Detail |
 |---|---|
 | **Setup required** | Install Python, clone repo, configure AI editor. Not a "open browser and go" experience. |
-| **Slower generation** | 10–20 min for a 10-page deck (serial page-by-page for cross-slide consistency). SaaS tools take seconds. |
+| **Not instant templates** | Serial page-by-page authoring plus render verification takes a few minutes rather than seconds — trading instant speed for cross-slide consistency and real native depth. |
 | **No collaboration** | Local files, no real-time co-editing, no share links. |
 | **No full freeform canvas** | The browser live preview supports direct edits — select to change text/color/font/size, drag or arrow-key to reposition, with undo — plus click-to-annotate for AI rewrites. What it isn't is a full freeform canvas (a drag-anywhere visual editor): no on-canvas resize handles, and re-exporting to PPTX stays a chat step. |
 

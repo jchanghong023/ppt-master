@@ -1,8 +1,8 @@
-> See [`executor-base.md`](./executor-base.md) for the always-loaded Executor core.
+> See [`executor-base.md`](./executor-base.md) for the shared Executor core.
 
 # Executor Speaker-notes Branch
 
-Prepare and validate written PowerPoint speaker notes when enabled (Default: `design_spec.md §I`, enabled on legacy omission; Quick: the active Speaker Notes decision). When disabled, do not create `notes/total.md`.
+Prepare and validate written PowerPoint speaker notes when enabled (Guided Mode: `design_spec.md §I`, enabled on legacy omission; Quick Mode: the active Speaker Notes decision). When disabled, do not create `notes/total.md`.
 
 ## 1. Complete Speaker-notes Document
 
@@ -12,7 +12,7 @@ Prepare and validate written PowerPoint speaker notes when enabled (Default: `de
 
 **Early input**: after the roster is resolved and before SVG authoring, write the literal sections to `notes/total.md`. Use each section as its slide's written-note input, not as visible slide copy or a timing schedule. Reuse those sections at the final notes step.
 
-**Default — original notes**: treat a draft script or transcript as source material, not as frozen wording. Write notes in one batch after the final SVG quality check. Use natural presenter-facing prose, typically 2–5 sentences as content warrants. Use one language unless bilingual notes are confirmed; then keep the same content order in each language.
+**Default — original notes**: treat a draft script or transcript as source material, not as frozen wording. Write notes in one batch after the SVGs and inline expansions are complete, before `quick-verify`. Use natural presenter-facing prose, typically 2–5 sentences as content warrants. Use one language unless bilingual notes are confirmed; then keep the same content order in each language.
 
 ## 2. Final-SVG Grounding and Coverage
 
@@ -24,6 +24,7 @@ Prepare and validate written PowerPoint speaker notes when enabled (Default: `de
 - Text blocks / comparisons / processes: retain every distinct fact and link; weave short items causally or comparatively.
 - Charts / tables / KPIs: capture the takeaway, decisive numbers/trend, comparison basis, implication, and material uncertainty — not every cell or tick.
 - Quotes / semantic visuals: keep the key clause and attribution; explain visuals only from SVG + plan/sources, never guessed from pixels.
+- Fact-check every ranking, comparison, caveat, named subject, and status against the final SVG and source material. Synthesize without reciting on-slide text.
 - Omit static framing (backgrounds, decoration, chrome, page numbers, Master/Layout atoms); mention footers/sources only when attribution or uncertainty changes the argument.
 
 Follow the presenter's reading order (claim → evidence/mechanism → implication/bridge), without implementation details such as SVG ids and coordinates.
@@ -36,4 +37,4 @@ Follow the presenter's reading order (claim → evidence/mechanism → implicati
 | `balanced` | Link visible claim and evidence, explain trade-offs, bridge forward |
 | `presentation` | Carry reasoning, context, and detail intentionally kept off sparse slides |
 
-Put transitions naturally in the opening sentence. Return to Default Step 7.1 or `quick-generate.md` §4 to split and verify coverage.
+Put transitions naturally in the opening sentence. Return to Guided Mode Step 7 or `quick-generate.md` §4; `quick-verify` splits `notes/total.md` and verifies coverage.

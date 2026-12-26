@@ -12,7 +12,7 @@
 
 项目的主轴是**原生深度**：逐版本支持创作更多 PowerPoint 自身的对象、行为与可复用结构——持续向 PowerPoint 本身靠拢。完整论述见[项目定位章程](./project-positioning.md)；[PowerPoint ↔ SVG 映射指南](./powerpoint-svg-mapping.md)逐特性诚实记录当前边界。
 
-**Generate PPTX** 通过受约束的 SVG → DrawingML 创作新页面，可自由设计或应用已有的兼容模板工作区。已有 PPTX 可以作为源材料；美化会保留其页数、页序与逐页措辞，并重做视觉设计。
+**Generate PPTX** 通过受约束的 SVG → DrawingML 创作新的可编辑页面。默认使用快速模式，按需切入常规模式确认。可以应用已有兼容模板工作区，或单独借鉴视觉参考。美化保留源文稿的页数、页序和措辞，但重新设计页面。
 
 ---
 
@@ -36,7 +36,7 @@
 | 对象 | 状态 | 说明 |
 |---|---|---|
 | 文字 | 系统化 | 全 deck 字号角色锚点、逐处受限微调、层级与段落规则、原生可编辑文本 |
-| 原生 WordArt 与文字变形 | 暂不考虑 | 艺术字首选 AI 生成的装饰文字图片，普通可编辑文字负责兜底。原生 WordArt、文字变形与路径文字会额外引入一套创作和兼容性表面，却不能改善这条主路径，因此不生成 |
+| 弧形文字和装饰字 | 有限支持 | `textArchUp` 与 `textArchDown` 导出为可编辑的单行原生文字。任意 WordArt 或沿路径文字仍用图形或普通文字 |
 | 矢量形状 | 系统化 | primitive / 187 个 Office preset 原子（`preset_shape_svg.py` 支持 `deg`/`%` 人类单位、`--rotate`、渐变/图案/虚线画笔、`--as-clip-path`）→ 独立组合 → 布尔轮廓（`shape_boolean_svg.py render-spec` 支持 `partition`、`exclude_cutters`、`fills`、`shared`/`$ref`、`--as-clip-path`）→ 必要 freeform 构造阶梯，附原生转换规范与非等比缩放保护 |
 | 线条 / 连接符 | 有意的不对称 | 原生 `p:cxnSp` 导出支持兼容模板声明的端点绑定。新创作的连接符保持不连接，因为猜测哪些线该跟随对象移动会让图示变得不可靠 |
 | 图标 | 系统化 | 五套内置 SVG 图标库（12,027 枚）共用一个离线压缩包，`icon_sync.py search` 按文件名、Tabler 标签和 Simple Icons 标题检索，只提取项目选中的图标。保留描边圆角端点、转角与 `evenodd` 绕向归一化。插图式语义提示仍是 `images/` 下的生成切片，不进入图标库 |
@@ -82,7 +82,7 @@
 | 关注点 | 状态 | 说明 |
 |---|---|---|
 | 画布尺寸 | 系统化 | 画布契约选定演示文稿格式；SVG `viewBox` 是页面几何的唯一真值，配 fail-closed 校验，且同一 deck 的所有页面必须使用同一格式 |
-| Theme | 系统化 | 有锁的 Default 导出根据配色与字体合同逐 deck 派生 `clrScheme`、major/minor 字体与 Master 标题／正文默认字号。Flat Quick 保留转换器默认 Theme 脚手架；structured Quick 在工作区提供时保留逐 Master 源 Theme，并从语义 slot carrier 推导 Master 标题／正文字号默认值；SVG 派生的页面颜色与字体仍按直接值写入 |
+| 主题 | 系统化 | 快速模式从成品 SVG 提取扁平结构的主题色、标题和正文字体及母版字号。常规模式遵循锁定的角色，自动推导未限制项。结构化导出在有来源主题时按母版保留 |
 | 字体嵌入 | 有意边界 | 从不在包内嵌入字体；品牌 / 网络字体只有确认目标系统可用后才领衔，否则导出安全字体族，并把原意向字体记录在 Design Spec 中 |
 | 幻灯片节 | 有意边界 | 生成文稿不创建 PowerPoint 原生节。节只改变缩略图栏的组织方式，不影响幻灯片；长文稿需要分组时可在 PowerPoint 中添加 |
 | Master / Layout | 系统化 | 结构化路线输出真实的 `p:sldMaster` / `p:sldLayout` part |
@@ -121,8 +121,8 @@
 | 时间 | 主题 |
 |---|---|
 | 2026-03 | **原生 PPTX 路线成形** — SVG → DrawingML 链路可用；图表 / 版式模板索引上线 |
-| 2026-04 | **管线规模化** — 仅凭主题生成、70 个图表模板 + 三套图标库、`spec_lock` 跨页一致性契约、逐元素动画与旁白 / 视频导出 |
-| 2026-05 | **可视化编辑 + AI 图片体系化** — Live Preview 确定性原位编辑（基于 [@WodenJay](https://github.com/WodenJay) 的 [PR #85](https://github.com/hugohe3/ppt-master/pull/85)）、从 PPTX 创建模板工作区、rendering × palette × type 图片体系、旧版栅格 LaTeX 渲染器 |
+| 2026-04 | **管线规模化** — 仅凭主题生成、图表参考和图标库、`spec_lock` 跨页一致性契约、逐元素动画 |
+| 2026-05 | **实时预览与 AI 图片体系化** — 可编辑的项目 SVG 预览（基于 [@WodenJay](https://github.com/WodenJay) 的 [PR #85](https://github.com/hugohe3/ppt-master/pull/85)）和 rendering × palette × type 图片体系 |
 | 2026-06 | **mode 与 visual-style 双 catalog + intake 扩展** — 5 种叙事 mode × 18 种视觉风格（+ `custom`）、内容忠实的美化 profile、多 deck 合并 intake、可组合插画切片管线、网络图片质量闸门、源转换保真提升（图注识别基于 [@suay1113](https://github.com/suay1113) 的 [PR #191](https://github.com/hugohe3/ppt-master/pull/191)，超链接保留提炼自 [@ZhaoZuohong](https://github.com/ZhaoZuohong) 的 [PR #155](https://github.com/hugohe3/ppt-master/pull/155)） |
 | 2026-07 | **定位章程 + 原生母版 / 版式 + token 效率**（[v4.0.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.0.0)）— 三段式分步确认 UI、真 `p:sldMaster` / `p:sldLayout` 导出、`--native-charts-and-tables` opt-in、动效导出加固、图表模板库压缩 |
 | 2026-08 | **模板库 + 页面图重建 + 原生公式与链接 + AI 图像成为构图系统**（[v4.5.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.5.0)、[v4.6.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.6.0)、[v4.7.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.7.0)、[v4.8.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.8.0)）— brand / style / layout 工作区库、可视化按信息模型拆分且结构改为组合语法、Codex 支持的 `image-to-pptx` profile、三条可编辑整体设计方向、覆盖 Microsoft 365 文档化 profile 的可编辑 OMML 公式、原生超链接创作、可跨页复用的 AI 插画元素族与装饰艺术字、按任务决定来源并隔离审阅缩略图的配图路径、转场与对象动画的反向导入，以及四层能力覆盖地图 |
@@ -163,9 +163,7 @@ Generate PPTX 围绕新形状、文字和版式创作。它可以应用已有的
 
 会做：通过 prompt 精简 / 缓存命中率提升带来的间接改善。
 
-显式 `quick-generate` 是用户主动选择的工作流短路：它跳过 Strategist 和确认，随后创作 SVG，在 7 页及以上的 roster 上运行共用的中段 early gate，再运行一次无锁最终质量门并导出最终 PPTX。由于整个规划阶段不再发生——Strategist reference 的加载、`design_spec.md` / `spec_lock.md` 的写入、分步确认往返——这部分 token 开销随之消失，而逐页 SVG 创作的开销不变。它保留同一套页面级视觉与资源创作能力，以及共享的 SVG / 资源阻塞标准；它不运行 Spec Lock 对齐检查，也不从 lock 派生当前项目 Theme。Flat Quick 保留转换器默认 Theme 脚手架；structured Quick 在工作区提供时保留逐 Master 源 Theme，并从语义 slot carrier 推导 Master 标题／正文字号默认值。由于没有已确认的设计契约或可恢复的决策历史，它不承诺与 Default 作出相同设计，也不承诺具体耗时。
-
-默认 Generate 流程仍坚持质量优先。
+默认使用快速模式，省去独立的策略规划和确认开销。两种模式都逐页创作，检查素材与 SVG，在总页数达到 7 页时执行中段检查，并在发布前验证最终草稿。快速模式跳过锁定项对齐检查。常规模式按需增加规划和确认。实际设计决策和耗时因任务而异。
 
 ### 独立 CLI / 托管 SaaS / 桌面 App 形态
 

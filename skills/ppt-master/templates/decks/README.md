@@ -6,8 +6,8 @@
 |---|---|
 | Template kind | `deck`: application context + integrated identity + structure |
 | Workspace provenance | Existing `replication_mode` metadata; `mirror` permits literal reuse but does not select it |
-| Application planning | Strategist decides which prototypes to select, repeat, skip, or reorganize and derives the exporter behavior |
-| PPTX structure | The workspace is `structured`; the plan decides whether pages compile its structure or use it as visual reference |
+| Application planning | Guided Mode Strategist or Quick Mode context decides which prototypes to select, repeat, skip, or reorganize and derives the exporter behavior |
+| PPTX structure | The workspace is `structured`. Generated PPTX is structured unless the user requests visual-only application |
 
 The tracked built-in [`decks_index.json`](./decks_index.json) maps `deck_id → { summary, canvas_format, page_count, primary_color }`; this README enumerates no decks. Index summaries lead with the presentation family and outcome — visual tone alone never selects a Deck; open its Template Overview to judge fit.
 

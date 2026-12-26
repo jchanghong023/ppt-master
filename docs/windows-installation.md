@@ -73,19 +73,28 @@ python -c "import pptx; import fitz; print('All core dependencies OK')"
 
 ## Step 5 — Run a Minimal Example
 
-Open the `ppt-master` folder in an agent-capable AI tool (Claude Code, Codex, Cursor, a VS Code agent, etc.) and type in the chat:
+Steps 1–4 set up Python and the project files. Next, point your AI agent at this folder:
+
+1. **Open or add the project folder in an agent-capable AI tool** (Claude Code, Codex, Cursor, a VS Code agent, DeepSeek Harness / DSH, or any other tool that can read/write local files and run shell commands):
+   - IDE / desktop apps: use **Open Folder** or **Add Workspace** and select your `ppt-master` folder;
+   - CLI agents: `cd` into the folder before launching.
+   - **Check the folder level**: the folder you open should directly contain `AGENTS.md`, `requirements.txt`, and `skills/` (if a ZIP extracted an extra wrapper such as `ppt-master\ppt-master-main\`, select the inner folder that actually contains `AGENTS.md`).
+
+2. **Start a new chat, explicitly invoke `ppt-master`, and send the test prompt**. If the host has no skill picker, explicitly ask it to read and follow `skills/ppt-master/SKILL.md`.
 
 ```
-Read skills/ppt-master/SKILL.md and follow it. Use Quick mode to generate a simple three-slide test PPT from my notes: install Python, open the working folder, and export a PPTX.
+Use ppt-master to make a 3-slide test deck about "Hello World" with a cover, a content slide, and a closing slide.
 ```
 
-Asking for **quick generation** is what keeps this smoke test short: the AI skips the Strategist analysis and the design-confirmation round trips and goes straight to authoring and export. The default flow confirms the design spec with you first, which is what you want for a real deck but slow when all you are checking is that the environment works. Full guide → [Quick mode](./getting-started.md#quick-mode).
+Use the Python interpreter where you installed the dependencies. For desktop and web agents, see the [FAQ](./faq.md#q-how-do-i-use-ppt-master-in-desktop--web-agents-such-as-deepseek-harness-dsh).
+
+[Quick Mode](./getting-started.md#quick-mode) runs by default and goes directly to authoring and export. To try [Guided Mode](./getting-started.md#guided-mode), ask to review the outline or choose a template first.
 
 When it finishes, you should see:
 
 - A native DrawingML `.pptx` under `exports/`, generated from `svg_output/`, that opens in PowerPoint and remains editable element by element.
 
-That's the check that matters — if the file is there and opens, **you're done.** Note that quick generation skips `finalize_svg.py`, so there is no `svg_final/` preview directory; the default flow produces one, containing self-contained visual-preview SVGs. They may be inserted manually as SVG pictures, but manual "Convert to Shape" is outside the supported contract.
+If the file opens, **you're done.** Quick Mode skips `finalize_svg.py`. Only Guided Mode runs that separate `svg_final/` preview step. You can insert the previews as SVG pictures. Manual **Convert to Shape** is outside the supported workflow.
 
 ---
 
@@ -167,7 +176,16 @@ python -c "import sys, sysconfig; print(sys.version); print(sysconfig.get_platfo
 
 ### `ModuleNotFoundError`
 
-`pip` installed to a different Python. Use `python -m pip install -r requirements.txt` to match.
+Two common causes:
+
+- **`pip` and `python` point to different environments in PowerShell**: run `python -m pip install -r requirements.txt` so packages install into the matching interpreter.
+- **Step 4 passes in PowerShell, but the AI tool still reports missing packages**: some desktop agents (such as DSH Desktop) bundle their own Python instead of using the one from Step 3. Run this in the PowerShell where Step 4 passed:
+
+  ```powershell
+  python -c "import sys; print(sys.executable)"
+  ```
+
+  Then tell the agent: `Run all PPT Master scripts with this Python interpreter: <paste the full python.exe path>`.
 
 ### `import fitz` fails
 

@@ -68,7 +68,7 @@ def _chart(attributes: dict | None = None, **extra: object) -> str:
 
 
 class NativeChartRoundtripIdentityTests(unittest.TestCase):
-    def _export(self, body: str, *, trace_out: list | None = None) -> tuple:
+    def _export(self, body: str, **options: object) -> tuple:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             svg = root / "chart.svg"
@@ -77,7 +77,7 @@ class NativeChartRoundtripIdentityTests(unittest.TestCase):
                 encoding="utf-8",
             )
             xml, _media, rels, targets, parts, content_types = convert_svg_to_slide_shapes(
-                svg, resource_root=root, native_objects=True, trace_out=trace_out,
+                svg, resource_root=root, native_objects=True, **options,
             )
         return ET.fromstring(xml), rels, parts, content_types, targets
 
@@ -208,3 +208,26 @@ class NativeChartRoundtripIdentityTests(unittest.TestCase):
             targets.append(target)
         self.assertEqual(len(set(targets)), 2)
         self._assert_unique_ids(slide)
+
+    def test_static_native_chart_keeps_identity_without_automatic_animation(self) -> None:
+        body = _chart({
+            "data-pptx-shape-id": "29",
+            "data-pptx-shape-name": "Chart id='45'",
+            "data-pptx-role": "decoration",
+        })
+        for explicit in (False, True):
+            with self.subTest(explicit=explicit):
+                ids = {"chart": []}
+                trace = []
+                slide, *_, targets = self._export(
+                    body, trace_out=trace, group_shape_ids=ids,
+                    animation_group_overrides=frozenset({"chart"}) if explicit else frozenset(),
+                )
+                self.assertEqual(ids["chart"], [29])
+                self.assertEqual(targets, [(29, "chart")] if explicit else [])
+                event = next(event for event in trace[0]["events"] if event.get("id") == "chart")
+                self.assertEqual(event["shape_id"], 29)
+                self.assertTrue(event["identity_required"])
+                frame = slide.find(".//p:graphicFrame/p:nvGraphicFramePr/p:cNvPr", NS)
+                self.assertEqual(frame.get("id"), "29")
+                self.assertEqual(frame.get("name"), "Chart id='45'")

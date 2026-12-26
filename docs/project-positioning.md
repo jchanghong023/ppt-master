@@ -14,7 +14,7 @@ This English file is the canonical policy source. The [Chinese version](./zh/pro
 
 > **PPT Master is an open-source, chat-driven workflow that lets AI reason the argument into shape first, then design and produce a real, editable PowerPoint — not slide images or a thin editable skin. Its defining axis is native depth: author more of PowerPoint's own object model, behavior, and reusable structure, release after release.**
 
-The input may be a topic, source material, data, design references, brand assets, an existing template workspace, or a `.pptx`. The workflow always creates a new deck. When a PPTX is the source, generation can restructure its content or use Beautify to keep the slide count, order, and wording while redesigning the visuals.
+The input may be a topic, source material, data, visual reference decks, brand assets, or an existing compatible template workspace. Invoke the skill explicitly. It always creates a new editable PPTX: Quick Mode authors directly by default, while Guided Mode provides upfront confirmation on request. A PPTX may supply content, act as a separate visual reference, or be redesigned with Beautify while preserving slide count, order, and wording.
 
 That native depth is a direction of travel, not a fixed checklist. PPT Master's north star is to keep converging with PowerPoint itself, narrowing the gap between what an AI can generate and what a skilled user can build by hand. The [PowerPoint ↔ SVG Mapping Guide](./powerpoint-svg-mapping.md) records the current boundary honestly, feature by feature.
 
@@ -28,8 +28,7 @@ A useful deck has two layers: the reasoning that makes the argument work, and th
 
 | Axis | Position | Product consequence |
 |---|---|---|
-| Logic first | Settle the core message, narrative mode, outline, hierarchy, and evidence before drawing slides | The deck's structure is reasoned about, not blindly inherited from source order |
-| Native depth | Editability is table stakes; the real question is how much of PowerPoint the result actually contains | Author genuine PowerPoint shapes, text, pictures, charts, tables, slide masters and layouts, notes, transitions, animation, and package behavior within the supported mappings |
+| Logic first | Reason through the core message, narrative rhythm, hierarchy, and evidence; use optional constraint or outline review when needed | The structure follows the argument, not the source order or a set of fixed visual choices |
 | Honest editability | The output is a draft the user keeps editing, not a flattened image and not a promise of one-shot perfection | Trade-offs between visual fidelity, data-backed objects, cross-app rendering, and preservation stay explicit |
 | User control | The workflow, project state, and output belong to the user | Costs remain transparent, data stays local apart from chosen provider calls, and no editor, model, or platform becomes mandatory |
 
@@ -45,7 +44,7 @@ PPT Master is primarily for people who:
 - Care about the logic of the deck and the depth of its PowerPoint editability, not merely whether the file opens as `.pptx`.
 - Prefer coherent design and reliable delivery over instant generation.
 - Need local project ownership, transparent costs, and freedom to choose an AI agent, model, and provider.
-- Accept that the model sets the ceiling and are willing to review the direction and finish the last mile in PowerPoint when needed.
+- Accept that the model sets the ceiling, state hard constraints only where they matter, and finish the last mile in PowerPoint when needed.
 - Can use a chat-driven AI tool and a local Python environment, even if they do not write code themselves.
 
 PPT Master is not optimized for users who primarily need zero-setup browser generation, instant slides, real-time team co-editing, or a guaranteed final deck with no human judgment or revision.
@@ -98,7 +97,7 @@ Provider diversity may be bundled to preserve openness and practical usability, 
 
 The technical architecture serves the positioning; it is not the positioning itself.
 
-- **Constrained SVG → DrawingML** is the primary authoring and compilation path for newly designed slides: the AI works in a model-friendly visual language, and deterministic tools build native PowerPoint objects.
+- **Local Python slide engine + constrained SVG → DrawingML** is the primary route for newly designed slides. Deterministic layout and text tooling supports authoring, and the compiler builds native PowerPoint objects and derives flat deck themes. The draft is verified before publication.
 - **Template workspaces** declare reusable brand identity and, where applicable, Master / Layout, slot, and asset structure before new slides are authored; structure is not guessed after the fact.
 - **Sidecars and package-level stages** own speaker notes, transitions, animation, and other presentation behavior that does not belong in static page SVG.
 - **Project artifacts and validation gates** keep the process inspectable, resumable, testable, and safe to re-export.
@@ -153,7 +152,7 @@ The number of files or workflows is not itself a reason to add or remove a capab
 
 A successful PPT Master session should look like this:
 
-> The user gives an AI agent a topic, source material, design references, a reusable template, or an existing PowerPoint. The AI reasons the argument into shape before it designs, the user confirms the choices that matter, and the workflow returns a coherent, validated PowerPoint with deep native editability, plus enough local project state to present, refine, reuse, or re-export it.
+> The user gives an AI agent a topic, source material, one-off reference decks, a reusable template, or an existing PowerPoint. The AI reasons the argument into shape and designs directly in one pass — or pauses for lightweight constraint-first confirmation when requested — and the workflow returns a coherent, validated PowerPoint with deep native editability, plus enough local project state to present, refine, reuse, or re-export it.
 
 Future work should improve this outcome in the following priority order:
 

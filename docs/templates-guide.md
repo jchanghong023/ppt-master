@@ -16,7 +16,7 @@ This guide answers three questions:
 
 Use an existing workspace to generate a fresh deck. For example: `Make a deck from sources/report.pdf with template skills/ppt-master/templates/layouts/presentation_core/.`
 
-Pass a raw `.pptx` as source material if you want a new deck based on it, not as a template path.
+A raw `.pptx` is not a template path. To borrow visual cues for a one-off deck, give the agent both the new content and the reference decks. It inspects the references separately and authors fresh slides.
 
 Choose the workspace kind by what must be reused:
 
@@ -37,8 +37,8 @@ stay separate.
 
 The two rules that prevent most mistakes:
 
-1. Default Generate [Step 3](../skills/ppt-master/workflows/generate-pptx.md#step-3-template-candidate-preparation) only prepares candidates. Stage 1 confirms the communication contract and free-design/template choice together.
-2. Ordinary requests start in free design. Explicit template intent or any exact workspace root opens template mode; exactly one supplied root is preselected, while multiple roots remain unselected candidates. A non-free selection is installed after Stage 1 and before template-aware final Stage 2.
+1. Quick Mode runs by default. Provide compatible exact workspace roots to apply templates directly, or omit them for free design.
+2. Ask to select a template interactively or compare alternatives of the same kind to start Guided Mode. [Step 3](../skills/ppt-master/workflows/generate-pptx.md#step-3-template-candidate-preparation) prepares candidates. Stage 1 confirms the communication goal and template choice together. The agent installs the selected roots before Stage 2.
 
 ---
 
@@ -46,7 +46,7 @@ The two rules that prevent most mistakes:
 
 ### How selection works
 
-Default Generate places template selection inside **Stage 1**, beside the
+Guided Mode places template selection inside **Stage 1**, beside the
 communication contract. The page first shows switchable
 Free design / Use templates choices. Ordinary requests initialize Free design
 and keep the detailed selectors collapsed. Explicit template intent or any
@@ -55,14 +55,13 @@ Brand/Style/Layout/Deck plus supplied-root candidates. Exactly one supplied root
 is preselected; multiple roots remain unselected candidates. The system does
 not infer a specific template from the topic.
 
-> **Quick Generate exception:** Quick never opens that page. Exact roots in the
+> **Quick Mode** skips the selector. Exact roots in the
 > request are validated and used directly, with at most one contribution per
 > kind. Layout and Deck may coexist, with Layout taking structural precedence;
 > a multi-kind root contributes all of its specs.
-> No exact root means free design. Bare names still do not resolve. Quick is
-> lockless, not structureless: free design and Brand/Style-only output stays
+> No exact root means free design. Bare names still do not resolve. Free design and Brand/Style-only output stays
 > flat, while an installed Layout/Deck structure owner remains explicit
-> Master/Layout/slot metadata in the authored SVGs and exported PPTX.
+> Master/Layout/slot metadata in the authored SVGs and exported PPTX unless you request visual-only use.
 
 ### How to use the selector
 
@@ -75,13 +74,13 @@ when present; otherwise Deck does. The
 specified-root channel contributes at most one workspace, atomically with every
 kind it exposes. The lists
 come only from the four built-in kind indexes plus any local kind indexes; the workflow never scans the template
-directories. Send an exact Brand/Style/Layout/Deck workspace root in chat when
-you want template mode opened and that sole path preselected. Anywhere in the
-sentence is fine; the path just has to be unambiguous:
+directories. To review the selection before generation, request Guided Mode
+and send one exact Brand/Style/Layout/Deck workspace root. The selector opens
+with that path preselected. Here are three ways to phrase the request.
 
-> "use this template: `skills/ppt-master/templates/layouts/presentation_core/`" ✅
-> "use last deck's template: `projects/last_deck/`" ✅
-> "make a product introduction with `/Users/me/Desktop/our_brand_v3/`" ✅
+> "Use Guided Mode with `skills/ppt-master/templates/layouts/presentation_core/`." ✅
+> "Let me confirm the template from `projects/last_deck/` first." ✅
+> "Show me design options for a product introduction with `/Users/me/Desktop/our_brand_v3/`." ✅
 
 For every template kind, provide the **workspace root**, not its inner `templates/` directory. A root matching an indexed entry may appear as `library`; an unregistered root remains `explicit`. These labels record discovery, not priority. The path may point to a built-in workspace under `skills/ppt-master/templates/<kind>/<id>/`, an existing personal workspace under `skills/ppt-master/templates/local/<kind>/<id>/`, a project such as `projects/<name>/`, or another compatible workspace. Each selected root is validated as a unit. Installation maps its specs and assets once, installs only the effective structural roster (Layout when present, otherwise Deck), and ignores `exports/`.
 
@@ -106,7 +105,7 @@ stronger fit exists. Reference-led use may redesign after studying the full
 roster; augment-only preserves existing non-slot objects, permits slot edits,
 and only adds; replacement-only changes information carriers while preserving
 the rest. These are examples, not fixed options. Any prototype-specific exception
-names the exact SVG basename. Quick makes and freezes the same paragraph only in
+names the exact SVG basename. Quick Mode makes and freezes the same paragraph only in
 its active context instead of writing confirmation/spec artifacts.
 
 > **Compatibility:** A workspace must expose its Design Spec under `templates/`. Flat-root packages and packages with legacy structure markers, such as atomic placeholders or unmapped Master/Layout metadata, are rejected rather than upgraded in place. See the [workspace contract](./templates-architecture.md).
@@ -116,7 +115,7 @@ its active context instead of writing confirmation/spec artifacts.
 - **A bare template name in chat**: "presentation_core" / "China Telecom template" does not resolve implicitly or preselect a workspace. Choose the registered entry on the page or return its exact path in chat.
 - **Style descriptions**: "McKinsey style" / "Google style" / "minimalist" / "Keynote style" remain design briefs. They never activate a workspace unless the user selects one or supplies its exact root.
 
-This is intentional: the AI never makes a fuzzy or interpretive judgment about whether wording maps to a template. The Stage-1 mode switch is always available in Default Generate, while only an exact root selected from the indexed controls activates a workspace.
+Guided Mode lets you switch between free design and templates in Stage 1. Only the exact roots selected there are installed.
 
 To browse in chat, ask "what templates are available?" The chat listing and Stage-1 selector use the same built-in and local indexes. Listing alone does not select anything; return one of those exact paths or make the choice on the page.
 
@@ -146,7 +145,7 @@ Template workspace: projects/acme_template/
 
 For chat-based explicit root selection, path labels are optional but exact roots are mandatory. The page's library selection already carries exact roots. The page allows one registered selection per kind and one specified root, and rejects only duplicate kinds. Layout and Deck may be selected together; Layout then owns structure while Deck retains its other segments. A specified multi-kind root is all-or-nothing; its exposed kinds cannot be selected again from the library.
 
-You do not need to choose a template-use mode. Strategist reads the effective structural roster—Layout when present, otherwise Deck—and current content, then decides which pages to select, repeat, skip, reorder, or reorganize. Brand instead supplies identity constraints, while Style supplies direction/method defaults; both leave pages freely composed unless another workspace supplies structure. If you care about a specific boundary, state it in ordinary language in the same request—for example, “keep the cover and closing page exactly, choose suitable middle pages yourself” or “use only the visual language”. That explicit sentence wins over AI judgment.
+You do not need to choose a template-use mode. The agent reads the effective structural roster—Layout when present, otherwise Deck—and current content, then decides which pages to select, repeat, skip, reorder, or reorganize. Brand instead supplies identity constraints, while Style supplies direction/method defaults; both leave pages freely composed unless another workspace supplies structure. If you care about a specific boundary, state it in ordinary language in the same request—for example, “keep the cover and closing page exactly, choose suitable middle pages yourself” or “use only the visual language”. That explicit sentence wins over AI judgment.
 
 ### Template catalog
 
@@ -158,7 +157,7 @@ Built-in templates are organized into four kinds, each with a tracked discovery 
 - [`decks_index.json`](../skills/ppt-master/templates/decks/decks_index.json) — recurring presentation applications with integrated identity, structure, and factual prototype descriptions
 
 These four indexes plus any `templates/local/{brands,styles,layouts,decks}/*_index.json`
-files are the complete registered-library source for the Default Stage-1 template
+files are the complete registered-library source for the Guided Mode Stage-1 template
 controls and chat discovery; directories are never scanned. Local indexes use
 the same schema and are Git-ignored with their personal workspaces.
 Ask "what templates are available?" for a readable list with exact workspace
@@ -167,37 +166,28 @@ installation / segment-ownership rules: [`templates-architecture.md`](./template
 
 ### Free design vs template
 
-Free design is **not** "no structure" or "no style" — the Strategist still plans the narrative, hierarchy, and visual system for that specific deck. Its generated pages use `pptx_structure.mode: flat`, so every visible object remains Slide-local. Brand-only and Style-only workspaces also stay `flat`; Brand supplies identity constraints, while Style supplies reusable method and visual-default seeds. Layout and Deck workspaces expose a reusable Master / Layout / slot contract. Strategist inspects the real prototypes and current content, then automatically decides whether to use that structure or only its visual language.
+Free design still uses a narrative, hierarchy, and visual system. Free-design and Brand/Style-only slides use `pptx_structure.mode: flat`, so visible objects remain Slide-local. Layout and Deck workspaces define reusable Master/Layout/slot structure. The agent selects prototypes to fit the new content. To borrow their look without carrying their structure into the new deck, explicitly request **visual-only** use.
 
 > Rule of thumb: use a Brand workspace when identity must be fixed; use a Style workspace when a repeatable method and visual direction should travel without page prototypes; use a Layout workspace when brand-neutral structure should be reused while purpose remains open; use a Deck when a branded structural system or recurring communication application should travel as one contract. Use free design when composition should grow only from the current content.
 
 ### A style brief is not a Style workspace
 
-A **style brief** is interpretive language ("minimalist" / "Keynote-style" / "editorial") that the Strategist turns into concrete design choices for one deck. A **Style workspace** is an existing `kind: style` template with a reusable communication method and visual defaults. Select it in Default or supply its exact workspace root.
-
-| | Style workspace | Style brief |
-|---|---|---|
-| How invoked | Stage-1 template selection or exact workspace root | Free-form description in your message; does not select a workspace |
-| What it supplies | Reusable method, role/evidence discipline, and visual defaults; no identity truth or page prototypes | Intent that the Strategist interprets into mode, visual style, color, typography, icons, and imagery |
-| Confirmation | Stored values seed final Stage 2; Brand/Deck identity and user-confirmed choices remain authoritative | No pre-authored values; the Strategist proposes concrete candidates and the user confirms them |
-| Best for | Repeating a design/argument approach across projects without freezing pages | Expressing a desired feel for the current project only |
-
-A style description and a Style workspace still go through different machinery: "minimalist" is interpretive language and stays in free design, while `templates/styles/<id>/` is a real registered workspace selected on the page or through an exact path. `kind: style`, final Stage-2 `visual_style`, and internal `template_reuse_scope: style` are separate axes.
+A **style brief** is a description such as “minimalist” or “editorial.” Quick Mode uses it as an authoring constraint; Guided Mode can record it on the constraint board. A **Style workspace** is a selected `kind: style` template with reusable communication methods and visual defaults. Choose it in Guided Mode or provide its exact root.
 
 ### How style briefs are interpreted
 
-The Strategist separates two independent choices:
+In Quick Mode (default), the agent applies your stated style brief directly while authoring and leaves every unspecified dimension free. In Guided Mode, any explicitly requested constraint is recorded in Stage 2 (with all open dimensions defaulting to **Unrestricted**) — built-in catalogs under [`references/modes/`](../skills/ppt-master/references/modes/) and [`references/visual-styles/`](../skills/ppt-master/references/visual-styles/) are loaded strictly on demand only when a user or installed template explicitly names a catalog ID, never preloaded to propose AI design candidates:
 
-- **Mode** controls how the deck communicates: `pyramid`, `narrative`, `instructional`, `showcase`, `briefing`, or a confirmed `custom` direction.
-- **Visual style** controls how the pages look: built-ins such as `swiss-minimal`, `editorial`, `dark-tech`, `data-journalism`, `ink-wash`, and others, plus `custom`.
+- **Mode** (optional restriction): `pyramid`, `narrative`, `instructional`, `showcase`, `briefing`, or `custom` prose.
+- **Visual style** (optional restriction): built-ins such as `swiss-minimal`, `editorial`, `dark-tech`, `data-journalism`, `ink-wash`, and others, or `custom` prose.
 
-Any mode can pair with any visual style. Terms such as "Keynote-style product launch" may influence both axes — for example, a `showcase` narrative with a restrained high-whitespace visual system — but they are never a template lookup token. The user confirms the resulting choices before generation. The canonical catalogs live under [`references/modes/`](../skills/ppt-master/references/modes/) and [`references/visual-styles/`](../skills/ppt-master/references/visual-styles/).
+Terms such as "Keynote-style product launch" are never template lookup tokens; they simply guide the current deck's style constraint while keeping everything unstated open.
 
 ---
 
 ## 2. Verify native Master and Layout reuse
 
-For a generated deck that used a Layout or Deck workspace, verify the release artifact in Microsoft PowerPoint:
+For a structured deck generated with a Layout or Deck workspace, verify the release artifact in Microsoft PowerPoint:
 
 | Check | Expected result |
 |---|---|

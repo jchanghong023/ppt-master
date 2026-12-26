@@ -12,7 +12,7 @@
 
 The defining axis is **native depth**: author more of PowerPoint's own object model, behavior, and reusable structure, release after release — converging with PowerPoint itself. The [positioning charter](./project-positioning.md) states the full thesis; the [PowerPoint ↔ SVG Mapping Guide](./powerpoint-svg-mapping.md) records the current boundary honestly, feature by feature.
 
-**Generate PPTX** authors new slides through constrained SVG → DrawingML, with free design or an existing compatible template workspace. An existing PPTX can be source material; Beautify keeps its slide count, order, and wording while regenerating the visual design.
+**Generate PPTX** creates new editable slides through constrained SVG → DrawingML. Quick Mode runs by default; Guided Mode adds confirmation on request. Generate can apply existing compatible template workspaces and draw from separate design references. Beautify preserves source slide count, order, and wording while redesigning the deck.
 
 ---
 
@@ -36,7 +36,7 @@ A presentation is four layers: what is on the slide, how it is arranged, how it 
 | Object | Status | Notes |
 |---|---|---|
 | Text | Systematized | Role anchors deck-wide, bounded per-occurrence adjustment, hierarchy and paragraph rules, natively editable runs |
-| Native WordArt & warped text | Not planned | AI-generated decorative lettering is the preferred visual carrier, with ordinary editable text as the fallback. Native WordArt, text warp, and text-on-path would add a separate authoring and compatibility surface without improving that path, so they are not generated |
+| Arched text and decorative lettering | Bounded | `textArchUp` and `textArchDown` compile as editable single-line native text. Arbitrary WordArt or text-on-path needs prepared graphics or ordinary text |
 | Vector shapes | Systematized | Primitive / 187 Office-preset atoms (`preset_shape_svg.py` with `deg`/`%` units, `--rotate`, gradient/pattern/dash paints, `--as-clip-path`) → independent composition → Boolean contours (`shape_boolean_svg.py render-spec` with `partition`, `exclude_cutters`, `fills`, `shared`/`$ref`, `--as-clip-path`) → necessary freeform construction ladder, with native conversion rules and aspect-sensitive non-uniform scale guards |
 | Lines & connectors | Asymmetric by design | Native `p:cxnSp` export supports declared endpoint bindings from compatible template inputs. Newly authored connectors stay unconnected; guessing which lines should move with other objects would make diagrams unreliable |
 | Icons | Systematized | Five SVG libraries (12,027 icons) in one offline archive. `icon_sync.py search` searches filenames, Tabler tags, and Simple Icons titles; sync extracts only selected icons. Round stroke caps/joins and `evenodd` winding normalization are preserved. Illustrated semantic cues remain generated slices under `images/` for ordinary image composition and never become icon-library entries |
@@ -82,7 +82,7 @@ A presentation is four layers: what is on the slide, how it is arranged, how it 
 | Concern | Status | Notes |
 |---|---|---|
 | Slide size | Systematized | The canvas contract selects the presentation format; the SVG `viewBox` is the single geometry truth with fail-closed validation, and every page in a deck must agree on one format |
-| Theme | Systematized | Lock-backed Default export derives each deck's `clrScheme`, major/minor fonts, and Master title/body size defaults from its palette and typography contract. Flat Quick keeps converter-default Theme scaffolding. Structured Quick retains installed per-Master source Themes when available and infers Master title/body size defaults from semantic slot carriers; SVG-derived page colors and fonts remain direct values |
+| Theme | Systematized | Quick Mode derives flat-deck colors, major/minor fonts and Master text sizes from authored SVGs. Guided Mode honors locked roles and derives unrestricted ones. Structured export retains per-Master source Themes when available |
 | Font embedding | Bounded by design | Fonts are never embedded in the package; a brand or web face leads only after confirmed availability on the target system, otherwise export uses a safe family and keeps the intended face recorded in the Design Spec |
 | Slide sections | Bounded by design | Generated decks do not author PowerPoint Sections. The sections organize the thumbnail pane without changing the slides; use PowerPoint to group a long deck |
 | Master / Layout | Systematized | Real `p:sldMaster` / `p:sldLayout` parts on structured routes |
@@ -121,8 +121,8 @@ One line per month. Full detail lives in the [release notes](https://github.com/
 | When | Theme |
 |---|---|
 | 2026-03 | **Native PPTX route takes shape** — the SVG → DrawingML chain becomes usable; chart/layout template indexes ship |
-| 2026-04 | **Pipeline at scale** — topic-only generation, 70 chart templates + three icon libraries, the `spec_lock` cross-page consistency contract, per-element animation and narration/video export |
-| 2026-05 | **Visual editing + AI-image systematization** — Live Preview with deterministic in-place editing (built on [@WodenJay](https://github.com/WodenJay)'s [PR #85](https://github.com/hugohe3/ppt-master/pull/85)), template workspaces from PPTX, the rendering × palette × type image system, and the legacy raster LaTeX renderer |
+| 2026-04 | **Pipeline at scale** — topic-only generation, chart references and icon libraries, the `spec_lock` cross-page consistency contract, and per-element animation |
+| 2026-05 | **Live preview and AI-image systematization** — editable SVG project previews (built on [@WodenJay](https://github.com/WodenJay)'s [PR #85](https://github.com/hugohe3/ppt-master/pull/85)) and the rendering × palette × type image system |
 | 2026-06 | **Mode & visual-style dual catalogs + intake expansion** — 5 narrative modes × 18 visual styles (+ `custom`), content-faithful beautify profile, multi-deck intake, composable-illustration pipeline, web-image quality gates, source-conversion fidelity gains (caption recognition from [@suay1113](https://github.com/suay1113)'s [PR #191](https://github.com/hugohe3/ppt-master/pull/191), hyperlink preservation distilled from [@ZhaoZuohong](https://github.com/ZhaoZuohong)'s [PR #155](https://github.com/hugohe3/ppt-master/pull/155)) |
 | 2026-07 | **Positioning charter + native masters & layouts + token efficiency** ([v4.0.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.0.0)) — three-pass staged confirmation UI, real `p:sldMaster` / `p:sldLayout` export, `--native-charts-and-tables` opt-in, motion-export hardening, chart template library compacted |
 | 2026-08 | **Template library + page-image reconstruction + native math and links + AI imagery as composition** ([v4.5.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.5.0), [v4.6.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.6.0), [v4.7.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.7.0), [v4.8.0](https://github.com/hugohe3/ppt-master/releases/tag/v4.8.0)) — brand / style / layout workspace library, visualizations split by information model with structure as a composition grammar, the Codex-supported `image-to-pptx` profile, three editable whole-solution design directions, editable OMML formulas across the documented Microsoft 365 profile, native hyperlink authoring, composable AI illustration families and decorative lettering, task-driven image sourcing with isolated thumbnail review, transition and object-animation reverse import, and the four-layer coverage map |
@@ -163,23 +163,7 @@ In the cost / speed / quality triangle this project picks **quality**. ~20 minut
 
 Will do: indirect improvements via prompt slimming / cache hit rate.
 
-Explicit `quick-generate` is a user-selected workflow shortcut: it skips
-Strategist and confirmation, then authors SVG, runs the shared mid-roster
-early gate on rosters of seven or more pages plus one lockless final quality
-gate, and exports the final PPTX. Because the whole
-planning phase no longer happens — the Strategist reference load, the
-`design_spec.md` / `spec_lock.md` artifacts, and the staged confirmation round
-trip — its token cost disappears with it, while per-page SVG authoring is
-unchanged. It keeps the same page-level visual and resource-authoring
-capabilities and the shared SVG/resource blocking standards. It does not run
-Spec Lock alignment checks or derive a current-project Theme from a lock. Flat
-Quick keeps converter-default Theme scaffolding; structured Quick retains
-installed per-Master source Themes when available and infers Master title/body
-size defaults from semantic slot carriers. Without a confirmed design contract
-or resumable decision history it does not promise the same design decisions or
-wall-clock time as Default.
-
-The default Generate pipeline continues to prefer quality over speed.
+Quick Mode runs by default. It skips separate Strategist planning and confirmation, reducing the cost of that stage. Both modes still author each slide, check resources and SVGs, run an early check on decks of seven or more slides, and verify the final draft before publishing. Quick Mode skips lock alignment. Guided Mode adds planning and confirmation when requested. Actual design choices and elapsed time vary between runs.
 
 ### Standalone CLI / hosted SaaS / desktop app form factors
 

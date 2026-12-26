@@ -49,6 +49,7 @@ from xml.etree import ElementTree as ET
 
 from compact_svg_coordinates import compact_svg_tree
 from console_encoding import configure_utf8_stdio
+from pptx_effects import PRESERVED_EFFECT_ATTRIBUTES
 from pptx_shapes import (
     NATIVE_FALLBACK_SHA256_ATTR,
     resolve_preset_preview_hash,
@@ -134,10 +135,7 @@ def _serialize_svg(element: ET.Element) -> bytes:
 # payloads. They belong in the complete import SVG, not its lightweight view.
 AUTHORING_OMITTED_SOURCE_ATTRIBUTES = {
     "data-name",
-    "data-pptx-effect-ooxml",
-    "data-pptx-effect-ooxml-sha256",
-    "data-pptx-effect-reason",
-    "data-pptx-effect-status",
+    *PRESERVED_EFFECT_ATTRIBUTES,
     "data-pptx-gradient-ooxml",
     "data-pptx-gradient-ooxml-sha256",
     "data-pptx-gradient-preview-sha256",

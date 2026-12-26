@@ -44,6 +44,19 @@ def _bands(percent, color, background='white'):
 
 
 class PixelHealthTests(unittest.TestCase):
+    def test_discover_live_preview_before_explicit_url_override(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(visual_review, "process_alive", return_value=True),
+        ):
+            project = Path(directory)
+            lock = project / "live_preview" / "lock.json"
+            lock.parent.mkdir()
+            lock.write_text('{"port": 6123, "pid": 123}', encoding="utf-8")
+            self.assertEqual(visual_review.discover_server_url(project), "http://127.0.0.1:6123")
+        usage = visual_review.__doc__
+        self.assertLess(usage.index("live_preview/lock.json"), usage.index("--server-url http://localhost:6060"))
+
     def test_normal_layout_sparse_quote_and_primary_color_composition(self):
         normal = Image.new('RGB', (640, 360), 'white')
         draw = ImageDraw.Draw(normal)
@@ -107,7 +120,7 @@ class PixelHealthTests(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertIn('high saturation', warnings[0])
 
-    def _render(self, screenshots):
+    def _render(self, screenshots, *options):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         project = Path(directory.name)
@@ -120,7 +133,7 @@ class PixelHealthTests(unittest.TestCase):
         page = browser.new_context.return_value.new_page.return_value
         page.screenshot.side_effect = screenshots
         modules = {'playwright': MagicMock(), 'playwright.sync_api': api}
-        argv = ['visual_review.py', str(project), '--server-url', 'http://localhost']
+        argv = ['visual_review.py', str(project), '--server-url', 'http://localhost', *options]
         svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"/>'
         out, err = io.StringIO(), io.StringIO()
         with (
@@ -133,6 +146,59 @@ class PixelHealthTests(unittest.TestCase):
         ):
             code = visual_review.main()
         return code, json.loads(out.getvalue()), err.getvalue().splitlines()
+
+    def test_contact_sheet_is_opt_in_and_uses_the_preview_directory(self) -> None:
+        screenshot = _bands(50, 'black')
+        code, summary, _ = self._render([screenshot])
+        self.assertEqual(code, 0)
+        self.assertNotIn('contact_sheet', summary)
+        self.assertFalse((Path(summary['project']) / '.preview/contact_sheet.png').exists())
+
+        code, summary, _ = self._render([screenshot], '--contact-sheet')
+        self.assertEqual(code, 0)
+        sheet = Path(summary['project']) / '.preview/contact_sheet.png'
+        self.assertEqual(summary['contact_sheet'], str(sheet))
+        with Image.open(sheet) as image:
+            self.assertEqual(image.format, 'PNG')
+            self.assertLess(max(image.getpixel((1, 1))), 100)
+
+    def test_contact_sheet_keeps_landscape_and_portrait_proportions(self) -> None:
+        colors = [(35, 91, 203), (124, 35, 105)]
+        screenshots = [_png(Image.new('RGB', size, color))
+                       for size, color in zip([(800, 600), (600, 800)], colors)]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'review' / 'sheet.png'
+            code, summary, _ = self._render(screenshots, '--contact-sheet', str(path))
+            self.assertEqual(code, 0)
+            self.assertEqual(summary['contact_sheet'], str(path))
+            with Image.open(path) as sheet:
+                for color, ratio in zip(colors, (4 / 3, 3 / 4)):
+                    mask = sheet.getchannel('R').point(lambda value: 255 if value == color[0] else 0)
+                    # Isolate the slide color from the antialiased header and badges.
+                    for channel, value in zip(('G', 'B'), color[1:]):
+                        mask.paste(0, mask=sheet.getchannel(channel).point(lambda v: 255 if v != value else 0))
+                    left, top, right, bottom = mask.getbbox()
+                    self.assertAlmostEqual((right - left) / (bottom - top), ratio, places=2)
+                    self.assertEqual(mask.histogram()[255], (right - left) * (bottom - top))
+
+    def test_contact_sheet_uses_only_successful_renders(self) -> None:
+        code, summary, _ = self._render(
+            [RuntimeError('failed'), _bands(50, 'black')], '--contact-sheet',
+        )
+        self.assertEqual((code, summary['rendered']), (4, 1))
+        self.assertTrue(Path(summary['contact_sheet']).is_file())
+        code, summary, _ = self._render([RuntimeError('failed')], '--contact-sheet')
+        self.assertEqual(code, 4)
+        self.assertNotIn('contact_sheet', summary)
+        self.assertFalse((Path(summary['project']) / '.preview/contact_sheet.png').exists())
+
+    def test_missing_pillow_reports_a_sheet_failure_and_keeps_the_render(self) -> None:
+        screenshot = _bands(50, 'black')
+        with patch.dict(sys.modules, {'PIL': None}):
+            code, summary, lines = self._render([screenshot], '--contact-sheet')
+        self.assertEqual((code, summary['rendered'], summary['failed']), (4, 1, 0))
+        self.assertNotIn('contact_sheet', summary)
+        self.assertIn('pip install Pillow', '\n'.join(lines))
 
     def test_only_affected_pages_print_and_warnings_never_fail_rendering(self):
         code, summary, lines = self._render([

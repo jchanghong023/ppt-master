@@ -15,7 +15,7 @@ PowerPoint package objects are compilation targets, not kinds: Theme values and 
 
 Use [`routing.md`](../workflows/routing.md) §5 to find an existing workspace and [`apply-template-workspace`](../workflows/stages/apply-template-workspace.md) to install the selected root.
 
-Built-in workspaces live in `templates/<kind_dir>/<id>/` with the tracked indexes above. Default Generate also discovers existing local workspaces from optional `templates/local/<kind_dir>/<kind_dir>_index.json` files. Supply the exact root of an unindexed workspace; Quick uses supplied exact roots without catalog discovery.
+Built-in workspaces live in `templates/<kind_dir>/<id>/` with the tracked indexes above. Guided Mode also discovers existing local workspaces from optional `templates/local/<kind_dir>/<kind_dir>_index.json` files. Supply the exact root of an unindexed workspace; Quick Mode uses supplied exact roots without catalog discovery. To index an existing compatible workspace, see [`template-tools.md`](../scripts/docs/template-tools.md#register_templatepy).
 
 ## Orthogonal contracts
 
@@ -24,8 +24,8 @@ Built-in workspaces live in `templates/<kind_dir>/<id>/` with the tracked indexe
 | Template kind | `brand` / `style` / `layout` / `deck` | Which reusable contract the package owns |
 | Selection source | `library` / `explicit` | Discovery provenance only (index-derived root vs exact unindexed root); no semantic effect |
 | Workspace provenance | `replication_mode: standard` / `fidelity` / `mirror` | Existing Layout/Deck metadata; `mirror` permits literal reuse but does not select it |
-| Internal application plan | `template_reuse_scope` plus optional `template_adherence` | Literal, structural, or style-only use and strict/adaptive exporter behavior |
-| PPTX structure | `flat` / `structured` | Plans using template structure compile declared Masters and Layouts; Style-only, style-scope, brand-only, and free design stay Slide-local; a Style beside Layout/Deck never changes the structure plan |
+| Internal application plan | `template_reuse_scope` plus optional `template_adherence` | Guided Mode Strategist or Quick Mode context determines literal, structural, or visual-only use and strict/adaptive exporter behavior |
+| PPTX structure | `flat` / `structured` | Plans using template structure compile declared Masters and Layouts; visual-only Layout/Deck reuse, Style-only, Brand-only, and free design stay Slide-local; a Style beside Layout/Deck never changes the structure plan |
 
 Never use these axes as synonyms or expose them as a mode matrix; the existing template roster does not determine the generated deck's page count or order.
 
@@ -60,3 +60,8 @@ See [`VISUALIZATION_TEMPLATE_AUTHORING.md`](./VISUALIZATION_TEMPLATE_AUTHORING.m
 
 [`icons/`](./icons/) holds 12,027 vectors across five libraries (`chunk-filled` 641, `tabler-filled` 1,055, `tabler-outline` 5,138, `phosphor-duotone` 1,518, `simple-icons` 3,675 brand logos); usage and style rules in [icons/README.md](./icons/README.md), licenses in [icons/THIRD_PARTY_NOTICES.md](./icons/THIRD_PARTY_NOTICES.md).
 
+## Composition Studies
+
+[`compositions/`](./compositions/) holds built-in geometry and treatment studies (`*.regions.json`) queried by
+`composition_recall.py` and bound via `Slide.study()`. Personal catalogs live under Git-ignored
+`templates/local/compositions/`. See [`svg-pipeline.md`](../scripts/docs/svg-pipeline.md) for `layout_bank.py learn`.

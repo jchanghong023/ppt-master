@@ -48,13 +48,16 @@ class MotionContractTests(unittest.TestCase):
         )
         self.config = self.root / "animations.json"
 
-    def _export(self, name: str, *args: str) -> Path:
+    def _export(self, name: str, *args: str, failed: bool = False) -> Path:
         path = self.root / f"{name}.pptx"
         log = io.StringIO()
         with redirect_stdout(log), redirect_stderr(log):
             code = cli.main([str(self.root), "-s", "svg_output", "-o", str(path), *args])
         self.log = log.getvalue()
-        self.assertEqual(code, 0, self.log)
+        if failed:
+            self.assertNotEqual(code, 0, self.log)
+        else:
+            self.assertEqual(code, 0, self.log)
         return path
 
     def test_kiosk_advances_survive_disabling_motion(self) -> None:
@@ -77,6 +80,57 @@ class MotionContractTests(unittest.TestCase):
         self.assertIn("no automatic advance or slide jump", self.log)
         self._export("zero", "--kiosk", "--no-animations", "--auto-advance", "0")
         self.assertNotIn("[KIOSK][WARNING]", self.log)
+
+    def test_no_animations_still_reads_default_sidecar_for_advance_timings(self) -> None:
+        for payload in ("{", "[]", '{"version": 2}'):
+            with self.subTest(payload=payload):
+                self.config.write_text(payload, encoding="utf-8")
+                path = self._export("broken", "--no-animations", failed=True)
+                self.assertIn("Failed to load animation config", self.log)
+                self.assertFalse(path.exists())
+
+    def test_static_morph_endpoints_do_not_get_automatic_entrances(self) -> None:
+        page = self.slide.read_text(encoding="utf-8").replace('id="alpha"', 'id="footer"')
+        self.slide.write_text(page, encoding="utf-8")
+        (self.source / "02.svg").write_text(page, encoding="utf-8")
+        config = {
+            "defaults": {"animation": {"effect": "entrance_fade"}},
+            "slides": {"02": {
+                "transition": {"effect": "morph"},
+                "morph": {"from": "01", "pairs": {"k": {"from": "footer", "to": "footer"}}},
+            }},
+        }
+        self.config.write_text(json.dumps(config), encoding="utf-8")
+        with zipfile.ZipFile(self._export("morph")) as deck:
+            for number in (1, 2):
+                slide = deck.read(f"ppt/slides/slide{number}.xml")
+                rows = read_slide_animation_sequence(slide).rows
+                endpoint = ET.fromstring(slide).find(".//{*}cNvPr[@name='!!k']")
+                self.assertIsNotNone(endpoint)
+                self.assertEqual(len(rows), 2)
+                self.assertNotIn(int(endpoint.get("id")), [row.shape_id for row in rows])
+
+    def test_trigger_identity_does_not_grant_automatic_entrance(self) -> None:
+        page = self.slide.read_text(encoding="utf-8").replace(
+            'id="alpha"', 'id="control" data-pptx-role="decoration"')
+        self.slide.write_text(page, encoding="utf-8")
+        for mode in ("auto", "entrance_fade"):
+            for explicit in (False, True):
+                with self.subTest(mode=mode, explicit=explicit):
+                    groups = {"beta": {"effect": "entrance_fade", "trigger_shape": "control"}}
+                    if explicit:
+                        groups["control"] = {"effect": "entrance_appear"}
+                    config = {"slides": {"01": {"groups": groups}}}
+                    self.config.write_text(json.dumps(config), encoding="utf-8")
+                    with zipfile.ZipFile(self._export(f"trigger-{mode}-{explicit}", "-a", mode)) as deck:
+                        slide = deck.read("ppt/slides/slide1.xml")
+                    rows = read_slide_animation_sequence(slide).rows
+                    control = ET.fromstring(slide).find(".//{*}cNvPr[@name='control']")
+                    control_id = int(control.get("id"))
+                    self.assertEqual([r.trigger_shape_id for r in rows if r.trigger_shape_id], [control_id])
+                    self.assertEqual([r.effect for r in rows if r.shape_id == control_id],
+                                     ["entrance_appear"] if explicit else [])
+                    self.assertEqual(len(rows), 3 if explicit else 2)
 
     def test_native_after_effects_keep_their_click_behavior(self) -> None:
         cases = (

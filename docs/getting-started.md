@@ -9,6 +9,8 @@ Create your first editable PowerPoint deck, then see how to use templates, previ
 - [Set up the installation and working folders](#set-up-the-installation-and-working-folders)
 - [Start from a template](#start-from-a-template)
 - [Generate your first deck](#generate-your-first-deck)
+- [Quick Mode](#quick-mode)
+- [Guided Mode](#guided-mode)
 - [OCR mode](#ocr-mode)
 - [Live preview & visual edits](#live-preview--visual-edits)
 - [Animations & transitions](#animations--transitions)
@@ -79,13 +81,13 @@ Choose one of two clean single-directory layouts:
 
 **Optional.** By default PPT Master uses **free design** — you don't need a template, and you can skip to the next section. Reach for one when a deck must reuse a brand identity, a communication/design method, a fixed layout set, or a recurring deck application.
 
-Choose a registered template in Default Generate or supply the exact root of an existing compatible Brand, Style, Layout, or Deck workspace. A raw `.pptx` is source material, not a template workspace.
-
-Default Generate confirms template selection alongside the communication contract in Stage 1 and installs selected workspaces before final Stage 2. A single supplied root can be preselected; multiple roots remain unselected candidates. Quick skips the selector and validates and uses exact roots supplied in the request; without one, it uses free design. In either profile, a bare template name or an inner `templates/` directory does not select a workspace.
+Quick Mode applies the exact root of an existing compatible Brand, Style, Layout, or Deck workspace. Ask to compare or choose templates in Guided Mode. In either mode, a bare template name or an inner `templates/` directory does not select a workspace. Ask for visual-only reuse if you want a flat deck without the template's native Master/Layout structure.
 
 ```
 You: Make a deck from sources/report.pdf with template skills/ppt-master/templates/layouts/presentation_core/
 ```
+
+A raw `.pptx` is not a template workspace. Supply one or more reference decks alongside your new material to borrow visual style or layout rhythm for a new deck. The agent keeps references separate from content sources.
 
 Full guide → [Templates Guide](./templates-guide.md)
 
@@ -95,45 +97,46 @@ Full guide → [Templates Guide](./templates-guide.md)
 
 Once the environment and working folder above are ready, the whole loop is three steps:
 
-1. **Give the agent source material it can read** — a PDF, DOCX, PPTX, Markdown file, a URL, or text pasted into chat. A folder such as `<working-folder>/inputs/` is fine; you do not need to pre-create the final `projects/<name>/` directory. To redesign a PPTX while keeping its slide count, order, and wording, ask for [Beautify](../skills/ppt-master/workflows/profiles/beautify-pptx.md).
-2. **Tell the AI in chat** what to turn into a deck. [Default Generate Step 2](../skills/ppt-master/workflows/generate-pptx.md) or [Quick initialization](../skills/ppt-master/workflows/profiles/quick-generate.md) creates the active project under the working folder's `projects/` directory and reports its exact path. File-based material is imported when present; pasted text stays in the conversation context and needs no import. Default then opens Stage 1 to confirm the communication contract together with free design or template use; Quick skips those confirmation stages. For Default, add one exact workspace root when you want template mode and that path preselected:
+1. **Provide source material** the agent can read: PDF, DOCX, PPTX, Markdown, a URL, or text pasted into chat. You do not need to create the project directory. To redesign a PPTX while keeping its slide count, order, and wording, ask for [Beautify](../skills/ppt-master/workflows/profiles/beautify-pptx.md).
+2. **Explicitly invoke `ppt-master`** and say what to turn into a deck. The agent initializes the project under your working folder's `projects/` directory, imports file sources, and reports its exact path. Pasted text stays in the conversation. For example:
    ```
    You: Make a deck from <path-to-report.pdf>
    You: Turn this text into a deck: <paste your text>
    ```
 3. **Get an editable `.pptx`** at `<active-project>/exports/<project-name>_<timestamp>.pptx` unless you explicitly requested another output path. For a full-repository clone or repository ZIP this is commonly `<repository-root>/projects/<generated-project-name>/exports/...`; for skill-only installation it is `<working-folder>/projects/<generated-project-name>/exports/...`. Use the exact active-project path reported by the agent rather than looking for an unqualified repository-root `exports/`.
 
-The terms in that flow are not extra folders you must create. **Stage 1** confirms the communication contract—purpose, audience, reading situation, canvas/format—and the free-design/template choice. A **workspace root** is the root directory of an optional reusable Brand, Style, Layout, or Deck package; it is not the active project. The AI installs any selected workspace, then **Stage 2** confirms page count, the visual system, template application, and production choices. From there it handles content analysis, layout, image acquisition, SVG generation, and export. To skip interactive confirmation, see [Quick mode](#quick-mode) below.
+The agent picks the mode from your request without showing a menu. Stating your requirements up front goes straight to [Quick Mode](#quick-mode). Asking to confirm constraints upfront, supply a reference spec document, or review the outline first selects [Guided Mode](#guided-mode), even if you also ask for a quick turnaround.
 
 ---
 
-## Quick mode
+## Quick Mode
 
-The default flow runs its combined Stage-1 communication/template choice followed by final Stage 2. To skip that interaction, explicitly ask for **quick generation**:
+Quick Mode is the default. State any constraints up front. The AI makes the remaining choices without a confirmation round.
 
 ```
-You: Quickly generate a deck from sources/report.pdf — no need to confirm with me
-You: Turn this into a deck, skip the confirmation, about 8 pages, dark corporate look
+You: Make a deck from sources/report.pdf.
+You: Turn this report into about 8 slides with a dark corporate look.
 ```
 
-**Whatever you state explicitly is followed; whatever you leave unspecified the agent decides directly, without coming back to ask.** The page count and the look in the second example still hold — quick mode drops the round trip, not your say. Instead of materializing Default's three directions, Quick directly executes the direction that Default would recommend: the strongest overall fit for free design, or the viable direction most fully expressing installed template context. State nothing, and the agent decides everything.
+**Templates and reference decks.** Supply up to one exact workspace root per kind (Brand, Style, Layout, Deck) to reuse existing template rules. A Layout or Deck normally yields native Master/Layout/placeholder structure unless you request visual-only reuse. For a one-off deck, provide new material and the reference `.pptx` files separately. The agent inspects visual SVGs, colors, fonts, and available assets under `analysis/reference_decks/`, not `sources/`. Contact-sheet preview is optional and needs LibreOffice. The agent authors new slides from the new material.
 
-Quick mode never opens the Confirm UI template selector. Give it up to one exact
-Brand / Style / Layout / Deck workspace root per kind and it validates,
-installs, and uses them directly; give it no exact root and it uses free design.
-A bare template name or style phrase is still only a design brief. Quick keeps
-its lockless workflow but preserves template capability: free design and
-Brand / Style-only output stays flat, while a supplied Layout / Deck workspace
-keeps explicit Master / Layout / slot metadata in the authored SVGs and compiles
-it into reusable native structure. Before P01, the agent reads every installed
-template SVG and freezes one natural-language application paragraph in active
-context; no confirmation/spec artifact is created.
+**Materials.** The AI converts sources, researches factual gaps, and prepares images and icons as needed. It authors editable shapes, charts, tables, and math directly. If an irreplaceable file is missing, the AI asks for it. If automated image generation or required slicing fails after retries, it continues with editable text, SVG, or prepared assets and reports the substitution.
 
-It does not skip capabilities: source conversion, research on identified factual gaps, shared aesthetic guidance, image / icon preparation, and native-shape / chart / table authoring still run as needed. Structural formulas are authored directly as native PowerPoint markers rather than prepared as image assets. A missing explicitly selected manual asset or other irreplaceable file dependency blocks until you provide it. If automated AI generation or required dependent slicing is exhausted, Quick removes the failed jobs and stale manifest entries, replans with native editable text/SVG or already-prepared non-AI assets, continues the same run, and reports the replacement in its final handoff.
+**Delivery.** Quick Mode verifies the draft before publishing. It derives the PowerPoint theme for flat decks from finished SVGs and skips the separate `svg_final/` preview. Decisions stay in the current session. If context is lost before delivery, start again. Afterward, `reconstruct-spec` can document the finished deck in `analysis/design_spec.as-built.md`. This report cannot recover unrecorded design intent.
 
-Quick is a one-pass profile, not a shortened resumable workflow. It creates no Strategist record, `design_spec.md`, `spec_lock.md`, or substitute page plan; its content/design/resource decisions exist only in the active AI context. If that context is lost before delivery, start Quick again. Operational manifests, quality reports, postflight, and the cold Python audit log may remain, but they cannot reconstruct why the AI designed the deck that way. The profile reduces interaction and durable planning, not the available presentation toolbox or the intended quality bar.
+[Quick Mode workflow](../skills/ppt-master/workflows/profiles/quick-generate.md)
 
-Full guide → [quick-generate profile](../skills/ppt-master/workflows/profiles/quick-generate.md)
+---
+
+## Guided Mode
+
+Ask to confirm constraints upfront, supply a reference document, or review the outline before authoring. You can also request Guided Mode by name.
+
+Stage 1 confirms optional `reference_doc`, communication inputs, canvas, and template choice. After any selected templates are installed, Stage 2 opens a single-screen constraint board where every unspecified dimension defaults to **Unrestricted** — you only fill hard constraints (such as `custom_requirements`, page count, image usage, delivery purpose, or optional visual locks) and choose whether to plan a detailed outline, without AI-generated style directions locking you in. The agent records your decisions in `design_spec.md` and compiles `spec_lock.md` from it.
+
+“Use Guided Mode and choose for me” delegates both stages to the agent. It summarizes its choices in chat without opening the confirmation page.
+
+[Guided Mode workflow](../skills/ppt-master/workflows/generate-pptx.md)
 
 ---
 
@@ -143,13 +146,13 @@ Invoke `ppt-master` and explicitly say: “Use OCR mode to make an editable Powe
 
 Text goes straight into the content plan. All images go through local `jchocr`, even on vision-capable hosts. If the tool is missing or fails, generation stops with an error. Images supply content, not slide backgrounds or replica layouts.
 
-The AI writes the slide content; the program lays out covers, key points, key metrics, trend charts, and comparison tables. It adds pages rather than shrinking crowded content. Text, charts, and tables remain editable. Use Default or Quick when you need custom visuals instead of fixed layouts.
+The AI writes the slide content; the program lays out covers, key points, key metrics, trend charts, and comparison tables. It adds pages rather than shrinking crowded content. Text, charts, and tables remain editable. Use Quick Mode or Guided Mode when you need custom visuals instead of fixed layouts.
 
 ---
 
 ## Live preview & visual edits
 
-A browser preview opens at the URL reported by the launcher while the deck is being generated. It prefers `http://localhost:5050` and uses the next free port when `5050` is occupied.
+When you request live preview, Guided Mode opens a browser preview at the URL reported by the launcher while the deck is being generated. It prefers `http://localhost:6060` and uses the next free port when `6060` is occupied.
 
 - **Watch pages render live** as the AI produces them.
 - **Edit directly, no AI** — select an element to change its text, color, font, or size in the side panel; drag it to reposition, or nudge with the arrow keys (`Shift` = 10px). `Ctrl+Z` undoes. Edits preview instantly and write to `svg_output/` when you click **Apply changes**.
@@ -163,13 +166,7 @@ Full guide → [Live Preview Stage](../skills/ppt-master/workflows/stages/live-p
 
 ## Animations & transitions
 
-Exported decks carry native PowerPoint transitions and optional object animations.
-A standalone export without `animations.json` defaults to a `fade` transition
-with no object animation; ordinary generation prepares custom motion by default
-unless you ask for a static deck. For a standalone export, use `-a auto`, one of the 203 native
-`entrance_*` / `emphasis_*` / `path_*` / `exit_*` presets, or an
-`animations.json` sidecar. The 29 former short names remain accepted only as
-compatibility inputs; new animation choices use canonical prefixed names.
+Ordinary generation in Quick Mode and Guided Mode creates `animations.json` by default unless you request a static deck. PowerPoint stores transitions and object animation as native OOXML. Standalone CLI export without a sidecar defaults to a `fade` transition and no object animation. Use `-a auto` or one of the 203 `entrance_*` / `emphasis_*` / `path_*` / `exit_*` presets for deck-wide effects. The 29 former short names remain valid for compatibility.
 
 Animation settings are strict: unknown effects or Start modes, invalid timing values, and missing sidecar targets fail instead of silently becoming another effect. Before the result replaces an existing output, PPT Master reads the candidate package back and checks timing placement, IDs, shape targets, effects, durations, and Start modes. Microsoft PowerPoint is the primary motion-validation target; other presentation apps can open the PPTX but may map individual animation effects differently.
 
@@ -179,10 +176,7 @@ Full guide → [Animations & Transitions](./animations.md)
 
 ## Written speaker notes
 
-Ordinary generation includes per-slide written notes by default. You can ask for
-short talking points, a fuller script, or no notes. The notes are editable text
-in the `.pptx`: open the **Notes** pane in PowerPoint to review them or use
-**Presenter View** when presenting. They do not appear on the slides.
+Ordinary generation includes per-slide written notes by default. You can ask for short talking points, a fuller script, or no notes. Open the **Notes** pane in PowerPoint to review and edit them, or use **Presenter View** when presenting. They do not appear on the slides.
 
 ---
 
@@ -209,6 +203,6 @@ The [FAQ](./faq.md) is the living troubleshooting reference — continuously upd
 | Text overflows or elements overlap | Re-run that page, or fix it in live preview; see the [FAQ](./faq.md). |
 | No image-generation API key | Use the host's native image tool when available; otherwise zero-config web search still works. See the [FAQ](./faq.md). |
 | Animations or some effects look off in another app | Microsoft PowerPoint is the primary motion-validation target. Keynote / WPS / LibreOffice can open the `.pptx`, but may remap or omit individual effects or Start semantics; validate motion-critical delivery in PowerPoint. |
-| A long deck might blow the context window | Generation can run in split mode; details in the [FAQ](./faq.md). |
+| A long deck might blow the context window | Use Guided Mode with Spec Refinement (or open a fresh chat and say `resume execution projects/<project_name>`); details in the [FAQ](./faq.md). |
 
 For model choice, cost, chart editability, template selection, and more, the [FAQ](./faq.md) is the place to look.
