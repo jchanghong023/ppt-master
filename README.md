@@ -34,10 +34,10 @@
 只需预装 [Git](https://git-scm.com/download/win) 和 [OMP](https://omp.sh/)。打开 Windows PowerShell 5 或 PowerShell 7，在任意目录运行下面这一行。**更新会直接覆盖全局同名技能，包括目录内的本地修改。**
 
 ```powershell
-iex (irm -UseBasicParsing https://raw.githubusercontent.com/jchanghong023/ppt-master/main/install.ps1).TrimStart([char]0xFEFF)
+iex (irm -UseBasicParsing https://raw.githubusercontent.com/jchanghong023/ppt-master/005750fa7b7a94dabdfc3a8f51bbbd82e1ccc633/install.ps1).TrimStart([char]0xFEFF)
 ```
 
-[安装脚本](install.ps1)会先检查 Git 和 OMP，缺少时提示安装并停止。检查通过后自动下载技能、独立的 Python 和依赖清单中的全部包，不修改系统 Python 或 PATH。默认安装到 `~/.omp/agent/skills/ppt-master/`。新版通过检查后才替换旧版。
+这条命令使用固定版本的[安装脚本](https://github.com/jchanghong023/ppt-master/blob/005750fa7b7a94dabdfc3a8f51bbbd82e1ccc633/install.ps1)，每次都从 `main` 获取最新版技能。脚本先检查 Git 和 OMP，缺少时提示安装并停止。检查通过后自动安装独立的 Python 和依赖清单中的全部包，不修改系统 Python 或 PATH。默认安装到 `~/.omp/agent/skills/ppt-master/`。新版通过检查后才替换旧版。
 
 安装完成后，在存放资料的目录重新启动 OMP，输入：
 
