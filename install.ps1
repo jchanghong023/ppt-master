@@ -37,7 +37,16 @@
         $archive = Join-Path $work 'python.zip'
         [Net.ServicePointManager]::SecurityProtocol = $tls -bor [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -UseBasicParsing -Uri "https://api.nuget.org/v3-flatcontainer/python/$version/python.$version.nupkg" -OutFile $archive
-        if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $sha256) {
+        # Get-FileHash can be unavailable under Windows PowerShell's default script policy.
+        $hasher = [Security.Cryptography.SHA256]::Create()
+        $stream = [IO.File]::OpenRead($archive)
+        try {
+            $digest = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '')
+        } finally {
+            $stream.Dispose()
+            $hasher.Dispose()
+        }
+        if ($digest -ne $sha256) {
             throw 'Python 安装包校验失败。'
         }
         Add-Type -AssemblyName System.IO.Compression.FileSystem
