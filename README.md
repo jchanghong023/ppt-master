@@ -29,34 +29,23 @@
 
 ## 快速开始
 
-### 1. 获取源码
+### 三条命令安装到 OMP
 
-已经克隆或下载解压的，直接跳到下一步。
+先装好 Git、OMP 和带 pip 的 [Python 3.10–3.14](https://www.python.org/downloads/)。在任意可写目录打开终端，依次执行下面三条命令：**克隆本仓库 → 安装清单中的全部 Python 依赖 → 复制技能到 OMP 全局目录**。三条命令都在同一目录执行，不用 `cd`。如果系统使用 `python3`，把后两条命令开头的 `python` 换成 `python3`。
 
 ```sh
 git clone https://github.com/jchanghong023/ppt-master.git
-cd ppt-master
+python -m pip install -r ppt-master/requirements.txt
+python -c "from pathlib import Path; from shutil import copytree; copytree('ppt-master/skills/ppt-master', Path.home() / '.omp/agent/skills/ppt-master')"
 ```
 
-没有 Git：打开[本仓库](https://github.com/jchanghong023/ppt-master)，点 **Code → Download ZIP**。解压后，在能看到 `requirements.txt` 的目录里打开终端。
+重启 OMP，在输入框中输入 `/skill:ppt-master` 即可调用。第三条命令会自动创建缺少的目录，复制的是独立副本，不是链接。如果目标目录已存在，命令会停止，不会覆盖旧版。
 
-### 2. 安装依赖
+如果 macOS 或 Linux 提示 `externally-managed-environment`，先运行 `python3 -m venv .venv` 和 `. .venv/bin/activate`，再执行后两条命令，并从这个终端启动 OMP。
 
-先安装 [Python 3.10–3.14](https://www.python.org/downloads/)；Windows 安装时勾选 **Add python.exe to PATH**。在源码根目录执行以下对应平台的命令：
+### 使用其他 AI 工具
 
-```powershell
-# Windows
-python -m pip install -r requirements.txt
-```
-
-```sh
-# macOS / Linux
-python3 -m pip install -r requirements.txt
-```
-
-如果 macOS 或 Linux 提示 `externally-managed-environment`，先运行 `python3 -m venv .venv` 和 `. .venv/bin/activate`，再执行安装命令，并从这个终端启动 AI 工具。
-
-### 3. 手动调用
+如果只想下载源码，可以打开[本仓库](https://github.com/jchanghong023/ppt-master)，点 **Code → Download ZIP**。解压后在能看到 `requirements.txt` 的目录中运行 `python -m pip install -r requirements.txt`。
 
 用 Claude Code、Codex 等能读写工作目录、执行命令的 AI 工具打开**源码根目录**。把 `report.pdf` 放进该目录（或换成你的资料路径），在对话里输入：
 
