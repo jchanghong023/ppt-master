@@ -567,14 +567,17 @@ class PseudoMarkerAndNativeDeliveryGuardTests(unittest.TestCase):
                     f"{body}</svg>",
                     encoding="utf-8",
                 )
+                output = project / "out.pptx"
+                output.write_bytes(b"previous presentation")
                 stderr = io.StringIO()
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
                     rc = export_main([
                         str(project), "--source", "input", "--native-charts-and-tables",
-                        "-o", str(project / "out.pptx"),
+                        "-o", str(output),
                     ])
                 self.assertEqual(rc, 1, stderr.getvalue())
                 self.assertIn("found 0 visible active", stderr.getvalue())
+                self.assertEqual(output.read_bytes(), b"previous presentation")
 
     def test_invalid_native_markers_never_trigger_noop(self) -> None:
         for marker, error in (

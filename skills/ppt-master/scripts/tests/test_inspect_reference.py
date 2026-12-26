@@ -29,6 +29,9 @@ from unittest.mock import patch
 from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
+from pptx.opc.packuri import PackURI
+from pptx.oxml import parse_xml
+from pptx.oxml.ns import nsdecls
 from pptx.util import Inches, Pt
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
@@ -49,8 +52,6 @@ def _deck(path: Path, *titles: str, pictures: bool = False, layout_picture: bool
         bg_png.seek(0)
         layout = deck.slide_layouts[6]
         _, r_id = layout.part.get_or_add_image_part(bg_png)
-        from pptx.oxml import parse_xml
-        from pptx.oxml.ns import nsdecls
         layout._element.cSld.insert(
             0,
             parse_xml(
@@ -199,6 +200,53 @@ class InspectReferenceTests(unittest.TestCase):
         self.assertEqual(bg["used_in_layouts"], ["Blank"])
         self.assertEqual(summary["assets_sheet"], "analysis/reference_decks/themed/assets_sheet.png")
         self.assertTrue((self.project / summary["assets_sheet"]).is_file())
+
+    def test_same_stem_adjusted_pictures_keep_distinct_slide_colors(self) -> None:
+        deck = Presentation()
+        for suffix, color in (("jpg", "red"), ("jpeg", "blue")):
+            slide = deck.slides.add_slide(deck.slide_layouts[6])
+            image = io.BytesIO()
+            Image.new("RGB", (32, 32), color).save(image, format="JPEG")
+            picture = slide.shapes.add_picture(image, Inches(1), Inches(1), Inches(2))
+            blip = picture._element.xpath(".//a:blip")[0]
+            slide.part.related_part(blip.rEmbed).partname = PackURI(f"/ppt/media/logo.{suffix}")
+            blip.append(parse_xml(f'<a:lum {nsdecls("a")} bright="-20000"/>'))
+        source = self.base / "logos.pptx"
+        deck.save(source)
+        entry, = self._inspect(source, "--skip-preview")["references"]
+        summary = _read(self.project / entry["summary_path"])
+        for slide, channel in zip(summary["slides"], (0, 2), strict=True):
+            name, = slide["images"]
+            with Image.open(self.project / summary["output_dir"] / "images" / name) as image:
+                pixel = image.getpixel((0, 0))
+                self.assertGreater(pixel[channel], 150)
+                self.assertLess(pixel[channel], 230)
+                self.assertLess(pixel[2 - channel], 10)
+
+    def test_adjusted_background_keeps_original_and_preview_owners(self) -> None:
+        deck = Presentation()
+        layout = deck.slide_layouts[6]
+        deck.slides.add_slide(layout)
+        for owner in (layout, deck.slide_master):
+            image = io.BytesIO()
+            Image.new("RGB", (32, 32), "red").save(image, format="PNG")
+            _, rid = owner.part.get_or_add_image_part(image)
+            common = owner._element.cSld
+            for bg in common.xpath("./p:bg"):
+                common.remove(bg)
+            common.insert(0, parse_xml(
+                f'<p:bg {nsdecls("p", "a", "r")}><p:bgPr><a:blipFill>'
+                f'<a:blip r:embed="{rid}"><a:lum bright="-20000"/></a:blip>'
+                '<a:stretch><a:fillRect/></a:stretch></a:blipFill></p:bgPr></p:bg>'
+            ))
+        source = self.base / "background.pptx"
+        deck.save(source)
+        entry, = self._inspect(source, "--skip-preview")["references"]
+        summary = _read(self.project / entry["summary_path"])
+        self.assertEqual(len(summary["reusable_images"]), 2)
+        for image in summary["reusable_images"]:
+            self.assertEqual(image["used_in_layouts"], ["Blank"])
+            self.assertTrue(image["used_in_masters"])
 
     def test_slug_avoids_windows_device_names_and_index_file(self) -> None:
         device = _deck(self.base / "AUX!.pptx", "Device")

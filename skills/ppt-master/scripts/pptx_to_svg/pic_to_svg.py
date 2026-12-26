@@ -617,7 +617,7 @@ def _apply_blip_image_effects(
         save_format = output_format or "PNG"
         save_kwargs = {"quality": 95} if save_format.upper() in {"JPEG", "JPG"} else {}
         image.save(out, format=save_format, **save_kwargs)
-        effect_key = f"lum-{bright}-{contrast}".encode("ascii")
+        effect_key = f"{filename}:lum-{bright}-{contrast}".encode("utf-8")
         digest = hashlib.sha1(effect_key).hexdigest()[:8]
         return (
             _effect_filename(filename, digest, save_format),

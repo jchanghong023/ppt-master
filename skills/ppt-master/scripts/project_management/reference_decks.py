@@ -33,7 +33,7 @@ from compact_svg_styles import compact_svg_style_tree
 from delivery_artifacts import write_atomic_json
 from finalize_svg import _publish_candidate_directory
 from pptx_to_svg import convert_pptx_to_svg
-from pptx_to_svg.converter import ConvertOptions, _validate_media_filename
+from pptx_to_svg.converter import ConvertOptions, _add_media
 from pptx_to_svg.emu_units import NS
 from pptx_to_svg.ooxml_loader import OoxmlPackage, PartRef
 from svg_quality.image_references import external_image_reference_basename
@@ -148,7 +148,6 @@ def _write_images(
     image_dir.mkdir()
     rows = []
     for name, payload in sorted(assets.items()):
-        _validate_media_filename(name)
         (image_dir / name).write_bytes(payload)
         try:
             width, height = _read_image_size(payload)
@@ -174,9 +173,24 @@ def _summarize(workspace: Path, source: Path, output: Path) -> dict:
     """Publish only visual material from the reference, never a source workspace."""
     result = convert_pptx_to_svg(source, options=ConvertOptions(inheritance_mode="both"))
     width, height = (round(n) for n in result.canvas_px)
+    image_names = result.resource_inventory.image_name_map()
+    master_usage: dict[str, list[str]] = defaultdict(list)
+    layout_usage: dict[str, list[str]] = defaultdict(list)
+
+    def index_parts(parts, owners):
+        labels = {}
+        for part in parts:
+            label = labels[part.path] = _display_name(part)
+            # Rendered SVG may reference a processed copy instead of the embedded original.
+            for node in part.xml.iter():
+                rid = node.get(f"{{{NS['r']}}}embed")
+                if rid and (name := image_names.get(part.resolve_rel(rid))) and label not in owners[name]:
+                    owners[name].append(label)
+        return labels
+
     with OoxmlPackage(source) as package:
-        masters = {part.path: _display_name(part) for part in package.iter_all_masters()}
-        layouts = {layout.path: _display_name(layout) for layout in package.iter_all_layouts()}
+        masters = index_parts(package.iter_all_masters(), master_usage)
+        layouts = index_parts(package.iter_all_layouts(), layout_usage)
         samples = {
             slide.index: " ".join(
                 " ".join(node.text or "" for node in slide.part.xml.findall(".//a:t", NS)).split()
@@ -186,13 +200,10 @@ def _summarize(workspace: Path, source: Path, output: Path) -> dict:
 
     svg_dir = workspace / "svg"
     svg_dir.mkdir(parents=True)
-    assets = {
-        Path(resource.workspace_path).name: resource.payload
-        for resource in result.resource_inventory.resources
-        if resource.is_image
-    }
-    master_usage: dict[str, list[str]] = defaultdict(list)
-    layout_usage: dict[str, list[str]] = defaultdict(list)
+    assets: dict[str, bytes] = {}
+    for resource in result.resource_inventory.resources:
+        if resource.is_image:
+            _add_media(assets, image_names[resource.package_part], resource.payload)
     for parts, labels, owners in (
         (result.masters, masters, master_usage),
         (result.layouts, layouts, layout_usage),
@@ -202,7 +213,8 @@ def _summarize(workspace: Path, source: Path, output: Path) -> dict:
             for name in _referenced_images(part.svg):
                 if label not in owners[name]:
                     owners[name].append(label)
-            assets.update(part.media_files)
+            for name, payload in part.media_files.items():
+                _add_media(assets, name, payload)
 
     colors, fonts = Counter(), Counter()
     usage = defaultdict(list)
@@ -214,7 +226,8 @@ def _summarize(workspace: Path, source: Path, output: Path) -> dict:
         images = _referenced_images(flat.svg)
         for name in images:
             usage[name].append(flat.index)
-        assets.update(flat.media_files)
+        for name, payload in flat.media_files.items():
+            _add_media(assets, name, payload)
         slides.append({
             "index": flat.index, "svg_file": svg.as_posix(),
             "layout": layouts.get(flat.layout_part_path),

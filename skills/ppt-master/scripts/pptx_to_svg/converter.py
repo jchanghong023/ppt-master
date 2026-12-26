@@ -1034,6 +1034,13 @@ def publish_staged_workspace(
             shutil.rmtree(transaction_dir, ignore_errors=True)
 
 
+def _add_media(assets: dict[str, bytes], filename: str, blob: bytes) -> None:
+    """Allow a shared image path only for identical content."""
+    _validate_media_filename(filename)
+    if assets.setdefault(filename, blob) != blob:
+        raise RuntimeError(f"Asset filename collision with different bytes: {filename}")
+
+
 def _write_artifact_tree(
     output_dir: Path,
     result: ConvertResult,
@@ -1055,14 +1062,7 @@ def _write_artifact_tree(
 
     def _collect_media(media: dict[str, bytes]) -> None:
         for filename, blob in media.items():
-            _validate_media_filename(filename)
-            if filename in media_written:
-                if media_written[filename] != blob:
-                    raise RuntimeError(
-                        f"Asset filename collision with different bytes: {filename}"
-                    )
-                continue
-            media_written[filename] = blob
+            _add_media(media_written, filename, blob)
 
     # Layered mode: write masters and layouts first so they sort ahead of slides.
     for parts in (result.masters, result.layouts):

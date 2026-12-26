@@ -471,8 +471,12 @@ def _comparison(data, title, notes, path):
                 flow.next_page()
                 continue
             take = min(count - offset, room)
-            rows.append(tuple('\n'.join(cell[offset:offset + take]) for cell in wrapped))
-            fragment_height = _table_height(take)
+            fragment = [cell[offset:offset + take] for cell in wrapped]
+            if offset and not fragment[0] and cells[0].strip() and len(wrapped[0]) <= room:
+                label = _lines(f'↳ {cells[0]}', width, _CELL, f'{row_path}[0]')
+                fragment[0] = label if len(label) <= room else wrapped[0]
+            rows.append(tuple('\n'.join(cell) for cell in fragment))
+            fragment_height = _table_height(max(map(len, fragment)))
             heights.append(fragment_height)
             height += fragment_height
             offset += take

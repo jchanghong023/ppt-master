@@ -128,6 +128,21 @@ class OcrDeckTests(unittest.TestCase):
         self.assertRegex(error, r'(?i)(values|series)')
         self.assertEqual(self.output.read_bytes(), before)
 
+    def test_split_row_repeats_identifier_without_losing_detail(self) -> None:
+        details = [f'Detail {n}' for n in range(40)]
+        deck = self._open([{
+            'type': 'comparison', 'title': 'Accounts', 'columns': ['Account', 'Activity'],
+            'rows': [['North', '\n'.join(details)], ['South', 'Done']],
+        }])
+        rows = [(row.cells[0].text, row.cells[1].text)
+                for slide in deck.slides for shape in slide.shapes if shape.has_table
+                for row in list(shape.table.rows)[1:]]
+        self.assertEqual(rows[0][0], 'North')
+        self.assertEqual(rows[-1], ('South', 'Done'))
+        self.assertGreater(len(rows), 2)
+        self.assertEqual([name for name, _ in rows[1:-1]], ['↳ North'] * (len(rows) - 2))
+        self.assertEqual([line for _, text in rows[:-1] for line in text.splitlines()], details)
+
     def test_points_and_table_overflow_paginate_without_shrinking(self) -> None:
         base = self._open([{'type': 'points', 'title': 'Baseline', 'items': ['PointRef00']}])
         base_item = next(shape for shape in base.slides[0].shapes

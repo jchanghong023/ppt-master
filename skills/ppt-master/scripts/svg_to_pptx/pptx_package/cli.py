@@ -85,6 +85,7 @@ from ..native_objects.marker_common import (
     PACKAGE_REL_TYPE,
 )
 from ..native_objects.marker_status import (
+    collect_active_native_markers,
     native_marker_release_block_reason,
     reconcile_design_spec_native_ready,
 )
@@ -1915,6 +1916,13 @@ Speaker notes:
             for message in spec_errors:
                 print(f"  {message}", file=sys.stderr)
             return 1
+    if use_native_objects and not collect_active_native_markers(native_files)[0]:
+        print(
+            "Error: --native-charts-and-tables found 0 visible active chart/table markers. "
+            "Make a marker visible or omit --native-charts-and-tables for shape-based export.",
+            file=sys.stderr,
+        )
+        return 1
     if args.native_objects and not use_native_objects:
         print(
             "Info: --native-charts-and-tables found 0 chart/table markers. "
