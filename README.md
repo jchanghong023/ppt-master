@@ -29,19 +29,21 @@
 
 ## 快速开始
 
-### 三条命令安装到 OMP
+### Windows 一键安装或更新到 OMP
 
-先装好 Git、OMP 和带 pip 的 [Python 3.10–3.14](https://www.python.org/downloads/)。在任意可写目录打开终端，依次执行下面三条命令：**克隆本仓库 → 安装清单中的全部 Python 依赖 → 复制技能到 OMP 全局目录**。三条命令都在同一目录执行，不用 `cd`。如果系统使用 `python3`，把后两条命令开头的 `python` 换成 `python3`。
+只需预装 [Git](https://git-scm.com/download/win) 和 [OMP](https://omp.sh/)。打开 Windows PowerShell 5 或 PowerShell 7，在任意目录运行下面这一行。**更新会直接覆盖全局同名技能，包括目录内的本地修改。**
 
-```sh
-git clone https://github.com/jchanghong023/ppt-master.git
-python -m pip install -r ppt-master/requirements.txt
-python -c "from pathlib import Path; from shutil import copytree; copytree('ppt-master/skills/ppt-master', Path.home() / '.omp/agent/skills/ppt-master')"
+```powershell
+iex (irm -UseBasicParsing https://raw.githubusercontent.com/jchanghong023/ppt-master/main/install.ps1).TrimStart([char]0xFEFF)
 ```
 
-重启 OMP，在输入框中输入 `/skill:ppt-master` 即可调用。第三条命令会自动创建缺少的目录，复制的是独立副本，不是链接。如果目标目录已存在，命令会停止，不会覆盖旧版。
+[安装脚本](install.ps1)会先检查 Git 和 OMP，缺少时提示安装并停止。检查通过后自动下载技能、独立的 Python 和依赖清单中的全部包，不修改系统 Python 或 PATH。默认安装到 `~/.omp/agent/skills/ppt-master/`。新版通过检查后才替换旧版。
 
-如果 macOS 或 Linux 提示 `externally-managed-environment`，先运行 `python3 -m venv .venv` 和 `. .venv/bin/activate`，再执行后两条命令，并从这个终端启动 OMP。
+安装完成后，在存放资料的目录重新启动 OMP，输入：
+
+```text
+/skill:ppt-master 把 report.pdf 做成一份可编辑的 PPT。
+```
 
 ### 使用其他 AI 工具
 

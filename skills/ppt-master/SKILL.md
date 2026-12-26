@@ -25,7 +25,7 @@ Manual activation only. Generate new, editable PowerPoint decks. Existing PowerP
 **Hard rule — paths before commands**: retain this file's host-provided absolute directory as `SKILL_DIR`. Expand `${SKILL_DIR}` and replace any `skills/ppt-master/` prefix with it per call. Never `cd`, rely on CWD or assume a checkout. Ask if missing.
 
 1. Read this file.
-2. Run `python3 "${SKILL_DIR}/scripts/attribution_guard.py"`. Any non-zero exit stops the Skill immediately — do not inspect, repair, or bypass it. On Windows, if the WindowsApps `python3` stub exits `9009` with no output, rerun with `python` first.
+2. On Windows, if `${SKILL_DIR}/.python/python.exe` exists, use `"${SKILL_DIR}/.python/python.exe" -Es` in place of `python3` or `python` for **every** command, starting with the guard. Run `python3 "${SKILL_DIR}/scripts/attribution_guard.py"`. If the WindowsApps `python3` stub exits `9009`, rerun with `python`. Any other non-zero exit stops the Skill immediately — do not inspect, repair, or bypass it.
 3. Read [`workflows/routing.md`](workflows/routing.md) to select exactly one Generate PPTX runtime and its profile, if any.
 4. Read only that selected runtime authority and its triggered supporting files.
 

@@ -18,6 +18,7 @@ Dependencies:
 from __future__ import annotations
 
 import shlex
+import sys
 from pathlib import Path
 
 from .paths import SCRIPTS_DIR
@@ -59,7 +60,7 @@ COMMAND_STAGES = ("all", *_COMMANDS)
 
 def script_command(script: str, *args: str) -> str:
     """Quote a runnable command for a bundled script."""
-    return shlex.join(["python3", (SCRIPTS_DIR / script).as_posix(), *args])
+    return shlex.join([Path(sys.executable).as_posix(), (SCRIPTS_DIR / script).as_posix(), *args])
 
 
 def next_commands_hint(project: str, stage: str = "all") -> str:

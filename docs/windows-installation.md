@@ -4,7 +4,7 @@
 
 ---
 
-This guide walks you through installing PPT Master on Windows step by step. Follow along and you'll have a working setup in under 10 minutes.
+Using OMP? Use the [one-command installer](../README.md#快速开始) for installation and updates. It includes Python, so you can skip the manual steps below.
 
 ---
 
