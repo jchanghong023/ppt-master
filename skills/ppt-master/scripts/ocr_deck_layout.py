@@ -19,6 +19,9 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from math import isfinite
+from pathlib import Path
+
+from PIL import Image
 
 from svg_to_pptx.drawingml.utils import split_project_text_clusters
 from text_measure import measure_text, wrap_text
@@ -26,6 +29,7 @@ from text_measure import measure_text, wrap_text
 SLIDE_WIDTH = 960.0
 SLIDE_HEIGHT = 540.0
 FONT_FAMILY = 'Microsoft YaHei'
+CODE_FONT = 'Consolas'
 TABLE_FONT_SIZE = 16.0
 TABLE_LINE_HEIGHT = 20.0
 TABLE_INSET_X = 9.0
@@ -37,11 +41,16 @@ _LEFT = 48.0
 _TOP = 52.0
 _BOTTOM = 496.0
 _WIDTH = SLIDE_WIDTH - 2 * _LEFT
-_LIGHT = 'F7F9FC'
-_NAVY = '14243B'
-_INK = '243A53'
-_TEAL = '007F79'
-_PALE = 'DBEDEB'
+_LIGHT = 'F4F5F7'
+_NAVY = '20242A'
+_INK = '343941'
+_ACCENT = 'C7000B'
+_PALE = 'FCEDEF'
+THEMES = {
+    'red': {},
+    'blue': {_ACCENT: '0058A8', _PALE: 'E6F1FC', _NAVY: '152B44', _INK: '283F56'},
+    'gray': {_ACCENT: '464D57', _PALE: 'E8EAED'},
+}
 _TITLE_GAP = 24.0
 _BODY_GAP = 16.0
 _CHART_MIN_HEIGHT = 250.0
@@ -98,13 +107,45 @@ class Table:
     row_heights: tuple[float, ...]
 
 
-Element = TextBox | Rect | Trend | Table
+@dataclass(frozen=True, slots=True)
+class Connector:
+    x: float
+    y: float
+    w: float
+    h: float
+    color: str
+    arrow: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class CodeBox:
+    x: float
+    y: float
+    w: float
+    h: float
+    lines: tuple[str, ...]
+    size: float
+    line_height: float
+    language: str
+
+
+@dataclass(frozen=True, slots=True)
+class Picture:
+    x: float
+    y: float
+    w: float
+    h: float
+    source: Path
+
+
+Element = TextBox | Rect | Trend | Table | Connector | CodeBox | Picture
 
 
 @dataclass(frozen=True, slots=True)
 class Page:
     elements: tuple[Element, ...]
     notes: str
+    theme: str = 'red'
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,17 +160,17 @@ _TITLE = _Type(38, 47, _NAVY, True)
 _COVER_TITLE = _Type(56, 67, _NAVY, True)
 _COVER_SUBTITLE = _Type(25, 34, _INK)
 _BODY = _Type(24, 33, _INK)
-_VALUE = _Type(72, 84, _TEAL, True)
+_VALUE = _Type(72, 84, _ACCENT, True)
 _CELL = _Type(TABLE_FONT_SIZE, TABLE_LINE_HEIGHT, _INK)
 _HEADER = _Type(TABLE_FONT_SIZE, TABLE_LINE_HEIGHT, _NAVY, True)
 _TICK = _Type(CHART_FONT_SIZE, 18, _INK)
-_BG = Rect(0, 0, SLIDE_WIDTH, SLIDE_HEIGHT, _LIGHT)
-_BODY_DECOR = (_BG, Rect(_LEFT, 34, 46, 4, _TEAL))
+_BG = Rect(0, 0, SLIDE_WIDTH, SLIDE_HEIGHT, 'FFFFFF')
+_BODY_DECOR = (_BG, Rect(_LEFT, 34, _WIDTH, 1, 'D9DDE2'), Rect(_LEFT, 32, 80, 4, _ACCENT))
 _COVER_DECOR = (
     _BG,
-    Rect(824, 0, 136, SLIDE_HEIGHT, _NAVY),
-    Rect(824, 380, 136, 160, _PALE),
-    Rect(60, 91, 76, 6, _TEAL),
+    Rect(824, 0, 136, SLIDE_HEIGHT, _LIGHT),
+    Rect(824, 380, 136, 160, _ACCENT),
+    Rect(60, 91, 76, 6, _ACCENT),
 )
 
 
@@ -281,7 +322,7 @@ class _Flow:
                 self.next_page()
                 continue
             if bullet and offset == 0:
-                self.elements.append(Rect(x - 19, self.y + 12, 6, 6, _TEAL))
+                self.elements.append(Rect(x - 19, self.y + 12, 6, 6, _ACCENT))
             self.add(_textbox(x, self.y, width, lines[offset:offset + take], style), gap=gap)
             offset += take
 
@@ -484,9 +525,107 @@ def _comparison(data, title, notes, path):
     return flow.finish()
 
 
+def _divider(data, title, notes, path):
+    closing = data['type'] == 'closing'
+    x = 80 if closing else 206
+    width = SLIDE_WIDTH - x - 60
+    backdrop = [_BG, Rect(x, 151, 80, 5, _ACCENT)]
+    if not closing:
+        number = _string(data['number'], f'{path}.number', nonempty=True)
+        number_style = _Type(54, 70, _ACCENT, True)
+        digits = _lines(number, 138, number_style, f'{path}.number')
+        if len(digits) != 1:
+            raise ValueError(f'{path}.number must be a short section identifier')
+        backdrop.extend((Rect(0, 0, 172, SLIDE_HEIGHT, _PALE),
+                         _textbox(28, 181, 138, digits, number_style)))
+    flow = _Flow(backdrop, 181, notes)
+    flow.text(_lines(title, width, _COVER_TITLE, path), _COVER_TITLE, x=x, width=width)
+    subtitle = _string(data.get('subtitle', ''), f'{path}.subtitle')
+    if subtitle:
+        flow.text(_lines(subtitle, width, _COVER_SUBTITLE, path), _COVER_SUBTITLE, x=x, width=width)
+    return flow.finish()
+
+
+def _numbered(data, title, notes, path):
+    items = _strings(data['items'], f'{path}.items', nonempty=True)
+    summary = data['type'] == 'summary'
+    style = _Type(22, 32, _INK, not summary)
+    number = _Type(20, 32, _ACCENT, True)
+    flow = _body(title, notes, path, 52)
+    width = _WIDTH - 100
+    for index, item in enumerate(items, 1):
+        lines = _lines(item, width, style, f'{path}.items[{index - 1}]')
+        while lines:
+            take = int((flow.room - 20) // style.leading)
+            if take < 1 or (take < len(lines) and len(lines) * style.leading + 20 <= _BOTTOM - flow.body_top):
+                flow.next_page()
+                continue
+            height = min(take, len(lines)) * style.leading + 20
+            if summary:
+                flow.elements.extend((Rect(_LEFT, flow.y, _WIDTH, height, _LIGHT),
+                                      Rect(_LEFT, flow.y, 4, height, _ACCENT)))
+            else:
+                flow.elements.append(Rect(_LEFT, flow.y + height - 1, _WIDTH, 1, 'D9DDE2'))
+            flow.elements.append(_textbox(_LEFT + 16, flow.y + 10, 62, (f'{index:02}',), number))
+            flow.elements.append(_textbox(_LEFT + 82, flow.y + 10, width, lines[:take], style))
+            flow.y += height + 10
+            lines = lines[take:]
+    return flow.finish()
+
+
+def _figure(data, title, notes, path, directory):
+    source = Path(_string(data['image'], f'{path}.image', nonempty=True))
+    if source.drive.startswith('\\\\') or '://' in data['image']:
+        raise ValueError(f'{path}.image must be a local file')
+    source = directory / source
+    with Image.open(source) as image:
+        if image.format not in ('PNG', 'JPEG', 'BMP', 'GIF', 'TIFF'):
+            raise ValueError(f'{path}.image must be a PowerPoint-compatible raster such as PNG or JPEG')
+        iw, ih = image.size
+    position = data.get('position', 'left')
+    if position not in ('left', 'top'):
+        raise ValueError(f'{path}.position must be left or top')
+    top = position == 'top'
+    style = _Type(18, 26, _INK)
+    flow = _body(title, notes, path, 260)
+    box_w = _WIDTH if top else 514
+    text_x = _LEFT + (24 if top else box_w + 48)
+    width = _LEFT + _WIDTH - text_x
+    items = _strings(data['items'], f'{path}.items', nonempty=True)
+    captions = [_lines(item, width, style, path) for item in items]
+    gap = 10
+    box_h = flow.room
+    if top:
+        # Give short captions exactly their space. Keep at least half the body for the figure.
+        required = sum(len(lines) * style.leading + gap for lines in captions) - gap
+        box_h = max(flow.room / 2, flow.room - 16 - required)
+    scale = min(box_w / iw, box_h / ih)
+    w, h = iw * scale, ih * scale
+    picture = Picture(_LEFT + (box_w - w) / 2, flow.y + (box_h - h) / 2, w, h, source)
+    start = flow.y + (box_h + 16 if top else 0)
+    flow.elements.append(picture)
+    flow.y = start
+    for lines in captions:
+        while lines:
+            take = int(flow.room // style.leading)
+            if take < 1 or (take < len(lines) and len(lines) * style.leading <= _BOTTOM - start):
+                flow.next_page()
+                flow.elements.append(picture)
+                flow.y = start
+                continue
+            flow.text(lines[:take], style, x=text_x, width=width, bullet=True, gap=gap)
+            lines = lines[take:]
+    return flow.finish()
+
+
 # Layout planners with their required and optional fields beyond the common fields.
 _LAYOUTS = {
     'cover': (_cover, (), ('subtitle',)),
+    'section': (_divider, ('number',), ('subtitle',)),
+    'closing': (_divider, (), ('subtitle',)),
+    'agenda': (_numbered, ('items',), ()),
+    'summary': (_numbered, ('items',), ()),
+    'figure': (_figure, ('image', 'items'), ('position',)),
     'points': (_points, ('items',), ()),
     'metric': (_metric, ('value',), ('summary',)),
     'trend': (_trend, ('categories', 'series'), ('summary',)),
@@ -494,20 +633,36 @@ _LAYOUTS = {
 }
 
 
-def plan_deck(document: object) -> tuple[Page, ...]:
+def plan_deck(document: object, directory: Path = Path('.'), *, expected_pages: int | None = None) -> tuple[Page, ...]:
     """Validate a content document and paginate its slides to native geometry in points."""
+    from ocr_code import LAYOUTS as code
+    from ocr_diagrams import LAYOUTS as diagrams
+    from ocr_panels import LAYOUTS as panels
+
+    layouts = _LAYOUTS | code | diagrams | panels
     root = _object(document, 'document')
-    _fields(root, 'document', ('slides',))
+    _fields(root, 'document', ('slides',), ('theme',))
+    theme = _string(root.get('theme', 'red'), 'theme')
+    if theme not in THEMES:
+        raise ValueError(f'theme must be one of: {", ".join(THEMES)}')
     result: list[Page] = []
+    splits = []
     for i, raw in enumerate(_array(root['slides'], 'slides')):
         path = f'slides[{i}]'
         slide = _object(raw, path)
         kind = _string(slide.get('type'), f'{path}.type')
-        if kind not in _LAYOUTS:
-            raise ValueError(f'{path}.type must be one of: {", ".join(_LAYOUTS)}')
-        layout, required, optional = _LAYOUTS[kind]
+        if kind not in layouts:
+            raise ValueError(f'{path}.type must be one of: {", ".join(layouts)}')
+        layout, required, optional = layouts[kind]
         _fields(slide, path, ('type', 'title', *required), ('notes', *optional))
         title = _string(slide['title'], f'{path}.title', nonempty=True)
         notes = _string(slide.get('notes', ''), f'{path}.notes')
-        result.extend(layout(slide, title, notes, path))
+        pages = (layout(slide, title, notes, path, directory) if kind == 'figure'
+                 else layout(slide, title, notes, path))
+        if expected_pages is not None and len(pages) > 1:
+            splits.append(f'{path} ({kind}) → {len(pages)} pages')
+        result.extend(Page(page.elements, page.notes, theme) for page in pages)
+    if expected_pages is not None and len(result) != expected_pages:
+        detail = 'reflow ' + ', '.join(splits) if splits else 'adjust the slide list'
+        raise ValueError(f'expected {expected_pages} pages, planned {len(result)}; {detail} without dropping content')
     return tuple(result)

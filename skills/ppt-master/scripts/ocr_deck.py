@@ -4,7 +4,7 @@
 Lay out slide content from JSON and publish a checked, editable PowerPoint deck.
 
 Usage:
-    python3 scripts/ocr_deck.py <plan.json> -o <new.pptx>
+    python3 scripts/ocr_deck.py <plan.json> -o <new.pptx> [--pages N]
 
 Examples:
     python3 scripts/ocr_deck.py projects/brief/plan.json -o projects/brief/brief.pptx
@@ -27,7 +27,7 @@ from pptx.chart.data import ChartData
 from pptx.chart.xlsx import CategoryWorkbookWriter
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_TICK_LABEL_POSITION
-from pptx.enum.shapes import MSO_AUTO_SHAPE_TYPE
+from pptx.enum.shapes import MSO_AUTO_SHAPE_TYPE, MSO_CONNECTOR, MSO_SHAPE_TYPE
 from pptx.enum.text import MSO_AUTO_SIZE, MSO_VERTICAL_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.oxml.xmlchemy import OxmlElement
@@ -40,6 +40,14 @@ if str(_SCRIPTS_DIR) not in sys.path:
 from console_encoding import configure_utf8_stdio  # noqa: E402
 from ocr_deck_layout import (  # noqa: E402
     CHART_FONT_SIZE,
+    CODE_FONT,
+    THEMES,
+    CodeBox,
+    Connector,
+    Picture,
+    _INK,
+    _LIGHT,
+    _ACCENT,
     FONT_FAMILY,
     SLIDE_HEIGHT,
     SLIDE_WIDTH,
@@ -54,6 +62,7 @@ from ocr_deck_layout import (  # noqa: E402
     Trend,
     plan_deck,
 )
+from ocr_code import highlight  # noqa: E402
 from text_measure import measure_text  # noqa: E402
 
 
@@ -82,8 +91,9 @@ class _TrendChartData(ChartData):
 
 def _geometry(element):
     x, y, w, h = element.x, element.y, element.w, element.h
+    valid_size = (w >= 0 and h >= 0 and w + h > 0) if isinstance(element, Connector) else (w > 0 and h > 0)
     if not (all(map(math.isfinite, (x, y, w, h))) and x >= 0 and y >= 0
-            and w > 0 and h > 0 and x + w <= SLIDE_WIDTH and y + h <= SLIDE_HEIGHT):
+            and valid_size and x + w <= SLIDE_WIDTH and y + h <= SLIDE_HEIGHT):
         raise ValueError(f'{type(element).__name__} is outside the {SLIDE_WIDTH:g}×{SLIDE_HEIGHT:g} pt canvas')
     return Pt(x), Pt(y), Pt(w), Pt(h)
 
@@ -120,7 +130,7 @@ def _require_fit(lines, width, height, size, line_height, bold):
             raise ValueError(f'text exceeds its fixed-width area: {line[:40]!r}; shorten the text')
 
 
-def _set_text(frame, lines, size, line_height, color, bold, align):
+def _set_text(frame, lines, size, line_height, color, bold, align, *, language=None, palette=None):
     frame.word_wrap = False
     frame.auto_size = MSO_AUTO_SIZE.NONE
     paragraph = frame.paragraphs[0]
@@ -131,39 +141,69 @@ def _set_text(frame, lines, size, line_height, color, bold, align):
     for index, line in enumerate(lines):
         if index:
             paragraph.add_line_break()
-        if line:
+        if not line:
+            continue
+        spans = highlight(line, language) if language else ((line, color),)
+        for text, ink in spans:
             run = paragraph.add_run()
-            run.text = line
-            _set_font(run.font, size, color, bold)
-            if line != line.strip():
+            run.text = text
+            _set_font(run.font, size, palette.get(ink, ink) if palette else ink, bold)
+            if language:
+                run.font.name = CODE_FONT
+            if text != text.strip():
                 run._r.find(qn('a:t')).set(_XML_SPACE, 'preserve')
 
 
-def _add_text(shapes, element, geometry):
-    _require_fit(element.lines, element.w, element.h, element.size, element.line_height, element.bold)
+def _add_text(shapes, element, geometry, palette):
+    code = isinstance(element, CodeBox)
+    if not code:
+        _require_fit(element.lines, element.w, element.h, element.size, element.line_height, element.bold)
     frame = shapes.add_textbox(*geometry).text_frame
     frame.margin_top = frame.margin_bottom = frame.margin_left = frame.margin_right = Pt(0)
     frame.vertical_anchor = MSO_VERTICAL_ANCHOR.TOP
     _set_text(frame, element.lines, element.size, element.line_height,
-              element.color, element.bold, element.align)
+              _INK if code else element.color, False if code else element.bold,
+              'left' if code else element.align, language=element.language if code else None,
+              palette=palette)
 
 
-def _add_rect(shapes, element, geometry):
+def _add_connector(shapes, element, geometry, palette):
+    x, y, w, h = geometry
+    shape = shapes.add_connector(MSO_CONNECTOR.STRAIGHT, x, y, x + w, y + h)
+    shape.line.color.rgb = RGBColor.from_string(palette.get(element.color, element.color))
+    shape.line.width = Pt(1.8)
+    if element.arrow:
+        arrow = OxmlElement('a:tailEnd')
+        arrow.set('type', 'triangle')
+        shape.line._get_or_add_ln().append(arrow)
+
+
+def _add_picture(shapes, element, geometry, palette):
+    shapes.add_picture(str(element.source), *geometry)
+
+
+def _add_rect(shapes, element, geometry, palette):
     shape = shapes.add_shape(MSO_AUTO_SHAPE_TYPE.RECTANGLE, *geometry)
     shape.fill.solid()
-    shape.fill.fore_color.rgb = RGBColor.from_string(element.color)
+    shape.fill.fore_color.rgb = RGBColor.from_string(palette.get(element.color, element.color))
     shape.line.fill.background()
     # Remove the theme's auto-shape effects; the planner requests a flat fill.
     style = shape._element.find(qn('p:style'))
     shape._element.remove(style)
 
 
-def _add_trend(shapes, element, geometry):
+def _add_trend(shapes, element, geometry, palette):
     data = _TrendChartData()
     data.categories = element.categories
     for name, values in element.series:
         data.add_series(name, values)
     chart = shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, *geometry, data).chart
+    for series, ink in zip(chart.series, (_ACCENT, _INK, '858D98')):
+        color = RGBColor.from_string(palette.get(ink, ink))
+        series.format.line.color.rgb = color
+        series.marker.format.fill.solid()
+        series.marker.format.fill.fore_color.rgb = color
+        series.marker.format.line.color.rgb = color
     if '' in element.categories:
         # Blank workbook cells are represented by missing cache points, not
         # empty c:v elements (which the native category reader treats as None).
@@ -196,7 +236,7 @@ def _add_trend(shapes, element, geometry):
         chart.value_axis.minimum_scale, chart.value_axis.maximum_scale = element.axis_limits
 
 
-def _add_table(shapes, element, geometry):
+def _add_table(shapes, element, geometry, palette):
     rows = (element.headers, *element.rows)
     ncols = len(element.headers)
     table = shapes.add_table(len(rows), ncols, *geometry).table
@@ -209,8 +249,8 @@ def _add_table(shapes, element, geometry):
     for row_index, (values, row_height) in enumerate(zip(rows, element.row_heights, strict=True)):
         table.rows[row_index].height = Pt(row_height)
         header = row_index == 0
-        fill = '17365C' if header else ('E8EFF7' if row_index % 2 else 'F4F7FB')
-        color = 'FFFFFF' if header else '172B43'
+        fill = palette.get(_ACCENT, _ACCENT) if header else (_LIGHT if row_index % 2 else 'FFFFFF')
+        color = 'FFFFFF' if header else palette.get(_INK, _INK)
         for column, value in enumerate(values):
             cell = table.cell(row_index, column)
             lines = value.split('\n')
@@ -232,12 +272,13 @@ def _render(pages: tuple[Page, ...]):
     deck = Presentation()
     deck.slide_width, deck.slide_height = Pt(SLIDE_WIDTH), Pt(SLIDE_HEIGHT)
     blank_layout = deck.slide_layouts[6]  # Blank layout in the built-in presentation.
-    renderers = {TextBox: _add_text, Rect: _add_rect, Trend: _add_trend, Table: _add_table}
+    renderers = {TextBox: _add_text, CodeBox: _add_text, Rect: _add_rect, Trend: _add_trend,
+                 Table: _add_table, Connector: _add_connector, Picture: _add_picture}
     for index, page in enumerate(pages, 1):
         slide = deck.slides.add_slide(blank_layout)
         try:
             for element in page.elements:
-                renderers[type(element)](slide.shapes, element, _geometry(element))
+                renderers[type(element)](slide.shapes, element, _geometry(element), THEMES[page.theme])
             if page.notes:
                 frame = slide.notes_slide.notes_text_frame
                 frame.text = _notes_text(page.notes)
@@ -250,7 +291,11 @@ def _render(pages: tuple[Page, ...]):
 
 
 def _matches_element(shape, element):
-    if isinstance(element, TextBox):
+    if isinstance(element, Picture):
+        return shape.shape_type == MSO_SHAPE_TYPE.PICTURE and shape.image.blob == element.source.read_bytes()
+    if isinstance(element, Connector):
+        return shape.shape_type == MSO_SHAPE_TYPE.LINE
+    if isinstance(element, (TextBox, CodeBox)):
         return shape.has_text_frame and shape.text == '\v'.join(element.lines)
     if isinstance(element, Trend):
         if not shape.has_chart or shape.chart.chart_type != XL_CHART_TYPE.LINE_MARKERS:
@@ -298,12 +343,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description='Generate an editable PPTX from an OCR slide plan.')
     parser.add_argument('plan', type=Path, help='UTF-8 JSON slide plan')
     parser.add_argument('-o', '--output', type=Path, required=True, help='output .pptx path')
+    parser.add_argument('--pages', type=int, help='require this exact physical slide count before export')
     args = parser.parse_args(argv)
     try:
         output = args.output.absolute()
         if output.suffix.lower() != '.pptx' or output.resolve() == args.plan.resolve():
             raise ValueError('choose an output .pptx path distinct from the JSON plan')
-        pages = plan_deck(json.loads(args.plan.read_text(encoding='utf-8')))
+        pages = plan_deck(json.loads(args.plan.read_text(encoding='utf-8')), args.plan.resolve().parent,
+                          expected_pages=args.pages)
         deck = _render(pages)
         output.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix='.ocr-deck-', dir=output.parent) as directory:
@@ -314,7 +361,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         print(f'Cannot generate PPTX: {exc}', file=sys.stderr)
         return 1
-    print(f'Wrote {output} ({len(pages)} slides)')
+    print(f'Wrote {output} ({len(pages)} slides); delivery and content read-back passed')
     return 0
 
 

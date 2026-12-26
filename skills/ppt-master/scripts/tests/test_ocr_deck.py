@@ -24,8 +24,10 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from PIL import Image
 from pptx import Presentation
 from pptx.enum.chart import XL_CHART_TYPE
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.oxml.ns import qn
 from pptx.util import Pt
@@ -46,11 +48,11 @@ class OcrDeckTests(unittest.TestCase):
         self.plan = directory / 'plan.json'
         self.output = directory / 'deck.pptx'
 
-    def _run(self, slides):
-        self.plan.write_text(json.dumps({'slides': slides}, ensure_ascii=False), encoding='utf-8')
+    def _run(self, slides, *args, **options):
+        self.plan.write_text(json.dumps({'slides': slides, **options}, ensure_ascii=False), encoding='utf-8')
         stderr = io.StringIO()
         with redirect_stderr(stderr), redirect_stdout(io.StringIO()):
-            status = main([str(self.plan), '-o', str(self.output)])
+            status = main([str(self.plan), '-o', str(self.output), *args])
         return status, stderr.getvalue()
 
     def _open(self, slides):
@@ -92,6 +94,78 @@ class OcrDeckTests(unittest.TestCase):
         self.assertEqual([[cell.text for cell in row.cells] for row in table.rows],
                          [['Market', 'Status'], ['北区', 'Live'], ['南区', 'Planned']])
         self.assertEqual(table.cell(1, 0).text_frame.paragraphs[0].runs[0].font.size, Pt(16))
+
+    def test_code_preserves_indentation_blank_lines_and_literals_across_pages(self) -> None:
+        lines = ['module scan;', '', '    // 捕获响应', *[f'    wire scan_{i};' for i in range(28)], 'endmodule']
+        deck = self._open([{'type': 'code', 'title': 'Scan', 'language': 'verilog', 'code': '\n'.join(lines)}])
+        listings = [shape for slide in deck.slides for shape in slide.shapes
+                    if shape.has_text_frame and shape.text and shape.text != 'Scan']
+        self.assertGreater(len(deck.slides), 1)
+        self.assertEqual([line for shape in listings for line in shape.text.split('\v')], lines)
+        runs = listings[0].text_frame.paragraphs[0].runs
+        self.assertEqual({run.font.name for run in runs}, {'Consolas'})
+        self.assertGreater(len({str(run.font.color.rgb) for run in runs}), 1)
+
+    def test_figures_preserve_pixels_aspect_and_caption_on_continuations(self) -> None:
+        image = self.plan.with_name('波形.png')
+        Image.new('RGB', (360, 90), 'white').save(image)
+        items = [f'CLK_{i}' for i in range(16)]
+        deck = self._open([{'type': 'figure', 'title': 'Timing', 'image': image.name,
+                            'position': side, 'items': items} for side in ('left', 'top')])
+        labels = []
+        for slide in deck.slides:
+            picture, = [s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE]
+            self.assertEqual(picture.image.blob, image.read_bytes())
+            self.assertAlmostEqual(picture.width / picture.height, 4, places=4)
+            for shape in slide.shapes:
+                if shape.has_text_frame and shape.text.startswith('CLK_'):
+                    labels.append(shape.text)
+                    self.assertTrue(shape.left >= picture.left + picture.width or
+                                    shape.top >= picture.top + picture.height)
+        self.assertEqual(labels, items * 2)
+
+    def test_wide_figure_fits_three_captions_and_rejects_excess_before_publication(self) -> None:
+        image = self.plan.with_name('timing.png')
+        Image.new('RGB', (1300, 340), 'white').save(image)
+        slide = {'type': 'figure', 'title': 'Timing', 'image': image.name, 'position': 'top',
+                 'items': ['SCAN_EN、SCAN_CLK、SCAN_IN', '移位时使能为高', '捕获时使能为低']}
+        status, error = self._run([slide], '--pages', '1')
+        self.assertEqual(status, 0, error)
+        deck = Presentation(self.output)
+        self.assertEqual(len(deck.slides), 1)
+        labels = [s.text for s in deck.slides[0].shapes if s.has_text_frame and s.text]
+        self.assertEqual(labels, ['Timing', *slide['items']])
+        original = self.output.read_bytes()
+        slide['items'] *= 5
+        status, error = self._run([slide], '--pages', '1')
+        self.assertNotEqual(status, 0)
+        self.assertIn('slides[0] (figure)', error)
+        self.assertEqual(self.output.read_bytes(), original)
+
+    def test_flow_continues_in_order_with_native_arrows(self) -> None:
+        names = [f'Scan_{i}' for i in range(9)]
+        deck = self._open([{'type': 'flow', 'title': 'Steps', 'items': [{'label': n} for n in names]}])
+        seen = []
+        for slide in deck.slides:
+            nodes = [s.text for s in slide.shapes if s.has_text_frame and s.text.startswith('Scan_')]
+            arrows = [s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.LINE
+                      and s._element.xpath('.//a:tailEnd[@type="triangle"]')]
+            self.assertEqual(len(arrows), len(nodes) - 1)
+            seen.extend(nodes)
+        self.assertEqual(seen, names)
+
+    def test_metric_format_and_theme_isolation(self) -> None:
+        values = ['99.20%', '1.20e-6 s']
+        slide = {'type': 'metrics', 'title': 'ATPG',
+                 'items': [{'label': label, 'value': v} for label, v in zip(['Coverage', 'Time'], values)]}
+        colors = set()
+        for theme in ('blue', 'gray', 'red'):
+            status, error = self._run([slide], theme=theme)
+            self.assertEqual(status, 0, error)
+            stats = [s for s in Presentation(self.output).slides[0].shapes if s.has_text_frame and s.text in values]
+            self.assertEqual([s.text for s in stats], values)
+            colors.add(str(stats[0].text_frame.paragraphs[0].runs[0].font.color.rgb))
+        self.assertEqual(len(colors), 3)
 
     def test_chart_labels_are_literal_workbook_text(self) -> None:
         deck = self._open([
