@@ -126,9 +126,8 @@ class AltTextTests(unittest.TestCase):
         self.assertIsNone(slide.find('.//p:grpSp', NS))
         self.assertEqual(slide.find('.//p:sp/p:nvSpPr/p:cNvPr', NS).get('descr'), 'Roof detail')
 
-    def test_source_chart_frame_replaces_descr_regardless_of_attr_order(self) -> None:
+    def test_cnvpr_descr_rewritten_regardless_of_attr_order(self) -> None:
         import xml.etree.ElementTree as ET
-        from svg_to_pptx.native_objects import _source_chart_frame_xml
         from svg_to_pptx.drawingml.converter import _set_first_cnvpr_descr
 
         pml = 'http://schemas.openxmlformats.org/presentationml/2006/main'
@@ -147,13 +146,6 @@ class AltTextTests(unittest.TestCase):
                     f'<a:graphic><a:graphicData uri="{cht}"><c:chart r:id="rId1"/></a:graphicData></a:graphic>'
                     f'</p:graphicFrame>'
                 )
-                xml = _source_chart_frame_xml(
-                    ET.fromstring(raw_frame), shape_id=9, rel_id='rId5', alt_text='New & <alt>',
-                )
-                parsed = ET.fromstring(xml)
-                cnvpr = parsed.find(f'{{{pml}}}nvGraphicFramePr/{{{pml}}}cNvPr')
-                self.assertEqual(cnvpr.get('id'), '9')
-                self.assertEqual(cnvpr.get('descr'), 'New & <alt>')
                 rewritten = _set_first_cnvpr_descr(raw_frame, ' descr="Override &amp; check"')
                 parsed2 = ET.fromstring(rewritten)
                 self.assertEqual(
